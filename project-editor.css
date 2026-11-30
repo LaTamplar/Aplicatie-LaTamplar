@@ -100,3 +100,98 @@ body:not(.fullscreen-mode) #editorView#editorView .canvas-shell{height:clamp(300
 @media(max-width:1050px){body:not(.fullscreen-mode) #editorView#editorView .app>header{gap:8px}body:not(.fullscreen-mode) #editorView#editorView .canvas-shell{height:clamp(300px,calc(var(--app-safe-height,100dvh) - 350px),900px)}}
 @media(min-width:701px) and (max-width:1050px){body:not(.fullscreen-mode) #editorView#editorView .layout:has(.notes:not([hidden])) .canvas-shell{height:clamp(280px,calc(var(--app-safe-height,100dvh) - 470px),780px)}}
 @media(max-width:600px){body:not(.fullscreen-mode) #editorView#editorView .canvas-shell{height:clamp(300px,calc(var(--app-safe-height,100dvh) - 520px),600px)}}
+
+/* One sheet per project, separate from markers placed on individual images. */
+#notesPanel :is(#projectMarkerNotes, .project-notebook, #projectNotebookInk)[hidden] { display: none !important; }
+#notesPanel .project-notes-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px;
+  margin-bottom: 12px;
+  padding: 3px;
+  border-radius: 11px;
+  background: #f0f5f9;
+}
+#notesPanel .project-notes-switch button {
+  min-height: 44px;
+  min-width: 0;
+  padding: 0 8px;
+  margin: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #3d5971;
+  font: 650 13px/1.25 system-ui, sans-serif;
+  box-shadow: none;
+  transform: none;
+}
+#notesPanel .project-notes-switch button[aria-pressed="true"] {
+  border-color: #a8c7df;
+  background: #e0edf8;
+  color: #244f75;
+}
+#notesPanel .project-notes-switch button:disabled { opacity: .46; }
+#notesPanel .project-notebook {
+  --sheet-base: #fdfcf7;
+  display: grid;
+  gap: 8px;
+}
+#notesPanel #projectNotebookText {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-height: 222px;
+  margin: 0;
+  padding: 8px 12px 10px 21px;
+  border: 1px solid #dfddce;
+  border-radius: 10px;
+  background:
+    linear-gradient(#e8d4c3, #e8d4c3) 13px 0 / 1px 100% no-repeat,
+    repeating-linear-gradient(to bottom, transparent 0 27px, #d9e4ea 27px 28px) 0 7px / 100% 100%,
+    var(--sheet-base);
+  background-attachment: local;
+  color: #223d55;
+  font: 16px/28px system-ui, sans-serif;
+  resize: vertical;
+  box-shadow: none;
+}
+#notesPanel #projectNotebookText::placeholder { color: #586a78; opacity: 1; }
+#notesPanel #projectNotebookText:focus {
+  border-color: #5e8cb4;
+  outline: 2px solid #5e8cb4;
+  outline-offset: 1px;
+}
+#notesPanel .project-notebook-pencil {
+  display: inline-flex;
+  justify-self: start;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 11px;
+  border: 1px solid #cbdce8;
+  border-radius: 9px;
+  background: #f4f8fc;
+  color: #2b5377;
+  font: 650 12px/1.25 system-ui, sans-serif;
+  box-shadow: none;
+  transform: none;
+}
+#notesPanel .project-notebook-pencil svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#notesPanel #projectNotebookInk {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  height: auto;
+  min-width: 0;
+  border: 1px solid #dfddce;
+  border-radius: 9px;
+  background: var(--sheet-base);
+}

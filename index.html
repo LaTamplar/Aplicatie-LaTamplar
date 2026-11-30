@@ -4462,7 +4462,20 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       </section>
 
       <section class="notes" id="notesPanel" aria-labelledby="notesLabel" hidden>
-        <label class="section-label notes-title" id="notesLabel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H5V3h1ZM14 3v5h5M8 12h8M8 16h6"/></svg><span>Notițe interactive</span></label>
+        <label class="section-label notes-title" id="notesLabel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H5V3h1ZM14 3v5h5M8 12h8M8 16h6"/></svg><span>Note</span></label>
+        <div class="project-notes-switch" role="group" aria-label="Tip de notițe">
+          <button id="projectMarkerNotesTab" type="button" aria-pressed="true" aria-controls="projectMarkerNotes">Pe desen</button>
+          <button id="projectNotebookTab" type="button" aria-pressed="false" aria-controls="projectNotebook">Foaie</button>
+        </div>
+        <div id="projectNotebook" class="project-notebook" hidden>
+          <textarea id="projectNotebookText" aria-label="Foaia de notițe a proiectului" placeholder="Scrie o observație, o măsurătoare sau ceva de făcut…"></textarea>
+          <button id="projectNotebookPencil" type="button" class="project-notebook-pencil">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 4.2-1 10-10a2.2 2.2 0 0 0 0-3.1l-.1-.1a2.2 2.2 0 0 0-3.1 0L5 15.7 4 20zM13.4 7.4l3.2 3.2"/></svg>
+            <span>Scris de mână</span>
+          </button>
+          <canvas id="projectNotebookInk" width="1" height="1" aria-label="Scrisul de mână de pe foaie" hidden></canvas>
+        </div>
+        <div id="projectMarkerNotes">
         <div class="notes-toolbar">
           <button class="ui-action ui-action-primary" type="button" id="addNote"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg><span>Adaugă notă</span></button>
           <button class="ui-action ui-action-danger" type="button" id="deleteSelectedNote" aria-label="Șterge nota" title="Șterge nota" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M6 7l1 13h10l1-13"></path><path d="M9 7V4h6v3"></path></svg><span>Șterge nota</span></button>
@@ -4492,6 +4505,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
               </div>
             </div>
           </div>
+        </div>
         </div>
       </section>
     </div>
@@ -4628,6 +4642,13 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       const drawModeButton = document.getElementById('drawModeBtn');
       const notesModeButton = document.getElementById('notesModeBtn');
       const notesPanel = document.getElementById('notesPanel');
+      const projectMarkerNotesTab = document.getElementById('projectMarkerNotesTab');
+      const projectNotebookTab = document.getElementById('projectNotebookTab');
+      const projectMarkerNotes = document.getElementById('projectMarkerNotes');
+      const projectNotebookPanel = document.getElementById('projectNotebook');
+      const projectNotebookText = document.getElementById('projectNotebookText');
+      const projectNotebookInk = document.getElementById('projectNotebookInk');
+      const projectNotebookPencil = document.getElementById('projectNotebookPencil');
       const fullscreenButton = document.getElementById('fullscreenBtn');
       const fullscreenCloseButton = document.getElementById('fullscreenCloseButton');
       const fullscreenToolbarToggle = document.getElementById('fullscreenToolbarToggle');
@@ -4707,6 +4728,8 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       let imageTitleCounter = 0;
       let currentProjectName = 'Proiect nou';
       let currentProjectStatus = 'in-progress';
+      let projectNotebook = normalizeProjectNotebook();
+      let projectNotesView = 'drawing';
       let selectedProjectStatusFilter = 'all';
       let selectedProjectLayout = 'grid';
       let projectRenderToken = 0;
@@ -4768,7 +4791,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       let lastTapTime = 0;
       let lastTapPoint = null;
       let pencilEditorOpen = false;
-      let pencilEditorTargetNoteId = null;
+      let pencilEditorTarget = null;
       let pencilEditorStrokes = [];
       let pencilEditorRedoStack = [];
       let activePencilEditorStroke = null;
@@ -4820,7 +4843,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       const firebasePendingDeletesMetaKey = 'firebase-pending-deletes-v1';
       const firebasePendingRecordsMetaKey = 'firebase-pending-records-v1';
       const projectVersion = 2;
-      const APP_VERSION = '1.29.5';
+      const APP_VERSION = '1.29.6';
       const projectMigrationMetaKey = 'project-migration-v1';
       const floatingToolbarStorageKey = 'fisa-atelier-toolbar-position';
       const manualProjectExportedAtStorageKey = 'fisa-atelier-last-manual-export-at';
@@ -7132,6 +7155,13 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         finally { button.disabled = false; }
       });
 
+      function normalizeProjectNotebook(value) {
+        return {
+          text: typeof value?.text === 'string' ? value.text : '',
+          handwriting: normalizeHandwritingStrokes(value?.handwriting)
+        };
+      }
+
       function normalizeIncomingProject(project) {
         if (!project || typeof project !== 'object') {
           return {
@@ -7139,6 +7169,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
             updatedAt: new Date().toISOString(),
             projectName: 'Proiect nou',
             projectStatus: 'in-progress',
+            notebook: normalizeProjectNotebook(),
             activeImageIndex: 0,
             images: [],
             imageTitleCounter: 0
@@ -7193,6 +7224,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           updatedAt: typeof project.updatedAt === 'string' ? project.updatedAt : new Date().toISOString(),
           projectName: normalizeProjectName(project.projectName || project.name || 'Proiect nou'),
           projectStatus: normalizeProjectStatus(project.projectStatus),
+          notebook: normalizeProjectNotebook(project.notebook),
           activeImageIndex: clamp(nextActiveImageIndex, 0, Math.max(images.length - 1, 0)),
           images,
           models: normalizeProjectModels(project.models),
@@ -7830,6 +7862,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           updatedAt: new Date().toISOString(),
           projectName: currentProjectName,
           projectStatus: currentProjectStatus,
+          notebook: normalizeProjectNotebook(projectNotebook),
           activeImageIndex: clamp(activeImageIndex, 0, Math.max(projectImages.length - 1, 0)),
           imageTitleCounter,
           models: normalizeProjectModels(projectModels),
@@ -8065,6 +8098,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
             currentProjectStatus = normalizeProjectStatus(normalizedProject.projectStatus);
             currentProjectUpdatedAt = normalizedProject.updatedAt || project?.updatedAt || null;
             setProjectName(normalizedProject.projectName);
+            loadProjectNotebook(normalizedProject.notebook);
             imageTitleCounter = Number.isFinite(Number(normalizedProject.imageTitleCounter)) ? Number(normalizedProject.imageTitleCounter) : 0;
             return;
           }
@@ -8074,6 +8108,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
             projectImages,
             Number.isFinite(Number(normalizedProject.activeImageIndex)) ? Number(normalizedProject.activeImageIndex) : 0
           );
+          loadProjectNotebook(normalizedProject.notebook);
           await activateImageAt(activeImageIndex, { persist: false });
           markProjectClean();
         } finally {
@@ -8107,8 +8142,38 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         showProjectManager();
       }
 
+      function showProjectNotesView(view) {
+        projectNotesView = view;
+        const showNotebook = view === 'sheet';
+        projectMarkerNotesTab.setAttribute('aria-pressed', String(!showNotebook));
+        projectNotebookTab.setAttribute('aria-pressed', String(showNotebook));
+        projectMarkerNotes.hidden = showNotebook;
+        projectNotebookPanel.hidden = !showNotebook;
+      }
+
+      function loadProjectNotebook(notebook) {
+        projectNotebook = notebook;
+        projectNotebookText.value = notebook.text;
+        showProjectNotesView(notebook.text || notebook.handwriting.length ? 'sheet' : 'drawing');
+        renderProjectNotebookInk();
+      }
+
+      function renderProjectNotebookInk() {
+        const hasInk = projectNotebook.handwriting.length > 0;
+        projectNotebookInk.hidden = !hasInk;
+        projectNotebookInk.width = hasInk ? 560 : 1;
+        projectNotebookInk.height = hasInk ? 420 : 1;
+        if (!hasInk) return;
+        const context = projectNotebookInk.getContext('2d');
+        for (const stroke of projectNotebook.handwriting) {
+          drawNormalizedStroke(context, 560, 420, stroke);
+        }
+      }
+
       function updateNotesPanelVisibility() {
         notesPanel.hidden = activeTool !== 'notes' && interactiveNotes.length === 0;
+        projectMarkerNotesTab.disabled = !sourceImage;
+        if (!sourceImage && projectNotesView !== 'sheet' && !notesPanel.hidden) showProjectNotesView('sheet');
       }
 
       // Editor-only view state: no changes to stored image data or fullscreen gestures.
@@ -10174,14 +10239,18 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
 
       function openPencilEditor() {
         const note = interactiveNotes.find((item) => item.id === selectedNoteId);
-        if (!note) return;
-        if (pencilEditorOpen && pencilEditorTargetNoteId === note.id) return;
+        if (!note || pencilEditorOpen) return;
         note.inputMode = 'pencil';
         selectedNoteMode = 'pencil';
+        openHandwritingEditor(note);
+      }
+
+      function openHandwritingEditor(target) {
+        if (pencilEditorOpen) return;
         setPencilInteractionLock(true);
         dismissKeyboardAndSelection();
-        pencilEditorTargetNoteId = note.id;
-        pencilEditorStrokes = cloneHandwritingStrokes(note.handwriting || []);
+        pencilEditorTarget = target;
+        pencilEditorStrokes = cloneHandwritingStrokes(target.handwriting);
         pencilEditorBaselineSignature = getPencilEditorSignature(pencilEditorStrokes);
         pencilEditorRedoStack = [];
         activePencilEditorStroke = null;
@@ -10200,14 +10269,17 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
 
       function closePencilEditor({ saveChanges }) {
         if (!pencilEditorOpen) return;
-        const note = interactiveNotes.find((item) => item.id === pencilEditorTargetNoteId);
-        if (saveChanges && note) {
-          note.handwriting = cloneHandwritingStrokes(pencilEditorStrokes);
+        const target = pencilEditorTarget;
+        if (saveChanges && (target === projectNotebook || interactiveNotes.includes(target))) {
+          const strokesToSave = activePencilEditorStroke ? [...pencilEditorStrokes, activePencilEditorStroke] : pencilEditorStrokes;
+          target.handwriting = cloneHandwritingStrokes(strokesToSave);
+          if (target === projectNotebook) renderProjectNotebookInk();
           scheduleSave();
         }
         closePencilUnsavedDialog();
         pencilEditorOpen = false;
         pencilEditorOverlay.hidden = true;
+        releasePointerCapture(pencilEditorCanvas, activePencilEditorPointerId);
         activePencilEditorStroke = null;
         activePencilEditorPointerId = null;
         if (pencilEditorFrameRequest !== null) {
@@ -10215,7 +10287,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           pencilEditorFrameRequest = null;
         }
         pencilEditorRenderedPointCount = 0;
-        pencilEditorTargetNoteId = null;
+        pencilEditorTarget = null;
         pencilEditorBaselineSignature = '[]';
         setPencilInteractionLock(selectedNoteMode === 'pencil');
         renderHandwritingPreview();
@@ -11100,6 +11172,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         handwritingPreview.hidden = true;
         setPencilInteractionLock(false);
         closePencilEditor({ saveChanges: false });
+        loadProjectNotebook(normalizeProjectNotebook());
         textModeButton.classList.add('active');
         pencilModeButton.classList.remove('active');
         noteList.innerHTML = '';
@@ -11158,7 +11231,12 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
 
         projectImages.splice(targetIndex, 1);
         if (!projectImages.length) {
-          resetCurrentProject();
+          activeImageIndex = 0;
+          showImageUnavailableState();
+          photo.removeAttribute('src');
+          canvas.width = canvas.height = noteCanvas.width = noteCanvas.height = 1;
+          updateNotesPanelVisibility();
+          scheduleSave();
           return;
         }
 
@@ -12126,6 +12204,13 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         setActiveTool('draw');
       });
       notesModeButton.addEventListener('click', () => setActiveTool('notes'));
+      projectMarkerNotesTab.addEventListener('click', () => showProjectNotesView('drawing'));
+      projectNotebookTab.addEventListener('click', () => showProjectNotesView('sheet'));
+      projectNotebookText.addEventListener('input', () => {
+        projectNotebook.text = projectNotebookText.value;
+        scheduleSave();
+      });
+      projectNotebookPencil.addEventListener('click', () => openHandwritingEditor(projectNotebook));
       if (undo) {
         undo.addEventListener('click', undoLastLine);
       }
@@ -13598,7 +13683,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
 #projectManagerView#projectManagerView #workspaceInventory[data-inventory-view=folders] .workspace-inventory-heading{grid-template-areas:"icon copy actions"!important}
 </style>
 <link rel="stylesheet" href="./workspace-polish.css?v=1.26.7">
-<link rel="stylesheet" href="./project-editor.css?v=1.27.1">
+<link rel="stylesheet" href="./project-editor.css?v=1.29.6">
 <link rel="stylesheet" href="./library-controls.css?v=1.29.5">
 <script>
 (() => {
