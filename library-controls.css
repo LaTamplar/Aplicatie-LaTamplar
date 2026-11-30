@@ -462,68 +462,6 @@
   outline-offset: 2px !important;
 }
 
-@container manager-panel (max-width: 850px) {
-  #projectManagerView#projectManagerView#projectManagerView :is(.project-manager-heading, .workspace-notes-heading) {
-    grid-template-columns: 40px minmax(0, 1fr) auto auto !important;
-    grid-template-areas: "icon copy actions actions" "search search controls controls" "filters filters filters filters" !important;
-  }
-  #projectManagerView#projectManagerView#projectManagerView .project-manager-heading > .project-status-filters { gap: 4px !important; }
-  #projectManagerView#projectManagerView#projectManagerView .project-status-filter { padding-inline: 6px !important; }
-  #projectManagerView#projectManagerView#projectManagerView #workspaceInventory[data-inventory-view=folder] .inventory-manager-toolbar {
-    grid-template-columns: 40px max-content minmax(0, 1fr) auto !important;
-    grid-template-areas: "icon copy actions actions" "crumb crumb search search" "dimensions dimensions dimensions dimensions" !important;
-  }
-}
-
-@container manager-panel (max-width: 570px) {
-  #projectManagerView#projectManagerView#projectManagerView .project-manager-heading > .project-status-filters { gap: 3px !important; }
-  #projectManagerView#projectManagerView#projectManagerView .project-status-filter::before { display: none !important; }
-  #projectManagerView#projectManagerView#projectManagerView .project-status-filter { gap: 4px !important; padding-inline: 5px !important; }
-  #projectManagerView#projectManagerView#projectManagerView .project-status-filter .manager-filter-count {
-    box-sizing: border-box;
-    min-width: 18px !important;
-    padding-inline: 3px !important;
-  }
-}
-
-@container manager-panel (max-width: 485px) {
-  #projectManagerView#projectManagerView#projectManagerView :is(.project-manager-heading, .workspace-notes-heading) {
-    grid-template-columns: 40px minmax(0, 1fr) auto !important;
-    grid-template-areas: "icon copy actions" "search search search" "filters filters filters" "controls controls controls" !important;
-  }
-  #projectManagerView#projectManagerView#projectManagerView :is(.project-manager-heading, .workspace-notes-heading) > .manager-view-controls { justify-self: stretch !important; justify-content: space-between !important; }
-  #projectManagerView#projectManagerView#projectManagerView .manager-sort-label { flex: 1 1 auto; }
-  #projectManagerView#projectManagerView#projectManagerView .manager-sort-label select { width: 100% !important; }
-  #projectManagerView#projectManagerView#projectManagerView .manager-search { max-width: none !important; }
-  #projectManagerView#projectManagerView#projectManagerView #workspaceInventory[data-inventory-view=folders] .workspace-inventory-heading {
-    grid-template-columns: 40px minmax(0, 1fr) !important;
-    grid-template-areas: "icon copy" "search search" !important;
-  }
-  #projectManagerView#projectManagerView#projectManagerView #workspaceInventory[data-inventory-view=folder] .inventory-manager-toolbar {
-    grid-template-columns: 40px minmax(0, 1fr) auto !important;
-    grid-template-areas: "icon copy actions" "crumb crumb crumb" "search search search" "dimensions dimensions dimensions" !important;
-  }
-  #projectManagerView#projectManagerView#projectManagerView #workspaceInventory .inventory-dimension-filters {
-    grid-template-columns: minmax(0, 1fr) 8px minmax(0, 1fr) !important;
-  }
-  #projectManagerView#projectManagerView#projectManagerView #workspaceInventory .inventory-filter-mode { grid-column: 1 / -1 !important; }
-}
-
-@container manager-panel (max-width: 392px) {
-  #projectManagerView#projectManagerView#projectManagerView .project-manager-heading {
-    grid-template-columns: 36px max-content minmax(0, 1fr) !important;
-    grid-template-areas: "icon copy create" "search search import" "filters filters filters" "controls controls controls" !important;
-    column-gap: 7px !important;
-    padding-inline: 10px !important;
-  }
-  #projectManagerView#projectManagerView#projectManagerView .project-manager-heading > .manager-page-icon { width: 36px !important; height: 36px !important; padding: 7px !important; }
-  #projectManagerView#projectManagerView#projectManagerView .project-manager-heading .project-section-actions { display: contents !important; }
-  #projectManagerView#projectManagerView#projectManagerView #pmNewProject { grid-area: create; }
-  #projectManagerView#projectManagerView#projectManagerView #pmImportProject { grid-area: import; }
-  #projectManagerView#projectManagerView#projectManagerView .project-section-actions .ui-action { padding-inline: 8px !important; font-size: 12px !important; }
-  #projectManagerView#projectManagerView#projectManagerView .manager-heading-copy .project-manager-page-title { font-size: 22px !important; }
-}
-
 @media (pointer: coarse) {
   #projectManagerView#projectManagerView#projectManagerView :is(.manager-search input, .handles-search input, .inventory-filter-field input) {
     font-size: 16px !important;
@@ -535,3 +473,265 @@
 body:not(.fullscreen-mode) #editorView#editorView #backToProjects{background:#e6f0f8!important;border:1px solid #aac5db!important;border-radius:9px!important;color:#254f72!important;font-size:12.5px!important;font-weight:650!important;min-height:44px!important;opacity:1!important;box-shadow:none!important}
 body:not(.fullscreen-mode) #editorView#editorView #backToProjects svg{width:18px!important;height:18px!important;stroke-width:2!important;color:#315f91!important}
 body:not(.fullscreen-mode) #editorView#editorView #backToProjects:hover:not(:disabled){background:#d9e9f5!important;border-color:#86adc9!important;color:#193f60!important}
+
+/* A quiet shared surface, with secondary controls revealed on demand. */
+body:has(#projectManagerView:not([hidden])) {
+  background: #f2f6fa !important;
+}
+#projectManagerView#projectManagerView#projectManagerView :is(
+  .project-manager-heading, #workspaceNotes .workspace-notes-heading,
+  #workspaceInventory .inventory-manager-toolbar, #workspaceHandles .handles-heading
+) {
+  margin-bottom: 18px !important;
+  padding: 6px 0 8px !important;
+  border: 0 !important;
+  border-bottom: 1px solid #cddce8 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+}
+
+#projectManagerView#projectManagerView#projectManagerView :is(.project-manager-heading, .workspace-notes-heading) {
+  grid-template-columns: max-content minmax(0, 1fr) auto !important;
+  grid-template-areas: "copy search actions" "filters filters options" !important;
+  gap: 8px 16px !important;
+  position: relative;
+}
+#projectManagerView#projectManagerView#projectManagerView :is(
+  .project-manager-heading, .workspace-notes-heading, .workspace-inventory-heading
+) .manager-page-icon {
+  display: none !important;
+}
+#projectManagerView#projectManagerView#projectManagerView #workspaceAddNote {
+  width: auto !important;
+}
+#projectManagerView#projectManagerView#projectManagerView .manager-heading-copy .project-manager-page-title {
+  font-size: clamp(23px, 3cqw, 29px) !important;
+}
+#projectManagerView#projectManagerView#projectManagerView :is(.manager-search, #workspaceHandles .handles-search:not([hidden])) {
+  border-color: #cedce7 !important;
+  border-radius: 11px !important;
+  background: #fff !important;
+  max-width: 350px !important;
+}
+#projectManagerView#projectManagerView#projectManagerView :is(.manager-search, .handles-search) input::placeholder {
+  text-overflow: ellipsis;
+}
+#projectManagerView#projectManagerView#projectManagerView :is(.project-manager-heading, .workspace-notes-heading) > :is(.project-status-filters, .manager-notes-filters) {
+  gap: 2px !important;
+}
+#projectManagerView#projectManagerView#projectManagerView :is(.project-status-filter, .manager-notes-filters button) {
+  height: 44px !important;
+  min-width: 44px !important;
+  padding: 0 9px !important;
+  border-color: transparent !important;
+  border-radius: 9px !important;
+  color: #3d586f !important;
+  background: transparent !important;
+}
+#projectManagerView#projectManagerView#projectManagerView .project-status-filter::before {
+  display: none !important;
+}
+#projectManagerView#projectManagerView#projectManagerView :is(.project-status-filter, .manager-notes-filters button)[aria-pressed=true] {
+  border-color: transparent !important;
+  background: #dceaf7 !important;
+  color: #204f78 !important;
+  font-weight: 750 !important;
+}
+#projectManagerView#projectManagerView#projectManagerView :is(.project-status-filter, .manager-notes-filters button):hover:not([aria-pressed=true]) {
+  background: #edf4fa !important;
+  border-color: transparent !important;
+}
+#projectManagerView#projectManagerView#projectManagerView .manager-filter-count {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+  clip-path: inset(50%) !important;
+  white-space: nowrap !important;
+}
+
+#projectManagerView .workspace-disclosure {
+  position: relative;
+  min-width: 0;
+  grid-area: options;
+  justify-self: end;
+}
+#projectManagerView .workspace-disclosure[open] { z-index: 30; }
+#projectManagerView .workspace-disclosure > summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid #cddce8;
+  border-radius: 10px;
+  background: #f4f8fc;
+  color: #2e4d68;
+  font: 650 12px/1.3 system-ui, sans-serif;
+  cursor: pointer;
+  list-style: none;
+  touch-action: manipulation;
+}
+#projectManagerView .workspace-disclosure > summary::-webkit-details-marker { display: none; }
+#projectManagerView .workspace-disclosure > summary svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#projectManagerView .workspace-disclosure > summary .workspace-disclosure-chevron { width: 12px; height: 12px; }
+#projectManagerView .workspace-disclosure[open] > summary,
+#projectManagerView .workspace-dimensions:has(input:not(:placeholder-shown)) > summary {
+  color: #204f78;
+  background: #dceaf7;
+  border-color: #a2bfd9;
+}
+#projectManagerView .workspace-disclosure[open] > summary .workspace-disclosure-chevron { transform: rotate(180deg); }
+#projectManagerView .workspace-disclosure > .workspace-disclosure-panel {
+  position: absolute;
+  inset-block-start: calc(100% + 6px);
+  inset-inline-end: 0;
+  display: grid;
+  gap: 9px;
+  width: min(246px, calc(100cqw - 12px));
+  padding: 10px;
+  border: 1px solid #cddce8;
+  border-radius: 13px;
+  background: #fff;
+  box-shadow: 0 12px 34px #172f4725;
+}
+#projectManagerView .workspace-disclosure:not([open]) > .workspace-disclosure-panel { display: none; }
+#projectManagerView#projectManagerView#projectManagerView .workspace-disclosure-panel .manager-view-controls {
+  display: grid !important;
+  grid-template-columns: 1fr !important;
+  width: 100% !important;
+  height: auto !important;
+  gap: 8px !important;
+  align-items: stretch !important;
+}
+#projectManagerView#projectManagerView#projectManagerView .workspace-disclosure-panel :is(.manager-sort-label, .manager-sort-label select, .manager-layout-switch) {
+  width: 100% !important;
+  max-width: none !important;
+}
+#projectManagerView#projectManagerView#projectManagerView .workspace-disclosure-panel .manager-layout-switch button { flex: 1; }
+#projectManagerView#projectManagerView#projectManagerView .workspace-disclosure-panel #pmImportProject {
+  display: flex !important;
+  width: 100% !important;
+  min-height: 44px !important;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 0 9px !important;
+  border: 0 !important;
+  border-top: 1px solid #e4ecf3 !important;
+  border-radius: 0 0 7px 7px !important;
+  color: #234f76 !important;
+  background: #f5f9fc !important;
+  font: 650 13px/1.25 system-ui, sans-serif !important;
+  box-shadow: none !important;
+}
+#projectManagerView#projectManagerView#projectManagerView .workspace-disclosure-panel #pmImportProject span { display: inline !important; }
+#projectManagerView .workspace-disclosure-panel #pmImportProject svg { width: 17px; height: 17px; }
+
+#projectManagerView#projectManagerView#projectManagerView #workspaceInventory[data-inventory-view=folders] .workspace-inventory-heading {
+  grid-template-columns: minmax(0, 1fr) !important;
+  grid-template-areas: "copy" !important;
+  min-height: 44px !important;
+}
+#projectManagerView#projectManagerView#projectManagerView #workspaceInventory[data-inventory-view=folders] .manager-search {
+  display: none !important;
+}
+#projectManagerView#projectManagerView#projectManagerView #workspaceInventory[data-inventory-view=folder] .inventory-manager-toolbar {
+  grid-template-columns: max-content minmax(0, 1fr) auto !important;
+  grid-template-areas: "copy search actions" "crumb crumb dimensions" !important;
+  gap: 8px 16px !important;
+}
+#projectManagerView #workspaceInventory .workspace-dimensions { grid-area: dimensions; }
+#projectManagerView #workspaceInventory .workspace-dimensions .workspace-disclosure-panel {
+  width: min(320px, calc(100cqw - 12px));
+}
+#projectManagerView#projectManagerView#projectManagerView #workspaceInventory .workspace-dimensions .inventory-dimension-filters {
+  grid-template-columns: minmax(0, 1fr) 10px minmax(0, 1fr) !important;
+}
+#projectManagerView#projectManagerView#projectManagerView #workspaceInventory .workspace-dimensions .inventory-filter-mode { grid-column: 1/-1 !important; }
+#projectManagerView #workspaceInventory[data-inventory-view=folders] .workspace-dimensions { display: none; }
+
+#projectManagerView#projectManagerView#projectManagerView #workspaceHandles .handles-identity > svg { display: none !important; }
+#projectManagerView #workspaceHandles .catalog-navigation button {
+  border-color: transparent;
+  background: transparent;
+  padding-inline: 0;
+}
+#projectManagerView #workspaceHandles .handles-filter-toggle {
+  border-color: #cddce8;
+  background: #f4f8fc;
+  color: #2e4d68;
+}
+#projectManagerView #workspaceHandles .handles-filter-toggle[aria-expanded=true] { background: #dceaf7; }
+#projectManagerView #workspaceHandles .handles-finish-options legend { color: #526a80; }
+#projectManagerView #workspaceHandles .handles-attribution { opacity: .9; }
+#projectManagerView #workspaceAbout .about-feature-number,
+#projectManagerView #workspaceAbout .about-eyebrow,
+#projectManagerView #workspaceAbout .about-hero::after,
+#projectManagerView #workspaceAbout .about-feature-card::before { display: none; }
+#projectManagerView #workspaceAbout :is(.about-hero, .about-feature-card, .about-sync-card) {
+  background: #f9fbfd;
+  box-shadow: none;
+}
+#projectManagerView #workspaceNotesStatus:empty { display: none; }
+
+@container manager-panel (max-width: 465px) {
+  #projectManagerView#projectManagerView#projectManagerView :is(.project-manager-heading, .workspace-notes-heading) {
+    grid-template-areas: "copy actions actions" "search search options" "filters filters filters" !important;
+    gap: 6px 12px !important;
+  }
+  #projectManagerView#projectManagerView#projectManagerView :is(.project-manager-heading, .workspace-notes-heading) > .manager-search {
+    max-width: none !important;
+  }
+  #projectManagerView#projectManagerView#projectManagerView #workspaceInventory[data-inventory-view=folder] .inventory-manager-toolbar {
+    grid-template-areas: "copy actions actions" "search search dimensions" "crumb crumb crumb" !important;
+    gap: 6px 12px !important;
+  }
+}
+@container manager-panel (465px < width <= 545px) {
+  #projectManagerView#projectManagerView#projectManagerView :is(.project-manager-heading, .workspace-notes-heading) {
+    column-gap: 10px !important;
+  }
+  #projectManagerView#projectManagerView#projectManagerView .project-status-filter { padding-inline: 6px !important; }
+}
+@container manager-panel (max-width: 355px) {
+  #projectManagerView#projectManagerView#projectManagerView :is(.project-status-filter, .manager-notes-filters button) {
+    padding-inline: 5px !important;
+  }
+}
+
+/* Quiet surrounding card actions and editor chrome without affecting canvas or tool layout. */
+#projectManagerView#projectManagerView#projectManagerView :is(
+  .project-card-favorite, .project-card-menu summary, .an-note-card .an-favorite-button, .an-note-card-menu summary
+):not(.is-active) {
+  border-color: transparent;
+  background: #f2f6fa;
+  color: #385b79;
+}
+#projectManagerView#projectManagerView#projectManagerView :is(.project-card-menu, .an-note-card-menu)[open] > summary {
+  background: #dceaf7;
+}
+body:not(.fullscreen-mode) #editorView#editorView :is(.editor-project-label, .image-panel > .help) { display: none; }
+body:not(.fullscreen-mode) #editorView#editorView :is(.header-actions, .gallery-add-actions) .ui-action-secondary:not(#backToProjects) {
+  border-color: transparent !important;
+  background: #f3f7fa !important;
+  color: #2e4d68 !important;
+}
+body:not(.fullscreen-mode) #editorView#editorView .image-panel > .mode-switcher {
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
