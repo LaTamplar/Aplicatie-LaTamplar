@@ -1,0 +1,99 @@
+/* The text frame follows the object. Its controls keep their size as the sheet zooms. */
+#atelierNoteEditor .an-selection.is-text {
+  --text-unit: calc(1px / var(--an-zoom, 1));
+  --text-edge: #3674a5;
+  --text-control: #24587f;
+  border: var(--text-unit) solid var(--text-edge) !important;
+  border-radius: calc(5 * var(--text-unit)) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+#atelierNoteEditor .an-selection.is-text.is-editing {
+  border-color: #25679e !important;
+  box-shadow: 0 0 0 calc(2 * var(--text-unit)) #498ac21f !important;
+}
+#atelierNoteEditor .an-selection.is-text.is-locked {
+  border-color: #7b8fa1 !important;
+  border-style: dashed !important;
+}
+
+/* Use one outline while typing; preserve the overlay's text metrics and caret selection. */
+#atelierNoteEditor .an-sheet:has(.an-selection.is-text.is-editing:not([hidden])) > .an-text-editor[contenteditable] {
+  box-shadow: none !important;
+  caret-color: #25679e;
+}
+
+#atelierNoteEditor .an-selection.is-text .an-handle:not(.an-rotate) {
+  width: calc(10 * var(--text-unit)) !important;
+  height: calc(10 * var(--text-unit)) !important;
+  border: calc(2 * var(--text-unit)) solid #fff !important;
+  border-radius: 50% !important;
+  background: var(--text-edge) !important;
+  box-shadow: 0 0 0 var(--text-unit) var(--text-edge) !important;
+}
+#atelierNoteEditor .an-selection.is-text .an-handle:not(.an-rotate)::after {
+  inset: calc(-9 * var(--text-unit));
+}
+#atelierNoteEditor .an-selection.is-text .an-nw { left: 0; top: 0; }
+#atelierNoteEditor .an-selection.is-text .an-ne { right: 0; top: 0; }
+#atelierNoteEditor .an-selection.is-text .an-sw { left: 0; bottom: 0; }
+#atelierNoteEditor .an-selection.is-text .an-se { right: 0; bottom: 0; }
+
+#atelierNoteEditor .an-selection.is-text :is(.an-text-move-handle, .an-rotate) {
+  width: calc(30 * var(--text-unit)) !important;
+  height: calc(30 * var(--text-unit)) !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: var(--text-unit) solid #b6cedf !important;
+  border-radius: calc(9 * var(--text-unit)) !important;
+  background-color: #fcfeff !important;
+  color: var(--text-control) !important;
+  box-shadow: 0 calc(2 * var(--text-unit)) calc(5 * var(--text-unit)) #2849661a !important;
+  filter: none !important;
+  transform: none !important;
+}
+#atelierNoteEditor .an-selection.is-text :is(.an-text-move-handle, .an-rotate):is(:hover, :active) {
+  background-color: #e5f0f9 !important;
+  border-color: #76a3c8 !important;
+  filter: none !important;
+}
+#atelierNoteEditor .an-selection.is-text .an-text-move-handle {
+  left: calc(-40 * var(--text-unit)) !important;
+  right: auto !important;
+  transform: translateY(-50%) !important;
+}
+#atelierNoteEditor .an-selection.is-text.is-near-left .an-text-move-handle {
+  left: auto !important;
+  right: calc(-40 * var(--text-unit)) !important;
+}
+#atelierNoteEditor .an-selection.is-text .an-text-move-handle svg {
+  width: calc(17 * var(--text-unit));
+  height: calc(17 * var(--text-unit));
+  pointer-events: none;
+}
+#atelierNoteEditor .an-selection.is-text .an-rotate {
+  top: calc(-35 * var(--text-unit)) !important;
+}
+#atelierNoteEditor .an-selection.is-text .an-rotate::before {
+  top: 100% !important;
+  height: calc(5 * var(--text-unit)) !important;
+  background: #8baec9 !important;
+}
+#atelierNoteEditor .an-selection.is-text .an-rotate::after {
+  background-size: 59% 59% !important;
+}
+@media (any-pointer: coarse) {
+  #atelierNoteEditor .an-selection.is-text .an-text-move-handle::after,
+  #atelierNoteEditor .an-selection.is-text .an-rotate::after {
+    content: '';
+    position: absolute !important;
+    inset: calc(-6 * var(--text-unit)) !important;
+    width: auto !important;
+    height: auto !important;
+  }
+  #atelierNoteEditor .an-selection.is-text .an-rotate::after {
+    background-size: 41% 41% !important;
+  }
+}
