@@ -4843,7 +4843,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       const firebasePendingDeletesMetaKey = 'firebase-pending-deletes-v1';
       const firebasePendingRecordsMetaKey = 'firebase-pending-records-v1';
       const projectVersion = 2;
-      const APP_VERSION = '1.29.7';
+      const APP_VERSION = '1.29.8';
       const projectMigrationMetaKey = 'project-migration-v1';
       const floatingToolbarStorageKey = 'fisa-atelier-toolbar-position';
       const manualProjectExportedAtStorageKey = 'fisa-atelier-last-manual-export-at';
@@ -5142,7 +5142,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         if ((Date.parse(initialCurrent.tombstones?.[record.id] || '') || 0) > savedAt || (Date.parse(initialMeta?.updatedAt || '') || 0) > savedAt) return false;
         if (initialMeta?.chunks) await firebaseArchiveRemoteRecord(initialMeta);
 
-        const chunkVersion = String(record.updatedAt || new Date().toISOString());
+        const chunkVersion = createNoteId();
         // Încărcăm datele înainte de actualizarea manifestului. Manifestul este
         // publicat doar după aceea, așa că celelalte dispozitive nu pot citi o
         // versiune parțială. Înainte toate bucățile erau incluse în tranzacție,
@@ -5198,7 +5198,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         const initial = await manifestRef.get();
         const current = initial.exists ? initial.data() : { version: 1, records: {}, tombstones: {}, notes: {}, noteTombstones: {} };
         if ((Date.parse(current.noteTombstones?.[note.id] || '') || 0) > savedAt || (Date.parse(current.notes?.[note.id]?.updatedAt || '') || 0) > savedAt) return false;
-        const chunkVersion = String(note.updatedAt || new Date().toISOString());
+        const chunkVersion = createNoteId();
         const chunks = await firebaseWriteTextChunks(parent.collection('noteChunks'), text, index => firebaseChunkId(note.id, index, chunkVersion), chunkVersion);
         const published = await firebaseDb.runTransaction(async transaction => {
           const snapshot = await transaction.get(manifestRef);
@@ -5207,7 +5207,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           const noteTombstones = { ...(latest.noteTombstones || {}) };
           if ((Date.parse(noteTombstones[note.id] || '') || 0) > savedAt || (Date.parse(notes[note.id]?.updatedAt || '') || 0) > savedAt) return false;
           delete noteTombstones[note.id];
-          notes[note.id] = { id: note.id, updatedAt: note.updatedAt || chunkVersion, chunks, chunkVersion };
+          notes[note.id] = { id: note.id, updatedAt: note.updatedAt || new Date(savedAt).toISOString(), chunks, chunkVersion };
           firebaseManifest = { ...latest, version: 1, updatedAt: new Date().toISOString(), notes, noteTombstones };
           transaction.set(manifestRef, firebaseManifest);
           return true;
@@ -5262,8 +5262,14 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           reads.push(parent.collection('inventoryChunks').doc(firebaseChunkId(meta.id, index, meta.chunkVersion || '')).get());
         }
         const chunks = await Promise.all(reads);
-        const text = chunks.map((item) => item.exists ? String(item.data()?.data || '') : '').join('');
-        return text ? JSON.parse(text) : null;
+        if (!chunks.length || chunks.some(item => !item.exists || typeof item.data()?.data !== 'string')) {
+          throw new Error('SYNC_MISSING_INVENTORY_CHUNK');
+        }
+        const item = JSON.parse(chunks.map(chunk => chunk.data().data).join(''));
+        if (!item || item.id !== meta.id || typeof item.name !== 'string' || !/^data:image\/[^,]+;base64,/.test(item.image || '')) {
+          throw new Error('SYNC_INVALID_INVENTORY_ITEM');
+        }
+        return item;
       }
       async function firebaseUploadInventoryItem(item) {
         if (!firebaseUser || !firebaseDb || !item?.id) throw new Error('AUTH_REQUIRED');
@@ -5275,7 +5281,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         const initial = await manifestRef.get();
         const current = initial.exists ? initial.data() : { version: 1, inventory: {}, inventoryTombstones: {} };
         if (firebaseInventoryUpdatedAt(current.inventoryTombstones?.[item.id]) > savedAt || firebaseInventoryUpdatedAt(current.inventory?.[item.id]?.updatedAt) > savedAt) return false;
-        const chunkVersion = String(updatedAt);
+        const chunkVersion = createNoteId();
         const chunks = await firebaseWriteTextChunks(parent.collection('inventoryChunks'), text, index => firebaseChunkId(item.id, index, chunkVersion), chunkVersion);
         const published = await firebaseDb.runTransaction(async transaction => {
           const snapshot = await transaction.get(manifestRef);
@@ -5320,8 +5326,16 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         const remote = snapshot.exists ? snapshot.data() : { inventory: {}, inventoryTombstones: {} };
         const inventory = remote.inventory || {};
         const changed = Object.values(inventory).filter(meta => String(localVersions[meta.id] || '') !== String(meta.updatedAt || ''));
-        const items = (await Promise.all(changed.map(meta => firebaseLoadInventoryItem(meta)))).filter(Boolean);
-        return { items, metas: inventory, tombstones: { ...(remote.inventoryTombstones || {}) } };
+        const items = [], failed = [];
+        for (const meta of changed) {
+          try {
+            const item = await firebaseLoadInventoryItem(meta);
+            if (item) items.push(item);
+          } catch (error) {
+            failed.push({ id: meta.id, code: error?.code || error?.message });
+          }
+        }
+        return { items, failed, metas: inventory, tombstones: { ...(remote.inventoryTombstones || {}) } };
       }
       async function firebaseUploadInventoryFolder(folder) {
         if (!firebaseUser || !firebaseDb || !folder?.id) throw new Error('AUTH_REQUIRED');
@@ -5540,8 +5554,14 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
             if (protectedOfflineIds.has(id)||firebaseProjectProtected(id)) continue;
             const localRecord = localMap.get(id);
             if (localRecord && (Date.parse(deletedAt) || 0) >= getRecordUpdatedAt(localRecord)) {
-              const full=await readProjectRecord(id);if(full)await createProjectBackup(full, 'firebase-delete-recovery');
-              await applyFirebaseRemote({id,deletedAt});
+              try {
+                const full = await readProjectRecord(id);
+                if (full) await createProjectBackup(full, 'firebase-delete-recovery');
+                await applyFirebaseRemote({id,deletedAt});
+              } catch (error) {
+                failedDownloads.add(id);
+                noteFirebaseDownloadFailure(error);
+              }
             }
           }
           for (const meta of Object.values(remote.records || {})) {
@@ -5716,7 +5736,10 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         if (isContinuousInteractionActive()) { clearTimeout(deferredReloadTimer); deferredReloadTimer=setTimeout(resumeDeferredReload,1000); return false; }
         appReloading = true;
         try {
-          if (projectDirty && activeProjectId) await flushAutosave({ force:true });
+          if (projectDirty && activeProjectId && !await flushAutosave({ force: true })) {
+            appReloading = false;
+            return false;
+          }
           await window.atelierNotes?.flush();
           if (hasOpenWorkspaceEditor() || isContinuousInteractionActive() || document.hidden) { appReloading=false; return false; }
           deferredAppReload=false; window.location.reload(); return true;
@@ -6476,16 +6499,9 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         if (existingRecord && JSON.stringify(existingRecord) !== JSON.stringify(record)) {
           await createProjectBackup(existingRecord, 'save');
         }
-        try {
-          await persistProjectRecordWithOfflineQueue(record);
-          scheduleCloudProjectSync(record);
-        } catch (error) {
-          console.warn('Salvarea proiectului a eșuat; se restaurează backup-ul.', error);
-          if (existingRecord) {
-            await persistProjectRecord(existingRecord);
-          }
-          throw error;
-        }
+        // An aborted IndexedDB transaction already retains the previous record.
+        await persistProjectRecordWithOfflineQueue(record);
+        scheduleCloudProjectSync(record);
       }
 
       async function deleteProjectRecord(projectId, { syncCloud = true } = {}) {
@@ -6555,8 +6571,10 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
 
       async function createProjectBackup(record, reason = 'migration') {
         if (!record || !record.id) return null;
+        // Replace the previous routine backup instead of growing storage on every autosave.
+        const id = reason === 'save' ? `${record.id}-previous-save` : `${record.id}-backup-${createNoteId()}`;
         const backupEntry = {
-          id: `${record.id}-backup-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+          id,
           projectId: record.id,
           projectName: normalizeProjectName(record.name || record?.payload?.projectName || 'Proiect nou'),
           createdAt: new Date().toISOString(),
@@ -6572,10 +6590,12 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
             const store = transaction.objectStore(projectBackupStore);
             await requestAsPromise(store.put(backupEntry));
             await transactionAsPromise(transaction);
+            return backupEntry;
           } finally {
             database.close();
           }
         } catch (error) {
+          if (reason === 'firebase-merge-recovery' || reason === 'firebase-delete-recovery') throw error;
           console.warn('Backup-ul proiectului nu a putut fi salvat.', error);
         }
 
@@ -7684,9 +7704,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
 
         // Finish any active save before deleting. Saving after deletion recreates the project.
         if (activeProjectId === targetProjectId) {
-          if (projectDirty) {
-            await flushAutosave({ force: true });
-          }
+          if ((projectDirty || autosaveInProgress) && !await flushAutosave({ force: true })) return;
           await setActiveProjectId(null);
           resetCurrentProject({ persist: false });
           showProjectManager();
@@ -7900,13 +7918,13 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         return payload;
       }
 
-      async function saveLastWork(projectOverride = null) {
+      async function saveLastWork() {
         if (projectRestoreInProgress) {
           pendingAutosaveAfterRestore = true;
           return;
         }
         try {
-          const payload = normalizeIncomingProject(projectOverride || await buildProjectPayload());
+          const payload = normalizeIncomingProject(await buildProjectPayload());
           const currentName = normalizeProjectName(payload.projectName || currentProjectName || 'Proiect nou');
           let nextActiveProjectId = activeProjectId;
           let existingRecord = null;
@@ -11751,18 +11769,19 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
 
       async function saveProject() {
         if (!activeProjectId) return;
-        await saveLastWork();
-        markProjectClean();
-        await renderProjectCards();
-        showSaveToast();
+        if (await flushAutosave({ force: true })) showSaveToast();
       }
 
       async function exportCurrentProject(extension = 'atf') {
         if (!activeProjectId) return;
+        const projectId = activeProjectId;
+        commitActiveDrawing();
         const payload = await buildProjectPayload();
-        await exportProjectPayload(payload, currentProjectName, { extension });
-        await saveLastWork(payload);
-        markProjectClean();
+        await exportProjectPayload(payload, payload.projectName, { extension });
+        // Export is a snapshot. Only the current editor state may go back into local storage.
+        if (activeProjectId === projectId && (projectDirty || autosaveInProgress)) {
+          await flushAutosave({ force: true });
+        }
       }
 
       async function loadProjectFromFile(file, { openAfterImport = true } = {}) {
@@ -12509,7 +12528,10 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
               // Actualizarea este automată, însă întâi salvăm proiectul și notița în lucru.
               if (projectDirty && activeProjectId) {
                 try {
-                  await flushAutosave({ force: true });
+                  if (!await flushAutosave({ force: true })) {
+                    activatingUpdate = false;
+                    return;
+                  }
                 } catch (error) {
                   console.warn('Actualizarea a fost amânată: proiectul curent nu a putut fi salvat.', error);
                   activatingUpdate=false; return;
@@ -12575,9 +12597,9 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
   </script>
 
 <script src="notes/pdf-lib.min.js"></script>
-<script src="notes/notes-editor.js?v=1.27.0"></script>
+<script src="notes/notes-editor.js?v=1.29.8"></script>
 <link rel="stylesheet" href="inventory/inventory.css?v=1.24.10">
-<script src="inventory/inventory.js?v=1.26.14"></script>
+<script src="inventory/inventory.js?v=1.29.8"></script>
 
 <style id="workspace-account-notes-layout-v1238">
   #workspaceNotes .workspace-notes-heading {

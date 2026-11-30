@@ -197,6 +197,28 @@
     async queueNote(note){await this.updateQueue({note});}
     async queueDelete(id,deletedAt){await this.updateQueue({id,deletedAt,removeLocal:true});}
     async clearPendingNote(id,updatedAt){await this.updateQueue({id,clearNoteAt:updatedAt});}
+    preserveRejectedNote(note) {
+      return this.transaction(['notes','meta'], 'readwrite', (tx, result, fail) => {
+        const records = tx.objectStore('notes'), meta = tx.objectStore('meta');
+        const current = records.get(note.id), queued = meta.get('syncPending');
+        let reads = 0;
+        const ready = () => {
+          if (++reads < 2) return;
+          try {
+            const pending = queued.result || {};
+            if (!pending[note.id] || !sameData(current.result, note)) return result(false);
+            const stamp = now();
+            const conflict = { ...copy(note), id: uid(), title: (note.title || 'Notiță').slice(0, 130) + ' · copie din conflict', createdAt: stamp, updatedAt: stamp };
+            records.put(conflict);
+            delete pending[note.id];
+            pending[conflict.id] = { queueMarker: true, updatedAt: stamp };
+            meta.put(pending, 'syncPending');
+            result(true);
+          } catch (error) { fail(error); }
+        };
+        current.onsuccess = queued.onsuccess = ready;
+      });
+    }
     async clearPendingDelete(id,deletedAt){await this.updateQueue({id,clearDeleteAt:deletedAt});}
     async put(note,{sync=true}={}){if(sync){await this.queueNote(note);window.dispatchEvent(new CustomEvent('atelier-notes-local-change'));}else await this.transaction(['notes'],'readwrite',tx=>tx.objectStore('notes').put(copy(note)));}
     async remove(id,{sync=true,deletedAt=now()}={}){if(sync){await this.queueDelete(id,deletedAt);window.dispatchEvent(new CustomEvent('atelier-notes-local-change'));}else await this.transaction(['notes'],'readwrite',tx=>tx.objectStore('notes').delete(id));}
@@ -582,7 +604,7 @@
       for(const type of ['selectstart','dragstart'])this.root.addEventListener(type,event=>{if(!editable(event.target))event.preventDefault();},{signal});
       for(const type of ['touchstart','touchmove'])this.board.addEventListener(type,event=>{if(!editable(event.target)&&event.cancelable)event.preventDefault();},{passive:false,signal});
       this.root.addEventListener('keydown',event=>this.key(event),{signal});document.addEventListener('selectionchange',()=>this.captureTextRange(),{signal});this.toolbar.node.addEventListener('pointerdown',event=>{this.captureTextRange();if(this.textEditor&&event.target.closest('button,summary'))event.preventDefault();},{signal});
-      window.addEventListener('beforeunload',event=>{if(this.dirty){this.flush().catch(()=>{});event.preventDefault();event.returnValue='';}},{signal});
+      window.addEventListener('beforeunload',event=>{if(this.dirty||this.textInputDirty||this.gesture?.kind==='draw'){this.flush().catch(()=>{});event.preventDefault();event.returnValue='';}},{signal});
       document.addEventListener('visibilitychange',()=>{if(document.hidden)this.flush().catch(()=>{});else{this.imageRetryAfter.clear();this.requestPaint();}},{signal});
       this.resize=new ResizeObserver(()=>this.preserveDocumentPositionOnResize());this.resize.observe(this.board);
       this.refresh();this.monitorSurface();requestAnimationFrame(()=>this.fit());this.canvas.focus({preventScroll:true});
@@ -624,7 +646,11 @@
     commitPendingStroke(){if(this.gesture?.kind==='draw'&&this.preview){const last=this.preview.points.at(-1),r=this.sheet.getBoundingClientRect();this.up({pointerId:this.gesture.id,pointerType:'pen',pressure:last.p,clientX:r.left+last.x*this.zoom,clientY:r.top+last.y*this.zoom,preventDefault(){}});}}
     async flush({force=true}={}){
       clearTimeout(this.timer);
-      if(force){this.commitPendingStroke();clearTimeout(this.timer);}
+      if(force){
+        this.commitPendingStroke();
+        if(this.textInputDirty&&!this.textComposing)this.readTextEditor();
+        clearTimeout(this.timer);
+      }
       if(!force&&this.isBusy()){if(this.dirty)this.scheduleSave();return;}
       if(this.saving){await this.saving;return this.flush({force});}
       if(!this.dirty)return;
@@ -877,13 +903,34 @@
       if(!this.connected())return false;
       this.syncing=true;let retry=false,firstError;const activeEditor=this.editor;const failedUploads=new Set();if(!this.editor)this.status.textContent='Notițele se sincronizează…';
       const busy=()=>Boolean(this.editor?.isBusy()||window.atelierIsWriting?.()||!activeEditor&&this.editor),protectedNow=id=>this.editor?.note.id===id;
-      const upload=async note=>{try{await this.cloud().save(note);if(busy()){retry=true;return false;}await this.store.clearPendingNote(note.id,note);return true;}catch(error){firstError??=error;failedUploads.add(note.id);return true;}};
+      const upload = async note => {
+        try {
+          const accepted = await this.cloud().save(note);
+          if (busy()) { retry = true; return false; }
+          if (accepted === false) {
+            failedUploads.add(note.id);
+            if (await this.store.preserveRejectedNote(note)) {
+              retry = true;
+              if (this.editor?.note.id === note.id && !this.editor.dirty && !this.editor.saving) {
+                this.editor.status('Conflict de sincronizare. Am păstrat o copie separată a notiței.');
+              }
+            }
+            return true;
+          }
+          await this.store.clearPendingNote(note.id, note);
+          return true;
+        } catch (error) {
+          firstError ??= error;
+          failedUploads.add(note.id);
+          return true;
+        }
+      };
       try{
         await this.store.connect();const cloud=this.cloud(),pending=await this.store.pending(activeEditor?{onlyId:activeEditor.note.id}:{});if(busy()){retry=true;return false;}
         for(const [id,deletedAt] of Object.entries(pending.deletes)){if(activeEditor)continue;if(busy()){retry=true;return false;}try{await cloud.remove(id,deletedAt);await this.store.clearPendingDelete(id,deletedAt);}catch(error){firstError??=error;}}
         for(const note of Object.values(pending.notes)){if(activeEditor&&note.id!==activeEditor.note.id)continue;if(busy()){retry=true;return false;}if(!await upload(note))return false;}
         if(busy()){retry=true;return false;}
-        if(activeEditor){if(firstError)throw firstError;this.syncError='';if(pending.notes[activeEditor.note.id]&&this.editor===activeEditor&&!activeEditor.dirty&&!activeEditor.saving)activeEditor.status('Salvat și sincronizat');return true;}
+        if(activeEditor){if(firstError)throw firstError;this.syncError='';if(pending.notes[activeEditor.note.id]&&!failedUploads.has(activeEditor.note.id)&&this.editor===activeEditor&&!activeEditor.dirty&&!activeEditor.saving)activeEditor.status('Salvat și sincronizat');return true;}
         const localVersions=Object.fromEntries((await this.store.summaries()).map(note=>[note.id,note.updatedAt]));
         const remote=await cloud.pull(localVersions);if(remote.deferred||busy()){retry=true;return false;}
         const failedDownloads=new Set((remote.failed||[]).map(item=>item.id));

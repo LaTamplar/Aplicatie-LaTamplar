@@ -81,8 +81,10 @@
       const localVersions=Object.fromEntries(localItems.map(item=>[item.id,toIso(item.updatedAt)]));
       const remote=await cloud.pull(localVersions),remoteById=new Map((remote.items||[]).map(item=>[item.id,item])),remoteMetaById=new Map(Object.entries(remote.metas||{})),remoteDeleteById=new Map(Object.entries(remote.tombstones||{}));
       if(deferDuringWriting())return false;
+      const failures = new Set((remote.failed || []).map(item => item.id));
       const ids=new Set([...localById.keys(),...remoteMetaById.keys(),...localDeleteById.keys(),...remoteDeleteById.keys()]);
       for(const id of ids){
+        if (failures.has(id)) continue;
         if(deferDuringWriting())return false;
         const local=localById.get(id),remoteItem=remoteById.get(id),remoteMeta=remoteMetaById.get(id),localDeleted=localDeleteById.get(id),remoteDeleted=remoteDeleteById.get(id);
         const localAt=timestamp(local?.updatedAt),remoteAt=timestamp(remoteMeta?.updatedAt||remoteItem?.updatedAt),localDeleteAt=timestamp(localDeleted),remoteDeleteAt=timestamp(remoteDeleted);
@@ -91,10 +93,17 @@
         if(localWinsDelete){if(local)await applyRemoteRecord({id,deletedAt:localDeleted,local,localDeleted});if(localDeleteAt>remoteDeleteAt)await cloud.remove(id,toIso(localDeleted));continue;}
         if(remoteWinsDelete){if(local||!localDeleted||localDeleteAt<remoteDeleteAt)await applyRemoteRecord({id,deletedAt:remoteDeleted,local,localDeleted});continue;}
         if(local&&(!remoteMeta||localAt>remoteAt)){await cloud.save(await cloudItem(local));continue;}
-        if(remoteMeta&&(!local||remoteAt>localAt)&&remoteItem){await applyRemoteRecord({id,value:{...remoteItem,image:dataUrlToBlob(remoteItem.image),updatedAt:toIso(remoteItem.updatedAt)},local,localDeleted});continue;}
+        if(remoteMeta&&(!local||remoteAt>localAt)&&remoteItem){
+          let image;
+          try { image = dataUrlToBlob(remoteItem.image); }
+          catch { failures.add(id); continue; }
+          await applyRemoteRecord({id,value:{...remoteItem,image,updatedAt:toIso(remoteItem.updatedAt)},local,localDeleted});
+          continue;
+        }
         if(remoteDeleted&&localDeleteAt<=remoteDeleteAt&&!local){await applyRemoteRecord({id,deletedAt:remoteDeleted,local,localDeleted});}
       }
       items=await all();if(!panel.hidden)render();
+      if (failures.size) throw Error('Unele materiale nu au putut fi descărcate complet.');
       announce(window.atelierInventoryCloud?.connected()?'Inventarul este sincronizat între dispozitive.':'Inventarul este salvat local.');
       return true;
     })().catch(error=>{console.warn('Sincronizarea inventarului va reîncerca.',error);announce('Inventarul rămâne salvat pe acest dispozitiv. Sincronizarea va reîncerca automat.',true);cloudSyncRequested++;return false;}).finally(()=>{cloudSyncPromise=null;if(cloudSyncRequested>requestAtStart){clearTimeout(cloudSyncTimer);cloudSyncTimer=setTimeout(()=>syncInventory(),5000);}});
