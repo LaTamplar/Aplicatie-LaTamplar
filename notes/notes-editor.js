@@ -14,6 +14,7 @@
   const normalizeAngle = value => {let normalized=((Number(value)+180)%360+360)%360-180;if(Math.abs(normalized+180)<1e-9&&Number(value)>0)normalized=180;return normalized;};
   const now = () => new Date().toISOString();
   const AUTOSAVE_IDLE_MS = 10000;
+  const localAutosaveIdleMs = () => navigator.onLine === false ? 3000 : AUTOSAVE_IDLE_MS;
   const LOCAL_STORE_TIMEOUT_MS = 12000;
   const date = value => new Date(value).toLocaleString('ro-RO', {dateStyle:'short', timeStyle:'short'});
   const size = page => page.orientation === 'landscape' ? [1123, 794] : [794, 1123];
@@ -607,6 +608,7 @@
       window.addEventListener('beforeunload',event=>{if(this.dirty||this.textInputDirty||this.gesture?.kind==='draw'){this.flush().catch(()=>{});event.preventDefault();event.returnValue='';}},{signal});
       document.addEventListener('visibilitychange',()=>{if(document.hidden)this.flush().catch(()=>{});else{this.imageRetryAfter.clear();this.requestPaint();if(this.dirty)this.scheduleSave();}},{signal});
       window.addEventListener('pagehide',()=>this.flush().catch(()=>{}),{signal});
+      window.addEventListener('offline',()=>{if(this.dirty)this.scheduleSave();},{signal});
       this.resize=new ResizeObserver(()=>this.preserveDocumentPositionOnResize());this.resize.observe(this.board);
       this.refresh();this.monitorSurface();requestAnimationFrame(()=>this.fit());this.canvas.focus({preventScroll:true});
     }
@@ -640,20 +642,20 @@
     status(text,error=false){this.saveStatus.textContent=text;this.saveStatus.classList.toggle('an-error',error);}
     snapshot(){const snapshot={...this.note,pages:this.note.pages.map(page=>({...page,objects:page.objects.map(o=>o.type==='drawing'?{...o,points:o.points}:o.type==='image'?{...o,crop:{...o.crop}}:copy(o))}))};this.past.push(snapshot);if(this.past.length>30)this.past.shift();this.future=[];}
     edit(action){this.commitPendingStroke();this.alignment.clear();this.cancelCrop();this.endText();this.snapshot();action();this.selected=null;this.changed();this.refresh();}
-    changed(delay=420,paint=true){this.note.updatedAt=now();this.note.activePage=this.pageIndex;this.revision++;this.dirty=true;this.lastInputAt=performance.now();this.status('Modificări nesalvate');this.scheduleSave(Math.max(delay,AUTOSAVE_IDLE_MS));if(paint)this.requestPaint();}
-    isBusy(){return Boolean(this.gesture||this.textComposing||(this.lastInputAt&&performance.now()-this.lastInputAt<AUTOSAVE_IDLE_MS));}
-    scheduleSave(delay=AUTOSAVE_IDLE_MS){clearTimeout(this.timer);this.timer=setTimeout(()=>this.flush({force:false}).catch(()=>{}),delay);}
+    changed(delay=420,paint=true){this.note.updatedAt=now();this.note.activePage=this.pageIndex;this.revision++;this.dirty=true;this.lastInputAt=performance.now();this.status('Modificări nesalvate');this.scheduleSave(delay);if(paint)this.requestPaint();}
+    isBusy(idleMs=AUTOSAVE_IDLE_MS){return Boolean(this.gesture||this.textComposing||(this.lastInputAt&&performance.now()-this.lastInputAt<idleMs));}
+    scheduleSave(delay=0,idleMs=localAutosaveIdleMs()){clearTimeout(this.timer);this.timer=setTimeout(()=>this.flush({force:false,idleMs}).catch(()=>{}),Math.max(delay,idleMs));}
     schedulePagesRender(delay=2000){clearTimeout(this.pagesTimer);this.pagesTimer=setTimeout(()=>{this.pagesTimer=null;if(!this.root.isConnected)return;if(this.isBusy()){this.schedulePagesRender();return;}this.pages.updateCurrentThumbnail();},delay);}
     commitPendingStroke(){if(this.gesture?.kind==='draw'&&this.preview){const last=this.preview.points.at(-1),r=this.sheet.getBoundingClientRect();this.up({pointerId:this.gesture.id,pointerType:'pen',pressure:last.p,clientX:r.left+last.x*this.zoom,clientY:r.top+last.y*this.zoom,preventDefault(){}});}}
-    async flush({force=true}={}){
+    async flush({force=true,idleMs=localAutosaveIdleMs()}={}){
       clearTimeout(this.timer);
       if(force){
         this.commitPendingStroke();
         if(this.textInputDirty)this.readTextEditor();
         clearTimeout(this.timer);
       }
-      if(!force&&this.isBusy()){if(this.dirty)this.scheduleSave();return;}
-      if(this.saving){await this.saving;return this.flush({force});}
+      if(!force&&this.isBusy(idleMs)){if(this.dirty)this.scheduleSave(0,idleMs);return;}
+      if(this.saving){await this.saving;return this.flush({force,idleMs});}
       if(!this.dirty)return;
       const revision=this.revision,data={...this.note,pages:this.note.pages.map(p=>({...p,objects:p.objects.map(o=>o.type==='drawing'?{...o}:o.type==='image'?{...o,crop:{...o.crop}}:copy(o))}))};this.status('Se salvează…');
       this.saving=this.manager.store.put(data).then(()=>{if(revision===this.revision){this.dirty=false;this.status(this.manager.syncError?'Salvat pe tabletă · sincronizarea va reîncerca.':'Salvat pe acest dispozitiv');}}).catch(error=>{this.status(error?.name==='QuotaExceededError'?'Spațiul local este insuficient. Păstrează notița deschisă și exportă o copie editabilă.':'Salvarea locală nu s-a încheiat. Aplicația va reîncerca automat.',true);if(this.root.isConnected)this.scheduleSave();throw error;});
@@ -743,7 +745,7 @@
       // without appending cancellation coordinates (which may be zero or stale).
       if(cancel&&g.kind==='draw'&&g.pen&&this.preview)cancel=false;
       if(cancel){if(g.before&&g.o)Object.assign(g.o,g.before);this.preview=null;this.clearLiveStroke();this.requestPaint();this.selection.render();if(this.dirty)this.scheduleSave();this.schedulePagesRender();return;}
-      if(g.kind==='draw'&&this.preview){event.preventDefault();this.suppressClickUntil=performance.now()+450;this.snapshot();this.page.objects.push(DrawingLayer.normalize(this.preview));const committed=this.page.objects.at(-1);this.preview=null;const ctx=this.canvas.getContext('2d');if(ctx){ctx.setTransform(2,0,0,2,0,0);A4Canvas.object(ctx,committed,this.images);}else this.requestPaint();this.clearLiveStroke();this.changed(AUTOSAVE_IDLE_MS,false);this.schedulePagesRender();this.toolbar.node.querySelectorAll('.an-history').forEach(group=>{const buttons=group.querySelectorAll('button');if(buttons[0])buttons[0].disabled=!this.past.length;if(buttons[1])buttons[1].disabled=!this.future.length;});return;}
+      if(g.kind==='draw'&&this.preview){event.preventDefault();this.suppressClickUntil=performance.now()+450;this.snapshot();this.page.objects.push(DrawingLayer.normalize(this.preview));const committed=this.page.objects.at(-1);this.preview=null;const ctx=this.canvas.getContext('2d');if(ctx){ctx.setTransform(2,0,0,2,0,0);A4Canvas.object(ctx,committed,this.images);}else this.requestPaint();this.clearLiveStroke();this.changed(0,false);this.schedulePagesRender();this.toolbar.node.querySelectorAll('.an-history').forEach(group=>{const buttons=group.querySelectorAll('button');if(buttons[0])buttons[0].disabled=!this.past.length;if(buttons[1])buttons[1].disabled=!this.future.length;});return;}
       else if(g.kind==='text'){this.snapshot();const bounds=this.textBounds(g.start,g.moved?g.end:null),o=Object.assign(TextObject.create(bounds.x,bounds.y),copy(this.textStyle),bounds,{id:uid(),text:'',runs:[]});TextObject.fit(o);this.page.objects.push(o);this.selected=o.id;this.tool='select';this.changed();this.editText(o,false);}
 
       else if(g.kind==='shape'&&this.preview){this.snapshot();const o={...this.preview,id:uid(),w:Math.max(30,this.preview.w),h:Math.max(30,this.preview.h),opacity:1};this.preview=null;this.page.objects.push(o);this.selected=o.id;this.changed();this.pages.render();}
@@ -897,8 +899,14 @@
     }
     cloud(){return window.atelierNotesCloud;}
     connected(){return Boolean(this.cloud()?.connected?.());}
-    syncSoon(delay=650){clearTimeout(this.syncTimer);const idleDelay=this.editor?.root?.isConnected?Math.max(delay,AUTOSAVE_IDLE_MS):delay;this.syncTimer=setTimeout(()=>this.sync().catch(()=>{}),idleDelay);}
+    syncSoon(delay=650){
+      clearTimeout(this.syncTimer);
+      if(navigator.onLine===false)return;
+      const idleDelay=this.editor?.isBusy()?Math.max(delay,AUTOSAVE_IDLE_MS):delay;
+      this.syncTimer=setTimeout(()=>this.sync().catch(()=>{}),idleDelay);
+    }
     async sync(){
+      if(navigator.onLine===false)return false;
       if(this.editor?.isBusy()||window.atelierIsWriting?.()){this.syncSoon();return false;}
       if(this.syncing){this.syncRequested=true;return false;}
       if(!this.connected())return false;

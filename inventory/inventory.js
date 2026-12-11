@@ -118,7 +118,7 @@
   }
   async function syncInventory(){
     const cloud=window.atelierInventoryCloud;
-    if(!db||!cloud?.connected())return false;
+    if(navigator.onLine===false||!db||!cloud?.connected())return false;
     if(writingBusy()){cloudSyncRequested++;clearTimeout(cloudSyncTimer);if(!workspaceOpen())cloudSyncTimer=setTimeout(()=>syncInventory(),10000);return false;}
     if(cloudSyncPromise)return cloudSyncPromise;
     const requestAtStart=cloudSyncRequested;
@@ -162,7 +162,7 @@
     })().catch(error=>{console.warn('Sincronizarea inventarului va reîncerca.',error);announce('Inventarul rămâne salvat pe acest dispozitiv. Sincronizarea va reîncerca automat.',true);cloudSyncRequested++;return false;}).finally(()=>{cloudSyncPromise=null;if(cloudSyncRequested>requestAtStart){clearTimeout(cloudSyncTimer);cloudSyncTimer=setTimeout(()=>syncInventory(),5000);}});
     return cloudSyncPromise;
   }
-  function scheduleCloudSync(){cloudSyncRequested+=1;window.clearTimeout(cloudSyncTimer);if(window.atelierInventoryCloud?.connected())cloudSyncTimer=window.setTimeout(()=>syncInventory(),180);}
+  function scheduleCloudSync(){cloudSyncRequested+=1;window.clearTimeout(cloudSyncTimer);if(navigator.onLine!==false&&window.atelierInventoryCloud?.connected())cloudSyncTimer=window.setTimeout(()=>syncInventory(),180);}
   window.addEventListener('atelier-inventory-cloud-change',scheduleCloudSync);
   window.addEventListener('online',scheduleCloudSync);window.addEventListener('atelier-editor-idle',scheduleCloudSync);window.addEventListener('atelier-notes-inactive',scheduleCloudSync);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')scheduleCloudSync();});

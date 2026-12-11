@@ -4877,6 +4877,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       const MAX_ZOOM_LEVEL = 12;
       const DOUBLE_TAP_ZOOM_LEVEL = 4;
       const AUTOSAVE_DEBOUNCE_MS = 10000;
+      const OFFLINE_AUTOSAVE_IDLE_MS = 3000;
       const STROKE_SAMPLE_MIN_DISTANCE_PX = 0.8;
       const MAX_PENDING_STROKE_POINTS = 32;
       const FULLSCREEN_SWIPE_MIN_DISTANCE_PX = 72;
@@ -4893,7 +4894,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       const firebaseProjectBaseKey = id => 'firebase-project-base-v1:' + id;
       const deferredProjectConflicts = new Set();
       const projectVersion = 2;
-      const APP_VERSION = '1.29.12';
+      const APP_VERSION = '1.29.13';
       const projectMigrationMetaKey = 'project-migration-v1';
       const floatingToolbarStorageKey = 'fisa-atelier-fullscreen-palette-position';
       const manualProjectExportedAtStorageKey = 'fisa-atelier-last-manual-export-at';
@@ -5837,7 +5838,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         pendingFirebaseRecords.set(record.id, {id:record.id,updatedAt:record.updatedAt});
         updateCloudAccountUi();
         window.clearTimeout(firebaseSyncTimer);
-        firebaseSyncTimer = window.setTimeout(() => flushPendingFirebaseRecords(), 750);
+        if (navigator.onLine !== false) firebaseSyncTimer = window.setTimeout(() => flushPendingFirebaseRecords(), 750);
       }
       async function resumePendingFirebaseSync({ reloadQueue = false } = {}) {
         if (!firebaseUser || !firebaseDb) return;
@@ -6237,6 +6238,10 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           }
         }, 650);
       }
+
+      window.addEventListener('offline', () => {
+        if (projectDirty && !editorView.hidden) queueProjectAutosave();
+      });
 
       window.addEventListener('online', async () => {
         resumePendingFirebaseSync({ reloadQueue: true }).catch((error) => console.warn('Sincronizarea Firebase va reîncerca.', error));
@@ -7078,7 +7083,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         if (!editorView.hidden) syncEditorProjectHeader();
       }
 
-      function isContinuousInteractionActive() {
+      function isContinuousInteractionActive(penIdleMs = AUTOSAVE_DEBOUNCE_MS) {
         return Boolean(
           isDrawing
           || activeStroke
@@ -7089,7 +7094,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           || activeTouches.size
           || activePencilEditorStroke
           || floatingToolbarDragging
-          || Date.now() - lastPenDrawingActivityAt < 10000
+          || Date.now() - lastPenDrawingActivityAt < penIdleMs
           || window.atelierNotes?.manager?.editor?.isBusy()
         );
       }
@@ -7263,7 +7268,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         const button = this;
         button.disabled = true;
         try {
-          window.dispatchEvent(new CustomEvent('atelier-heavy-view-open'));const viewer = await import('./models/viewer.js?v=1.29.11');
+          window.dispatchEvent(new CustomEvent('atelier-heavy-view-open'));const viewer = await import('./models/viewer.js?v=1.29.13');
           const projectId = activeProjectId;
           const persistModels = async models => {
             if (activeProjectId !== projectId) throw new Error('Proiectul deschis s-a schimbat. Redeschide modelele.');
@@ -8148,7 +8153,12 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         }
       }
 
-      async function flushAutosave({ force = false } = {}) {
+      function queueProjectAutosave(delay, idleMs = navigator.onLine === false ? OFFLINE_AUTOSAVE_IDLE_MS : AUTOSAVE_DEBOUNCE_MS) {
+        window.clearTimeout(saveTimer);
+        saveTimer = window.setTimeout(() => flushAutosave({ idleMs }), delay ?? idleMs);
+      }
+
+      async function flushAutosave({ force = false, idleMs = navigator.onLine === false ? OFFLINE_AUTOSAVE_IDLE_MS : AUTOSAVE_DEBOUNCE_MS } = {}) {
         if (force) commitActiveDrawing();
         readProjectEditorInputs();
         if (projectRestoreInProgress) {
@@ -8156,9 +8166,8 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           return false;
         }
         if (!force && !projectDirty) return true;
-        if (!force && isContinuousInteractionActive()) {
-          window.clearTimeout(saveTimer);
-          saveTimer = window.setTimeout(() => flushAutosave(), AUTOSAVE_DEBOUNCE_MS);
+        if (!force && isContinuousInteractionActive(idleMs)) {
+          queueProjectAutosave(undefined, idleMs);
           return false;
         }
         if (autosaveInProgress) {
@@ -8179,7 +8188,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
               markProjectClean();
             } else {
               projectDirty = true;
-              saveTimer = window.setTimeout(() => flushAutosave(), AUTOSAVE_DEBOUNCE_MS);
+              queueProjectAutosave();
             }
             return true;
           } catch (error) {
@@ -8188,8 +8197,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
             syncEditorProjectHeader();
             console.warn('Proiectul rămâne nesalvat local; autosave-ul va reîncerca.', error);
             showSaveToast('Salvarea locală nu a reușit. Desenul rămâne deschis; încearcă din nou sau exportă proiectul.');
-            window.clearTimeout(saveTimer);
-            saveTimer = window.setTimeout(() => flushAutosave(), 12000);
+            queueProjectAutosave(navigator.onLine === false ? OFFLINE_AUTOSAVE_IDLE_MS : 12000);
             return false;
           } finally {
             autosaveInProgress = false;
@@ -8308,7 +8316,6 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           projectDirty = true;
           return;
         }
-        window.clearTimeout(saveTimer);
         autosaveMutationCounter += 1;
         if (!projectDirty && !editorView.hidden) {
           projectDirty = true;
@@ -8317,9 +8324,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         if (!projectDraftTimer && activeProjectId && !editorView.hidden) {
           projectDraftTimer = window.setTimeout(() => checkpointProjectEdits().catch(error => console.warn('Schița locală va fi reîncercată la salvare.', error)), 750);
         }
-        saveTimer = window.setTimeout(() => {
-          flushAutosave();
-        }, AUTOSAVE_DEBOUNCE_MS);
+        queueProjectAutosave();
       }
 
       function resetFullscreenLayoutStyles() {
@@ -12800,9 +12805,9 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
   </script>
 
 <script src="notes/pdf-lib.min.js"></script>
-<script src="notes/notes-editor.js?v=1.29.11"></script>
+<script src="notes/notes-editor.js?v=1.29.13"></script>
 <link rel="stylesheet" href="inventory/inventory.css?v=1.24.10">
-<script src="inventory/inventory.js?v=1.29.11"></script>
+<script src="inventory/inventory.js?v=1.29.13"></script>
 
 <style id="workspace-account-notes-layout-v1238">
   #workspaceNotes .workspace-notes-heading {

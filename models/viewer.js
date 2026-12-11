@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.js';
-import { openSticky } from './sticky.js?v=1.29.11';
+import { openSticky } from './sticky.js?v=1.29.13';
 import { OrbitControls } from './vendor/OrbitControls.js?v=1.26.7';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { createSnapper, partFor, partBounds, isVisible as visible } from './geometry.js?v=1.26.7';
