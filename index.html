@@ -4803,6 +4803,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       let pencilEditorSize = 3;
       let pencilEditorEraser = false;
       let pencilEditorBaselineSignature = '[]';
+      let pencilEditorOriginalInk = null;
       let floatingToolbarOpen = false;
       let floatingToolbarPosition = { x: 22, y: 112 };
       let floatingToolbarDragging = false;
@@ -4819,6 +4820,13 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       let autosaveTask = null;
       let projectCloseTask = null;
       let autosaveMutationCounter = 0;
+      let savedEditorRevision = 0;
+      let projectDraftTimer;
+      let savedProjectImageIds = new Set();
+      let savedProjectDraftBase = null;
+      let projectLocalSaveFailed = false;
+      const projectDraftPrefix = 'project-editor-draft-v1:';
+      const projectDraftWriter = createNoteId();
       let projectRestoreInProgress = false;
       let pendingAutosaveAfterRestore = false;
       let pendingRecoveryResolver = null;
@@ -4844,7 +4852,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       const firebasePendingDeletesMetaKey = 'firebase-pending-deletes-v1';
       const firebasePendingRecordsMetaKey = 'firebase-pending-records-v1';
       const projectVersion = 2;
-      const APP_VERSION = '1.29.9';
+      const APP_VERSION = '1.29.10';
       const projectMigrationMetaKey = 'project-migration-v1';
       const floatingToolbarStorageKey = 'fisa-atelier-toolbar-position';
       const manualProjectExportedAtStorageKey = 'fisa-atelier-last-manual-export-at';
@@ -4985,6 +4993,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         }
       }
       function updateCloudAccountUi() {
+        if (!editorView.hidden) syncEditorProjectHeader();
         if (cloudAccountStatus) cloudAccountStatus.textContent = getCloudStatusMessage();
         updateWorkspaceNotesAccountUi();
         if(projectEmptyState&&!projectEmptyState.hidden&&selectedProjectStatusFilter==='all'&&!projectSearch.value.trim())projectEmptyState.textContent=getEmptyProjectsMessage();
@@ -5657,9 +5666,13 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         }
       }
 
+      function canUploadProjectSnapshots() {
+        return !document.hidden && !isNotesWorkspaceActive() && !document.getElementById('atelierModels')?.open;
+      }
+
       async function flushPendingFirebaseRecords({allowWorkspace=false}={}) {
         if (!firebaseUser || !firebaseDb || navigator.onLine === false || firebaseSyncInProgress) return false;
-        if(!allowWorkspace&&(document.hidden||hasOpenWorkspaceEditor()||isNotesWorkspaceActive()))return false;
+        if (!allowWorkspace && !canUploadProjectSnapshots()) return false;
         if(isContinuousInteractionActive()){clearTimeout(firebaseSyncTimer);firebaseSyncTimer=setTimeout(()=>flushPendingFirebaseRecords(),10000);return false;}
         firebaseSyncInProgress = true;
         updateCloudAccountUi();
@@ -5669,14 +5682,13 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           await loadPersistentFirebaseQueue();
           if (!(await flushPendingFirebaseDeletions())) completed = false;
           for (const [projectId, marker] of Array.from(pendingFirebaseRecords.entries())) {
-            if(isContinuousInteractionActive()||!allowWorkspace&&(document.hidden||hasOpenWorkspaceEditor()||isNotesWorkspaceActive())){completed=false;break;}
+            if(isContinuousInteractionActive()||!allowWorkspace&&!canUploadProjectSnapshots()){completed=false;break;}
             try {
               const record=await readProjectRecord(projectId);
               if(!record){pendingFirebaseRecords.delete(projectId);continue;}
               const uploaded = await firebaseUploadRecord(record);
-              // Un proiect mai vechi decât copia din cloud nu trebuie să oprească
-              // restul cozii. Înainte, un singur astfel de proiect ținea afișat
-              // „Se sincronizează” la nesfârșit și bloca proiectele noi.
+              // Preserve any rejected local version before allowing a newer remote version to replace it.
+              if (uploaded === false) await createProjectBackup(record, 'firebase-merge-recovery');
               const cleared = await removePersistentFirebaseQueueItem(projectId, record);
               if (cleared && pendingFirebaseRecords.get(projectId) === marker) {
                 pendingFirebaseRecords.delete(projectId);
@@ -5690,7 +5702,6 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
               completed = false;
               noteFirebaseSyncFailure(error);
               console.warn('Proiectul rămâne în coada de sincronizare până revine conexiunea.', error);
-              break;
             }
           }
           // După ce eliberăm un proiect înlocuit de cloud, citim versiunea nouă.
@@ -5705,7 +5716,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         } finally {
           firebaseSyncInProgress = false;
           updateCloudAccountUi();
-          if (pendingFirebaseRecords.size && navigator.onLine !== false && !document.hidden && !hasOpenWorkspaceEditor() && !isNotesWorkspaceActive()) {
+          if (pendingFirebaseRecords.size && navigator.onLine !== false && canUploadProjectSnapshots()) {
             window.clearTimeout(firebaseSyncTimer);
             firebaseSyncTimer = window.setTimeout(() => flushPendingFirebaseRecords(), 5000);
           }
@@ -5723,8 +5734,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       async function resumePendingFirebaseSync({ reloadQueue = false } = {}) {
         if (!firebaseUser || !firebaseDb) return;
         if (reloadQueue) await loadPersistentFirebaseQueue();
-        if (navigator.onLine === false || document.hidden || hasOpenWorkspaceEditor() || isNotesWorkspaceActive()) return;
-        await flushPendingFirebaseDeletions();
+        if (navigator.onLine === false || !canUploadProjectSnapshots()) return;
         await flushPendingFirebaseRecords();
       }
       let deferredAppReload = false, appReloading = false, deferredReloadTimer;
@@ -5845,7 +5855,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       function startFirebaseLiveRefresh() {
         window.clearInterval(firebaseLiveRefreshTimer);
         firebaseLiveRefreshTimer = window.setInterval(() => {
-          if (navigator.onLine === false || document.hidden || hasOpenWorkspaceEditor() || isNotesWorkspaceActive()) return;
+          if (navigator.onLine === false || !canUploadProjectSnapshots()) return;
           const hasPendingOfflineWork = pendingFirebaseRecords.size || firebasePendingDeletionCount;
           const syncAttempt = hasPendingOfflineWork ? resumePendingFirebaseSync() : Promise.resolve();
           syncAttempt.catch((error) => console.warn('Coada offline Firebase va reîncerca.', error)).finally(() => firebaseRefreshFromCloud());
@@ -6446,7 +6456,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         }
       }
 
-      async function persistProjectRecordWithOfflineQueue(record) {
+      async function persistProjectRecordWithOfflineQueue(record, editorRevision = null) {
         if (!record || !record.id) return;
         const database = await openDatabase();
         try {
@@ -6455,12 +6465,30 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           const transaction = database.transaction([projectStore, metaStore], 'readwrite');
           const projects = transaction.objectStore(projectStore);
           const meta = transaction.objectStore(metaStore);
-          const pendingRow = await requestAsPromise(meta.get(firebasePendingRecordsMetaKey));
+          const done = transactionAsPromise(transaction);
+          const draftKey = projectDraftKey(record.id);
+          const [pendingRow, draft, previous] = await Promise.all([
+            requestAsPromise(meta.get(firebasePendingRecordsMetaKey)),
+            editorRevision === null ? null : requestAsPromise(meta.get(draftKey)),
+            requestAsPromise(projects.get(record.id))
+          ]);
           const pending = { ...(pendingRow?.value || {}) };
           pending[record.id] = record.updatedAt || record.payload?.updatedAt || new Date().toISOString();
-          await requestAsPromise(projects.put(record));
-          await requestAsPromise(meta.put({ key: firebasePendingRecordsMetaKey, value: pending }));
-          await transactionAsPromise(transaction);
+          projects.put(record);
+          meta.put({ key: firebasePendingRecordsMetaKey, value: pending });
+          if (draft) {
+            if (draft.value.revision <= editorRevision) meta.delete(draftKey);
+            else meta.put({ ...draft, value: { ...draft.value, baseUpdatedAt: record.updatedAt } });
+          }
+          await done;
+          if (editorRevision !== null) {
+            savedEditorRevision = Math.max(savedEditorRevision, editorRevision);
+            if (record.id === activeProjectId) {
+              savedProjectDraftBase = record.updatedAt;
+              savedProjectImageIds = new Set(record.payload.images.map(image => image.id));
+            }
+          }
+          return previous;
         } finally {
           database.close();
         }
@@ -6483,6 +6511,8 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           delete pendingRecords[projectId];
           pendingDeletes[projectId] = deletedAt;
           queuedDeletionCount = Object.keys(pendingDeletes).length;
+          const draftPrefix = projectDraftPrefix + projectId + ':';
+          meta.delete(IDBKeyRange.bound(draftPrefix, draftPrefix + '\uffff'));
           await requestAsPromise(projects.delete(projectId));
           await requestAsPromise(meta.put({ key: firebasePendingRecordsMetaKey, value: pendingRecords }));
           await requestAsPromise(meta.put({ key: firebasePendingDeletesMetaKey, value: pendingDeletes }));
@@ -6494,15 +6524,14 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         updateCloudAccountUi();
       }
 
-      async function saveProjectRecord(record) {
+      async function saveProjectRecord(record, editorRevision = null) {
         if (!record || !record.id) return;
-        const existingRecord = await readProjectRecord(record.id);
-        if (existingRecord && JSON.stringify(existingRecord) !== JSON.stringify(record)) {
+        // Commit the work and its sync marker before writing the secondary copy.
+        const existingRecord = await persistProjectRecordWithOfflineQueue(record, editorRevision);
+        scheduleCloudProjectSync(record);
+        if (existingRecord && existingRecord.updatedAt !== record.updatedAt) {
           await createProjectBackup(existingRecord, 'save');
         }
-        // An aborted IndexedDB transaction already retains the previous record.
-        await persistProjectRecordWithOfflineQueue(record);
-        scheduleCloudProjectSync(record);
       }
 
       async function deleteProjectRecord(projectId, { syncCloud = true } = {}) {
@@ -6927,7 +6956,9 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
 
       function markProjectClean() {
         projectDirty = false;
+        projectLocalSaveFailed = false;
         window.clearTimeout(saveTimer);
+        if (!editorView.hidden) syncEditorProjectHeader();
       }
 
       function isContinuousInteractionActive() {
@@ -7294,7 +7325,12 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           return;
         }
         editorProjectMetaLabel.hidden = false;
-        editorProjectMetaLabel.textContent = `Ultima modificare: ${prettyDate}`;
+        let saveStatus = 'Salvat pe acest dispozitiv';
+        if (projectLocalSaveFailed) saveStatus = 'Salvarea locală va reîncerca';
+        else if (projectDirty) saveStatus = 'Modificări în curs de salvare';
+        else if (firebaseUser && firebaseManifest?.records?.[activeProjectId]?.updatedAt === currentProjectUpdatedAt && !pendingFirebaseRecords.has(activeProjectId)) saveStatus = 'Sincronizat';
+        else if (firebaseUser && pendingFirebaseRecords.has(activeProjectId)) saveStatus = 'Salvat local · sincronizare în așteptare';
+        editorProjectMetaLabel.textContent = `Ultima modificare: ${prettyDate} · ${saveStatus}`;
       }
 
       function showProjectManager() {
@@ -7642,13 +7678,16 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       }
 
       async function openProjectById(projectId) {
+        if (editorView.hidden || activeProjectId !== projectId) {
+          await recoverProjectDrafts(projectId).catch(error => console.warn('Schița de lucru rămâne disponibilă pentru recuperare.', error));
+        }
         const record = await readProjectRecord(projectId);
         if (!record || !record.payload) return false;
         await setActiveProjectId(record.id);
         currentProjectUpdatedAt = record.updatedAt || record?.payload?.updatedAt || null;
         setProjectName(record.name || record.payload.projectName || 'Proiect nou');
         showEditor();
-        await applyProjectState({ ...record.payload, projectStatus: record.status || record.payload?.projectStatus });
+        await applyProjectState({ ...record.payload, updatedAt: currentProjectUpdatedAt, projectStatus: record.status || record.payload?.projectStatus });
         return true;
       }
       window.atelierOpenProjectById = openProjectById;
@@ -7669,7 +7708,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         if (projectCloseTask) return projectCloseTask;
         projectCloseTask = (async () => {
           commitActiveDrawing();
-          readPendingDimensionInputs();
+          readProjectEditorInputs();
           if (projectDirty || autosaveInProgress) {
             if (await flushAutosave({ force: true }) === false) return false;
           }
@@ -7925,7 +7964,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         return payload;
       }
 
-      async function saveLastWork() {
+      async function saveLastWork(editorRevision) {
         if (projectRestoreInProgress) {
           pendingAutosaveAfterRestore = true;
           return;
@@ -7953,7 +7992,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
             favorite: existingRecord?.favorite
           });
 
-          await saveProjectRecord(record);
+          await saveProjectRecord(record, editorRevision);
           currentProjectUpdatedAt = record.updatedAt || null;
           setProjectName(currentName);
 
@@ -7987,7 +8026,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
 
       async function flushAutosave({ force = false } = {}) {
         if (force) commitActiveDrawing();
-        readPendingDimensionInputs();
+        readProjectEditorInputs();
         if (projectRestoreInProgress) {
           pendingAutosaveAfterRestore = true;
           return false;
@@ -8011,7 +8050,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         const saveSnapshotCounter = autosaveMutationCounter;
         const task = autosaveTask = (async () => {
           try {
-            await saveLastWork();
+            await saveLastWork(saveSnapshotCounter);
             if (autosaveMutationCounter === saveSnapshotCounter) {
               markProjectClean();
             } else {
@@ -8021,6 +8060,8 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
             return true;
           } catch (error) {
             projectDirty = true;
+            projectLocalSaveFailed = true;
+            syncEditorProjectHeader();
             console.warn('Proiectul rămâne nesalvat local; autosave-ul va reîncerca.', error);
             showSaveToast('Salvarea locală nu a reușit. Desenul rămâne deschis; încearcă din nou sau exportă proiectul.');
             window.clearTimeout(saveTimer);
@@ -8035,6 +8076,107 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         return force && saved && projectDirty ? flushAutosave({ force: true }) : saved;
       }
 
+      function projectDraftKey(projectId) {
+        return projectDraftPrefix + projectId + ':' + projectDraftWriter;
+      }
+
+      function readProjectEditorInputs() {
+        readPendingDimensionInputs();
+        const text = projectNotebookText.value;
+        if (document.activeElement === projectNotebookText && text !== projectNotebook.text) {
+          projectNotebook.text = text;
+          scheduleSave();
+        }
+        const note = interactiveNotes.find(item => item.id === selectedNoteId);
+        if (note && document.activeElement === noteContentTextarea && note.content !== noteContentTextarea.value) {
+          note.content = noteContentTextarea.value;
+          scheduleSave();
+        }
+        syncPencilEditorInk();
+      }
+
+      async function checkpointProjectEdits() {
+        window.clearTimeout(projectDraftTimer);
+        projectDraftTimer = null;
+        if (!activeProjectId || editorView.hidden || projectRestoreInProgress) return;
+        readProjectEditorInputs();
+        const projectId = activeProjectId;
+        const revision = autosaveMutationCounter;
+        if (!projectDirty || revision <= savedEditorRevision) return;
+        // Only annotations go into this short-interval checkpoint. Photos and models
+        // stay in the normal project save so writing never copies their large blobs.
+        const images = projectImages.map(image => {
+          const displayed = image.id === displayedImageId;
+          const source = savedProjectImageIds.has(image.id) ? null : {
+            name: image.name, title: image.title, type: image.type, sheetType: image.sheetType, dataUrl: image.dataUrl
+          };
+          return { id: image.id, strokes: displayed ? strokes : image.strokes, notes: displayed ? interactiveNotes : image.notes, source };
+        });
+        const draft = cloneProjectData({ projectId, revision, notebook: projectNotebook, images });
+        const database = await openDatabase();
+        try {
+          if (activeProjectId !== projectId || revision <= savedEditorRevision) return;
+          const transaction = database.transaction(metaStore, 'readwrite');
+          const done = transactionAsPromise(transaction);
+          const meta = transaction.objectStore(metaStore);
+          const key = projectDraftKey(projectId);
+          const previous = await requestAsPromise(meta.get(key));
+          if (activeProjectId === projectId && revision > savedEditorRevision && (!previous || previous.value.revision < revision)) {
+            meta.put({ key, value: { ...draft, baseUpdatedAt: savedProjectDraftBase } });
+          }
+          await done;
+        } finally {
+          database.close();
+        }
+      }
+
+      async function recoverProjectDrafts(projectId = null) {
+        const prefix = projectDraftPrefix + (projectId ? projectId + ':' : '');
+        const database = await openDatabase();
+        try {
+          const transaction = database.transaction([projectStore, metaStore], 'readwrite');
+          const done = transactionAsPromise(transaction);
+          const projects = transaction.objectStore(projectStore);
+          const meta = transaction.objectStore(metaStore);
+          const [drafts, pendingRow] = await Promise.all([
+            requestAsPromise(meta.getAll(IDBKeyRange.bound(prefix, prefix + '\uffff'))),
+            requestAsPromise(meta.get(firebasePendingRecordsMetaKey))
+          ]);
+          const pending = { ...(pendingRow?.value || {}) };
+          let recovered = false;
+          for (const { key, value: draft } of drafts) {
+            const original = await requestAsPromise(projects.get(draft.projectId));
+            if (!original?.payload) continue;
+            const images = new Map((original.payload.images || []).map(image => [image.id, image]));
+            for (const image of draft.images) {
+              const stored = images.get(image.id);
+              if (stored) images.set(image.id, { ...stored, strokes: image.strokes, notes: image.notes });
+              else if (image.source?.dataUrl) images.set(image.id, { ...image.source, id: image.id, strokes: image.strokes, notes: image.notes });
+            }
+            // If another device/tab has advanced the saved version, keep both.
+            const sameBase = original.updatedAt === draft.baseUpdatedAt;
+            const record = buildProjectRecordFromPayload({
+              ...original.payload, images: [...images.values()], notebook: draft.notebook
+            }, {
+              id: sameBase ? original.id : undefined,
+              name: sameBase ? original.name : normalizeProjectName(original.name).slice(0, 100) + ' – schiță recuperată',
+              createdAt: sameBase ? original.createdAt : undefined,
+              status: original.status,
+              favorite: original.favorite
+            });
+            projects.put(record);
+            pending[record.id] = record.updatedAt;
+            meta.delete(key);
+            recovered = true;
+          }
+          if (recovered) meta.put({ key: firebasePendingRecordsMetaKey, value: pending });
+          await done;
+          if (recovered && firebaseUser) resumePendingFirebaseSync({ reloadQueue: true }).catch(noteFirebaseSyncFailure);
+        } finally {
+          database.close();
+        }
+      }
+
       function scheduleSave() {
         if (projectRestoreInProgress) {
           pendingAutosaveAfterRestore = true;
@@ -8043,7 +8185,13 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         }
         window.clearTimeout(saveTimer);
         autosaveMutationCounter += 1;
-        projectDirty = true;
+        if (!projectDirty && !editorView.hidden) {
+          projectDirty = true;
+          syncEditorProjectHeader();
+        } else projectDirty = true;
+        if (!projectDraftTimer && activeProjectId && !editorView.hidden) {
+          projectDraftTimer = window.setTimeout(() => checkpointProjectEdits().catch(error => console.warn('Schița locală va fi reîncercată la salvare.', error)), 750);
+        }
         saveTimer = window.setTimeout(() => {
           flushAutosave();
         }, AUTOSAVE_DEBOUNCE_MS);
@@ -8118,6 +8266,8 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           displayedImageId = null;
           projectImages = normalizedProject.images.map((image) => cloneProjectImageState(image));
           sanitizeProjectImagesCollection();
+          savedProjectDraftBase = currentProjectUpdatedAt;
+          savedProjectImageIds = new Set(projectImages.map(image => image.id));
           if (!projectImages.length) {
             resetCurrentProject({ persist: false });
             projectModels = normalizeProjectModels(normalizedProject.models);
@@ -8155,6 +8305,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
 
       async function initializeProjectManagerStartup() {
         await migrateStoredProjectsIfNeeded();
+        await recoverProjectDrafts().catch(error => console.warn('Schițele locale rămân disponibile pentru recuperare.', error));
         await initializeFirebaseSync();
         if (!firebaseInitialized) {
           await initializeGoogleDrive();
@@ -10254,19 +10405,21 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       function finishPencilEditorStroke(event) {
         if (event.pointerType !== 'pen' || !activePencilEditorStroke || event.pointerId !== activePencilEditorPointerId) return;
         event.preventDefault();
-        const finalPoint = pointFromPencilEditorEvent(event);
+        const finalPoint = event.type === 'pointerup' ? pointFromPencilEditorEvent(event) : null;
         const previousPoint = activePencilEditorStroke.points.at(-1);
         if (finalPoint && previousPoint && Math.hypot(finalPoint.x - previousPoint.x, finalPoint.y - previousPoint.y) > 0.00008) {
           activePencilEditorStroke.points.push(finalPoint);
         }
         flushPencilEditorStrokeFrame({ cancelAnimation: true });
-        releasePointerCapture(pencilEditorCanvas, event.pointerId ?? activePencilEditorPointerId);
+        const pointerId = activePencilEditorPointerId;
         activePencilEditorPointerId = null;
         pencilEditorStrokes.push(activePencilEditorStroke);
         activePencilEditorStroke = null;
+        releasePointerCapture(pencilEditorCanvas, pointerId);
         pencilEditorRenderedPointCount = 0;
         pencilEditorRedoStack = [];
         updatePencilEditorToolState();
+        scheduleSave();
       }
 
       function openPencilEditor() {
@@ -10282,6 +10435,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         setPencilInteractionLock(true);
         dismissKeyboardAndSelection();
         pencilEditorTarget = target;
+        pencilEditorOriginalInk = target.handwriting;
         pencilEditorStrokes = cloneHandwritingStrokes(target.handwriting);
         pencilEditorBaselineSignature = getPencilEditorSignature(pencilEditorStrokes);
         pencilEditorRedoStack = [];
@@ -10299,15 +10453,25 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         });
       }
 
+      function syncPencilEditorInk() {
+        const target = pencilEditorTarget;
+        if (!pencilEditorOpen || !target || target !== projectNotebook && !interactiveNotes.includes(target)) return;
+        const ink = activePencilEditorStroke ? [...pencilEditorStrokes, activePencilEditorStroke] : pencilEditorStrokes;
+        if (getPencilEditorSignature(ink) === getPencilEditorSignature(target.handwriting || [])) return;
+        target.handwriting = cloneHandwritingStrokes(ink);
+        scheduleSave();
+      }
+
       function closePencilEditor({ saveChanges }) {
         if (!pencilEditorOpen) return;
         const target = pencilEditorTarget;
-        if (saveChanges && (target === projectNotebook || interactiveNotes.includes(target))) {
-          const strokesToSave = activePencilEditorStroke ? [...pencilEditorStrokes, activePencilEditorStroke] : pencilEditorStrokes;
-          target.handwriting = cloneHandwritingStrokes(strokesToSave);
-          if (target === projectNotebook) renderProjectNotebookInk();
+        const discardingCheckpoint = !saveChanges && target && target.handwriting !== pencilEditorOriginalInk;
+        if (saveChanges) syncPencilEditorInk();
+        else if (discardingCheckpoint) {
+          target.handwriting = pencilEditorOriginalInk || [];
           scheduleSave();
         }
+        if (target === projectNotebook) renderProjectNotebookInk();
         closePencilUnsavedDialog();
         pencilEditorOpen = false;
         pencilEditorOverlay.hidden = true;
@@ -10320,7 +10484,9 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         }
         pencilEditorRenderedPointCount = 0;
         pencilEditorTarget = null;
+        pencilEditorOriginalInk = null;
         pencilEditorBaselineSignature = '[]';
+        if (discardingCheckpoint) checkpointProjectEdits().catch(error => console.warn('Schița locală va fi reîncercată la salvare.', error));
         setPencilInteractionLock(selectedNoteMode === 'pencil');
         renderHandwritingPreview();
         syncBrushControls();
@@ -11576,6 +11742,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         projectImages.push(imageEntry);
         sanitizeProjectImagesCollection();
         await activateImageAt(projectImages.length - 1, { persist: true });
+        await flushAutosave({ force: true });
       }
 
       function clearCurrentImageData() {
@@ -12129,17 +12296,18 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           resumePendingFirebaseSync({ reloadQueue: true }).catch((error) => console.warn('Coada offline Firebase va reîncerca.', error)).finally(() => firebaseRefreshFromCloud());
           return;
         }
-        commitActiveDrawing();
-        readPendingDimensionInputs();
-        if (!projectDirty) return;
-        flushAutosave({ force: true });
+        checkpointProjectOnExit();
       });
-      window.addEventListener('pagehide', () => {
+      window.addEventListener('pagehide', checkpointProjectOnExit);
+
+      function checkpointProjectOnExit() {
+        if (editorView.hidden || !activeProjectId) return;
         commitActiveDrawing();
-        readPendingDimensionInputs();
+        readProjectEditorInputs();
         if (!projectDirty) return;
+        checkpointProjectEdits().catch(error => console.warn('Schița locală va fi reîncercată la salvare.', error));
         flushAutosave({ force: true });
-      });
+      }
       cloudAccountButton.addEventListener('click', openCloudAccountDialog);
       workspaceNotesAccountButton?.addEventListener('click', openCloudAccountDialog);
       closeCloudAccountButton.addEventListener('click', closeCloudAccountDialog);
@@ -12249,6 +12417,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           catch(error) { showSaveToast('Imaginea nu a putut fi adăugată: '+error.message); }
         }
         imageInput.value = '';
+        if (projectDirty) await flushAutosave({ force: true });
       });
       projectInput.addEventListener('change', async (event) => {
         const [file] = event.target.files || [];
@@ -12479,12 +12648,14 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         pencilEditorRedoStack.push(pencilEditorStrokes.pop());
         renderPencilEditorCanvas();
         updatePencilEditorToolState();
+        scheduleSave();
       });
       pencilEditorRedoButton.addEventListener('click', () => {
         if (!pencilEditorRedoStack.length) return;
         pencilEditorStrokes.push(pencilEditorRedoStack.pop());
         renderPencilEditorCanvas();
         updatePencilEditorToolState();
+        scheduleSave();
       });
       pencilEditorClearButton.addEventListener('click', () => {
         pencilEditorStrokes = [];
@@ -12492,6 +12663,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         activePencilEditorStroke = null;
         renderPencilEditorCanvas();
         updatePencilEditorToolState();
+        scheduleSave();
       });
       pencilEditorSaveButton.addEventListener('click', () => closePencilEditor({ saveChanges: true }));
       pencilEditorCancelButton.addEventListener('click', () => closePencilEditor({ saveChanges: false }));
@@ -12506,6 +12678,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       pencilEditorCanvas.addEventListener('pointermove', continuePencilEditorStroke, { passive: false });
       pencilEditorCanvas.addEventListener('pointerup', finishPencilEditorStroke, { passive: false });
       pencilEditorCanvas.addEventListener('pointercancel', finishPencilEditorStroke, { passive: false });
+      pencilEditorCanvas.addEventListener('lostpointercapture', finishPencilEditorStroke, { passive: false });
       pencilEditorCanvas.addEventListener('contextmenu', (event) => event.preventDefault());
       pencilEditorCanvas.addEventListener('selectstart', (event) => event.preventDefault());
       pencilEditorCanvas.addEventListener('touchstart', (event) => event.preventDefault(), { passive: false });
