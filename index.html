@@ -4464,16 +4464,29 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       <section class="notes" id="notesPanel" aria-labelledby="notesLabel" hidden>
         <label class="section-label notes-title" id="notesLabel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H5V3h1ZM14 3v5h5M8 12h8M8 16h6"/></svg><span>Note</span></label>
         <div class="project-notes-switch" role="group" aria-label="Tip de notițe">
-          <button id="projectMarkerNotesTab" type="button" aria-pressed="true" aria-controls="projectMarkerNotes">Pe desen</button>
-          <button id="projectNotebookTab" type="button" aria-pressed="false" aria-controls="projectNotebook">Foaie</button>
+          <button id="projectMarkerNotesTab" type="button" aria-pressed="true" aria-controls="projectMarkerNotes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 10c0 5-7 10-7 10S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.25"/></svg>Pe desen</button>
+          <button id="projectNotebookTab" type="button" aria-pressed="false" aria-controls="projectNotebook"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h8l4 4v13H6zM14 3.5V8h4M9 12h6m-6 4h6"/></svg>Foaie</button>
         </div>
         <div id="projectNotebook" class="project-notebook" hidden>
-          <textarea id="projectNotebookText" aria-label="Foaia de notițe a proiectului" placeholder="Scrie o observație, o măsurătoare sau ceva de făcut…"></textarea>
-          <button id="projectNotebookPencil" type="button" class="project-notebook-pencil">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 4.2-1 10-10a2.2 2.2 0 0 0 0-3.1l-.1-.1a2.2 2.2 0 0 0-3.1 0L5 15.7 4 20zM13.4 7.4l3.2 3.2"/></svg>
-            <span>Scris de mână</span>
-          </button>
-          <canvas id="projectNotebookInk" width="1" height="1" aria-label="Scrisul de mână de pe foaie" hidden></canvas>
+          <div class="project-notebook-sheet" id="projectNotebookSheet">
+            <div class="project-notebook-heading">
+              <h2>Foaie de proiect</h2>
+              <button id="projectNotebookExpand" class="project-notebook-icon" type="button" aria-label="Mărește foaia" title="Mărește foaia" aria-controls="projectNotebookOverlay" aria-expanded="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5M10 19H5v-5M19 5l-6 6m-8 8 6-6"/></svg>
+              </button>
+            </div>
+            <div class="project-notebook-body">
+              <textarea id="projectNotebookText" aria-label="Foaia de notițe a proiectului" placeholder="Măsurători, materiale sau observații…"></textarea>
+              <canvas id="projectNotebookInk" width="1" height="1" role="img" aria-label="Scrisul de mână de pe foaie" hidden></canvas>
+            </div>
+            <div class="project-notebook-footer">
+              <button id="projectNotebookPencil" type="button" class="project-notebook-pencil">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 4.2-1 10-10a2.2 2.2 0 0 0 0-3.1l-.1-.1a2.2 2.2 0 0 0-3.1 0L5 15.7 4 20zM13.4 7.4l3.2 3.2"/></svg>
+                <span>Scris de mână</span>
+              </button>
+              <span id="projectNotebookStatus" class="project-notebook-status" role="status">Salvat local</span>
+            </div>
+          </div>
         </div>
         <div id="projectMarkerNotes">
         <div class="notes-toolbar">
@@ -4515,6 +4528,13 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
   </main>
   </div>
 
+  <div id="projectNotebookOverlay" class="project-notebook-overlay" hidden>
+    <section class="project-notebook-dialog" role="dialog" aria-modal="true" aria-label="Foaie de proiect">
+      <button id="projectNotebookCollapse" class="project-notebook-icon" type="button" aria-label="Închide foaia mărită" title="Închide foaia mărită">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+    </section>
+  </div>
   <div id="pencilEditorOverlay" class="pencil-editor-overlay" hidden>
     <div class="pencil-editor-dialog" role="dialog" aria-modal="true" aria-label="Editor Apple Pencil">
       <div class="pencil-editor-toolbar" role="toolbar" aria-label="Editor Apple Pencil">
@@ -4649,6 +4669,11 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       const projectNotebookText = document.getElementById('projectNotebookText');
       const projectNotebookInk = document.getElementById('projectNotebookInk');
       const projectNotebookPencil = document.getElementById('projectNotebookPencil');
+      const projectNotebookSheet = document.getElementById('projectNotebookSheet');
+      const projectNotebookOverlay = document.getElementById('projectNotebookOverlay');
+      const projectNotebookExpand = document.getElementById('projectNotebookExpand');
+      const projectNotebookCollapse = document.getElementById('projectNotebookCollapse');
+      const projectNotebookStatus = document.getElementById('projectNotebookStatus');
       const fullscreenButton = document.getElementById('fullscreenBtn');
       const fullscreenCloseButton = document.getElementById('fullscreenCloseButton');
       const fullscreenToolbarToggle = document.getElementById('fullscreenToolbarToggle');
@@ -4851,8 +4876,10 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       const projectBackupStore = 'projectBackups';
       const firebasePendingDeletesMetaKey = 'firebase-pending-deletes-v1';
       const firebasePendingRecordsMetaKey = 'firebase-pending-records-v1';
+      const firebaseProjectBaseKey = id => 'firebase-project-base-v1:' + id;
+      const deferredProjectConflicts = new Set();
       const projectVersion = 2;
-      const APP_VERSION = '1.29.10';
+      const APP_VERSION = '1.29.11';
       const projectMigrationMetaKey = 'project-migration-v1';
       const floatingToolbarStorageKey = 'fisa-atelier-toolbar-position';
       const manualProjectExportedAtStorageKey = 'fisa-atelier-last-manual-export-at';
@@ -5146,10 +5173,23 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         const parent = firebaseDb.collection(firebaseSyncCollection).doc(firebaseUser.uid);
         const manifestRef = parent.collection('state').doc('manifest');
         const savedAt = getRecordUpdatedAt(record);
+        const base = await getMetaValue(firebaseProjectBaseKey(record.id));
+        const conflicts = manifest => {
+          const meta = manifest.records?.[record.id];
+          const deletedAt = Date.parse(manifest.tombstones?.[record.id] || '') || 0;
+          if (deletedAt > savedAt || (Date.parse(meta?.updatedAt || '') || 0) > savedAt) return true;
+          if (!base) return false; // Pending records from older releases retain timestamp compatibility.
+          return Boolean(deletedAt || meta && (
+            meta.updatedAt !== base.updatedAt || base.chunkVersion && meta.chunkVersion !== base.chunkVersion
+          ));
+        };
         const initial = await manifestRef.get();
         const initialCurrent = initial.exists ? initial.data() : { version: 1, records: {}, tombstones: {} };
         const initialMeta = initialCurrent.records?.[record.id];
-        if ((Date.parse(initialCurrent.tombstones?.[record.id] || '') || 0) > savedAt || (Date.parse(initialMeta?.updatedAt || '') || 0) > savedAt) return false;
+        if (conflicts(initialCurrent)) {
+          firebaseManifest = initialCurrent;
+          return false;
+        }
         if (initialMeta?.chunks) await firebaseArchiveRemoteRecord(initialMeta);
 
         const chunkVersion = createNoteId();
@@ -5168,9 +5208,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           const current = snapshot.exists ? snapshot.data() : { version: 1, records: {}, tombstones: {} };
           const records = { ...(current.records || {}) };
           const tombstones = { ...(current.tombstones || {}) };
-          const deletedAt = Date.parse(tombstones[record.id] || '') || 0;
-          const cloudAt = Date.parse(records[record.id]?.updatedAt || '') || 0;
-          if (deletedAt > savedAt || cloudAt > savedAt) {
+          if (conflicts(current)) {
             firebaseManifest = current;
             return false;
           }
@@ -5285,7 +5323,8 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         if (!firebaseUser || !firebaseDb || !item?.id) throw new Error('AUTH_REQUIRED');
         const updatedAt = item.updatedAt || new Date().toISOString();
         const savedAt = firebaseInventoryUpdatedAt(updatedAt);
-        const text = JSON.stringify({ ...item, updatedAt });
+        const { pendingLocal, ...fields } = item;
+        const text = JSON.stringify({ ...fields, updatedAt });
         const parent = firebaseDb.collection(firebaseSyncCollection).doc(firebaseUser.uid);
         const manifestRef = parent.collection('state').doc('manifest');
         const initial = await manifestRef.get();
@@ -5647,23 +5686,77 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           // A new local edit may arrive while the previous snapshot is uploading.
           // Inspect the project and its queue marker in one transaction before clearing it.
           const transaction = database.transaction([projectStore, metaStore], 'readwrite');
+          const done = transactionAsPromise(transaction);
           const meta = transaction.objectStore(metaStore);
           const [current, pendingRow] = await Promise.all([
             requestAsPromise(transaction.objectStore(projectStore).get(projectId)),
             requestAsPromise(meta.get(firebasePendingRecordsMetaKey))
           ]);
-          if (JSON.stringify(current) !== JSON.stringify(uploadedRecord)) {
-            await transactionAsPromise(transaction);
-            return false;
-          }
           const pending = { ...(pendingRow?.value || {}) };
-          delete pending[projectId];
-          await requestAsPromise(meta.put({ key: firebasePendingRecordsMetaKey, value: pending }));
-          await transactionAsPromise(transaction);
-          return true;
+          if (pending[projectId]) {
+            const remote = firebaseManifest?.records?.[projectId];
+            meta.put({ key: firebaseProjectBaseKey(projectId), value: { updatedAt: uploadedRecord.updatedAt, chunkVersion: remote?.chunkVersion || '' } });
+          }
+          const unchanged = JSON.stringify(current) === JSON.stringify(uploadedRecord);
+          if (unchanged) {
+            delete pending[projectId];
+            meta.put({ key: firebasePendingRecordsMetaKey, value: pending });
+          }
+          await done;
+          return unchanged;
         } finally {
           database.close();
         }
+      }
+
+      async function preserveProjectUploadConflict(record) {
+        const id = record.id;
+        const remote = firebaseManifest?.records?.[id];
+        const tombstone = firebaseManifest?.tombstones?.[id];
+        if (!remote && !tombstone) throw Error('SYNC_CONFLICT_UNAVAILABLE');
+        const deleted = tombstone && Date.parse(tombstone) >= (Date.parse(remote?.updatedAt || '') || 0);
+        const cloudRecord = deleted ? null : await firebaseLoadRecord(remote);
+        if (cloudRecord && JSON.stringify(cloudRecord) === JSON.stringify(record)) return removePersistentFirebaseQueueItem(id, record);
+        if (firebaseProjectProtected(id)) {
+          deferredProjectConflicts.add(id);
+          return false;
+        }
+
+        const database = await openDatabase();
+        let recovered = null;
+        try {
+          const transaction = database.transaction([projectStore, metaStore], 'readwrite');
+          const done = transactionAsPromise(transaction);
+          const projects = transaction.objectStore(projectStore);
+          const meta = transaction.objectStore(metaStore);
+          const [current, queued] = await Promise.all([
+            requestAsPromise(projects.get(id)),
+            requestAsPromise(meta.get(firebasePendingRecordsMetaKey))
+          ]);
+          const pending = { ...(queued?.value || {}) };
+          if (!firebaseProjectProtected(id) && pending[id] && JSON.stringify(current) === JSON.stringify(record)) {
+            recovered = buildProjectRecordFromPayload(record.payload, {
+              name: normalizeProjectName(record.name).slice(0, 100) + ' – copie din conflict',
+              status: record.status,
+              favorite: record.favorite
+            });
+            projects.put(recovered);
+            if (cloudRecord) projects.put(cloudRecord);
+            else projects.delete(id);
+            delete pending[id];
+            pending[recovered.id] = recovered.updatedAt;
+            meta.put({ key: firebasePendingRecordsMetaKey, value: pending });
+            meta.delete(firebaseProjectBaseKey(id));
+          }
+          await done;
+        } finally {
+          database.close();
+        }
+        if (!recovered) return false;
+        projectManagerNeedsRefresh = true;
+        scheduleFirebaseSync(recovered);
+        showSaveToast('Am păstrat modificările tale într-un proiect separat, „copie din conflict”.');
+        return true;
       }
 
       function canUploadProjectSnapshots() {
@@ -5683,13 +5776,15 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           if (!(await flushPendingFirebaseDeletions())) completed = false;
           for (const [projectId, marker] of Array.from(pendingFirebaseRecords.entries())) {
             if(isContinuousInteractionActive()||!allowWorkspace&&!canUploadProjectSnapshots()){completed=false;break;}
+            if (deferredProjectConflicts.has(projectId) && firebaseProjectProtected(projectId)) continue;
             try {
               const record=await readProjectRecord(projectId);
               if(!record){pendingFirebaseRecords.delete(projectId);continue;}
               const uploaded = await firebaseUploadRecord(record);
-              // Preserve any rejected local version before allowing a newer remote version to replace it.
-              if (uploaded === false) await createProjectBackup(record, 'firebase-merge-recovery');
-              const cleared = await removePersistentFirebaseQueueItem(projectId, record);
+              const cleared = uploaded
+                ? await removePersistentFirebaseQueueItem(projectId, record)
+                : await preserveProjectUploadConflict(record);
+              if (cleared) deferredProjectConflicts.delete(projectId);
               if (cleared && pendingFirebaseRecords.get(projectId) === marker) {
                 pendingFirebaseRecords.delete(projectId);
               } else if (!cleared) {
@@ -5704,8 +5799,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
               console.warn('Proiectul rămâne în coada de sincronizare până revine conexiunea.', error);
             }
           }
-          // După ce eliberăm un proiect înlocuit de cloud, citim versiunea nouă.
-          // Firebase păstrează automat copia locală de siguranță dacă datele diferă.
+          // Refresh the list after preserving the local and remote versions.
           if (shouldRefreshFromCloud) await firebaseRefreshFromCloud();
           completed = completed && pendingFirebaseRecords.size === 0 && firebasePendingDeletionCount === 0;
           if (completed) clearFirebaseSyncFailure();
@@ -6473,6 +6567,13 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
             requestAsPromise(projects.get(record.id))
           ]);
           const pending = { ...(pendingRow?.value || {}) };
+          if (!pending[record.id]) {
+            const confirmed = firebaseManifest?.records?.[record.id];
+            const baseAt = previous?.updatedAt || null;
+            meta.put({ key: firebaseProjectBaseKey(record.id), value: {
+              updatedAt: baseAt, chunkVersion: baseAt && confirmed?.updatedAt === baseAt ? confirmed.chunkVersion || '' : ''
+            } });
+          }
           pending[record.id] = record.updatedAt || record.payload?.updatedAt || new Date().toISOString();
           projects.put(record);
           meta.put({ key: firebasePendingRecordsMetaKey, value: pending });
@@ -6513,6 +6614,8 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           queuedDeletionCount = Object.keys(pendingDeletes).length;
           const draftPrefix = projectDraftPrefix + projectId + ':';
           meta.delete(IDBKeyRange.bound(draftPrefix, draftPrefix + '\uffff'));
+          meta.delete(firebaseProjectBaseKey(projectId));
+          deferredProjectConflicts.delete(projectId);
           await requestAsPromise(projects.delete(projectId));
           await requestAsPromise(meta.put({ key: firebasePendingRecordsMetaKey, value: pendingRecords }));
           await requestAsPromise(meta.put({ key: firebasePendingDeletesMetaKey, value: pendingDeletes }));
@@ -7146,7 +7249,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         const button = this;
         button.disabled = true;
         try {
-          window.dispatchEvent(new CustomEvent('atelier-heavy-view-open'));const viewer = await import('./models/viewer.js?v=1.27.0');
+          window.dispatchEvent(new CustomEvent('atelier-heavy-view-open'));const viewer = await import('./models/viewer.js?v=1.29.11');
           const projectId = activeProjectId;
           const persistModels = async models => {
             if (activeProjectId !== projectId) throw new Error('Proiectul deschis s-a schimbat. Redeschide modelele.');
@@ -7328,9 +7431,16 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         let saveStatus = 'Salvat pe acest dispozitiv';
         if (projectLocalSaveFailed) saveStatus = 'Salvarea locală va reîncerca';
         else if (projectDirty) saveStatus = 'Modificări în curs de salvare';
+        else if (firebaseUser && deferredProjectConflicts.has(activeProjectId)) saveStatus = 'Salvat local · conflict de sincronizare';
         else if (firebaseUser && firebaseManifest?.records?.[activeProjectId]?.updatedAt === currentProjectUpdatedAt && !pendingFirebaseRecords.has(activeProjectId)) saveStatus = 'Sincronizat';
         else if (firebaseUser && pendingFirebaseRecords.has(activeProjectId)) saveStatus = 'Salvat local · sincronizare în așteptare';
         editorProjectMetaLabel.textContent = `Ultima modificare: ${prettyDate} · ${saveStatus}`;
+        const notebookStatus = saveStatus === 'Salvat pe acest dispozitiv' ? 'Salvat local' : saveStatus;
+        if (projectNotebookStatus.textContent !== notebookStatus) projectNotebookStatus.textContent = notebookStatus;
+        projectNotebookStatus.dataset.state = projectLocalSaveFailed ? 'error'
+          : projectDirty ? 'saving'
+          : saveStatus === 'Sincronizat' ? 'synced'
+          : firebaseUser && pendingFirebaseRecords.has(activeProjectId) ? 'pending' : 'saved';
       }
 
       function showProjectManager() {
@@ -8165,6 +8275,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
               favorite: original.favorite
             });
             projects.put(record);
+            if (!pending[record.id]) meta.put({ key: firebaseProjectBaseKey(record.id), value: { updatedAt: sameBase ? original.updatedAt : null } });
             pending[record.id] = record.updatedAt;
             meta.delete(key);
             recovered = true;
@@ -8320,6 +8431,20 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         showProjectManager();
       }
 
+      function setProjectNotebookExpanded(expanded) {
+        if (expanded === !projectNotebookOverlay.hidden) return;
+        readProjectEditorInputs();
+        projectNotebookExpand.setAttribute('aria-expanded', String(expanded));
+        if (expanded) {
+          projectNotebookOverlay.querySelector('.project-notebook-dialog').append(projectNotebookSheet);
+          projectNotebookOverlay.hidden = false;
+        } else {
+          projectNotebookOverlay.hidden = true;
+          projectNotebookPanel.append(projectNotebookSheet);
+          projectNotebookExpand.focus({ preventScroll: true });
+        }
+      }
+
       function showProjectNotesView(view) {
         projectNotesView = view;
         const showNotebook = view === 'sheet';
@@ -8340,11 +8465,25 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         const hasInk = projectNotebook.handwriting.length > 0;
         projectNotebookInk.hidden = !hasInk;
         projectNotebookInk.width = hasInk ? 560 : 1;
-        projectNotebookInk.height = hasInk ? 420 : 1;
-        if (!hasInk) return;
-        const context = projectNotebookInk.getContext('2d');
+        if (!hasInk) {
+          projectNotebookInk.height = 1;
+          return;
+        }
+        const inkHeight = 420;
+        let first = inkHeight, last = 0;
         for (const stroke of projectNotebook.handwriting) {
-          drawNormalizedStroke(context, 560, 420, stroke);
+          for (const point of stroke.points) {
+            first = Math.min(first, point.y * inkHeight);
+            last = Math.max(last, point.y * inkHeight);
+          }
+        }
+        const top = clamp(Math.floor(first - 28), 0, inkHeight - 108);
+        projectNotebookInk.height = clamp(Math.ceil(last + 28) - top, 108, inkHeight - top);
+        const context = projectNotebookInk.getContext('2d');
+        if (!context) return;
+        context.translate(0, -top);
+        for (const stroke of projectNotebook.handwriting) {
+          drawNormalizedStroke(context, 560, inkHeight, stroke);
         }
       }
 
@@ -12202,6 +12341,11 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         }
       }, true);
       window.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && !projectNotebookOverlay.hidden && !pencilEditorOpen) {
+          event.preventDefault();
+          setProjectNotebookExpanded(false);
+          return;
+        }
         if (event.key === 'Escape' && !cloudAccountDialog.hidden) {
           event.preventDefault(); closeCloudAccountDialog(); return;
         }
@@ -12437,6 +12581,8 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         scheduleSave();
       });
       projectNotebookPencil.addEventListener('click', () => openHandwritingEditor(projectNotebook));
+      projectNotebookExpand.addEventListener('click', () => setProjectNotebookExpanded(true));
+      projectNotebookCollapse.addEventListener('click', () => setProjectNotebookExpanded(false));
       if (undo) {
         undo.addEventListener('click', undoLastLine);
       }
@@ -12808,9 +12954,9 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
   </script>
 
 <script src="notes/pdf-lib.min.js"></script>
-<script src="notes/notes-editor.js?v=1.29.8"></script>
+<script src="notes/notes-editor.js?v=1.29.11"></script>
 <link rel="stylesheet" href="inventory/inventory.css?v=1.24.10">
-<script src="inventory/inventory.js?v=1.29.8"></script>
+<script src="inventory/inventory.js?v=1.29.11"></script>
 
 <style id="workspace-account-notes-layout-v1238">
   #workspaceNotes .workspace-notes-heading {
@@ -13916,7 +14062,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
 #projectManagerView#projectManagerView #workspaceInventory[data-inventory-view=folders] .workspace-inventory-heading{grid-template-areas:"icon copy actions"!important}
 </style>
 <link rel="stylesheet" href="./workspace-polish.css?v=1.26.7">
-<link rel="stylesheet" href="./project-editor.css?v=1.29.6">
+<link rel="stylesheet" href="./project-editor.css?v=1.29.11">
 <link rel="stylesheet" href="./library-controls.css?v=1.29.5">
 <script>
 (() => {

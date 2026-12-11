@@ -102,96 +102,205 @@ body:not(.fullscreen-mode) #editorView#editorView .canvas-shell{height:clamp(300
 @media(max-width:600px){body:not(.fullscreen-mode) #editorView#editorView .canvas-shell{height:clamp(300px,calc(var(--app-safe-height,100dvh) - 520px),600px)}}
 
 /* One sheet per project, separate from markers placed on individual images. */
-#notesPanel :is(#projectMarkerNotes, .project-notebook, #projectNotebookInk)[hidden] { display: none !important; }
+#notesPanel :is(#projectMarkerNotes, .project-notebook)[hidden],
+.project-notebook-sheet [hidden],
+.project-notebook-overlay[hidden] { display: none !important; }
+
 #notesPanel .project-notes-switch {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 3px;
+  gap: 4px;
   margin-bottom: 12px;
   padding: 3px;
-  border-radius: 11px;
-  background: #f0f5f9;
+  border: 1px solid #e4ebf2;
+  border-radius: 12px;
+  background: #f0f4f8;
 }
-#notesPanel .project-notes-switch button {
+
+#notesPanel .project-notes-switch button,
+.project-notebook-sheet button,
+.project-notebook-dialog > .project-notebook-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
   min-height: 44px;
   min-width: 0;
-  padding: 0 8px;
   margin: 0;
+  padding: 0 9px;
   border: 1px solid transparent;
   border-radius: 8px;
   background: transparent;
-  color: #3d5971;
-  font: 650 13px/1.25 system-ui, sans-serif;
+  color: #466178;
+  font: 650 12px/1.3 system-ui, sans-serif;
   box-shadow: none;
   transform: none;
 }
+
 #notesPanel .project-notes-switch button[aria-pressed="true"] {
-  border-color: #a8c7df;
-  background: #e0edf8;
-  color: #244f75;
+  border-color: #ccdce9;
+  background: #fff;
+  color: #234f76;
+  box-shadow: 0 1px 3px #264f7612;
 }
+
 #notesPanel .project-notes-switch button:disabled { opacity: .46; }
-#notesPanel .project-notebook {
-  --sheet-base: #fdfcf7;
-  display: grid;
-  gap: 8px;
+
+#notesPanel .project-notes-switch svg,
+.project-notebook-sheet svg,
+.project-notebook-dialog > .project-notebook-icon svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
-#notesPanel #projectNotebookText {
+
+.project-notebook-sheet {
+  --paper: #fdfcf8;
+  --paper-border: #e6e1d6;
+  --paper-rule: #dce5eb;
+  --paper-ink: #24394b;
+  --leading: 28px;
+  --baseline: 7px;
+  display: grid;
+  min-width: 0;
+  border: 1px solid var(--paper-border);
+  border-radius: 13px;
+  background: var(--paper);
+  color: var(--paper-ink);
+  box-shadow: 0 2px 6px #243a4810;
+  overflow: hidden;
+}
+
+.project-notebook-heading,
+.project-notebook-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  padding: 4px 9px;
+  background: #faf8f1;
+}
+
+.project-notebook-heading { border-bottom: 1px solid var(--paper-border); }
+.project-notebook-footer { border-top: 1px solid var(--paper-border); min-height: 52px; }
+.project-notebook-heading h2 {
+  margin: 0;
+  padding-left: 3px;
+  color: var(--paper-ink);
+  font: 600 18px/1.2 Georgia, serif;
+  letter-spacing: -.025em;
+}
+
+.project-notebook-body {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  background: var(--paper);
+}
+
+.project-notebook-sheet #projectNotebookText {
   box-sizing: border-box;
   width: 100%;
   max-width: 100%;
   min-height: 222px;
   margin: 0;
-  padding: 8px 12px 10px 21px;
-  border: 1px solid #dfddce;
-  border-radius: 10px;
+  padding: 9px 12px 10px 24px;
+  border: 0;
+  border-radius: 0;
   background:
-    linear-gradient(#e8d4c3, #e8d4c3) 13px 0 / 1px 100% no-repeat,
-    repeating-linear-gradient(to bottom, transparent 0 27px, #d9e4ea 27px 28px) 0 7px / 100% 100%,
-    var(--sheet-base);
+    linear-gradient(#e9d8ca, #e9d8ca) 15px 0 / 1px 100% no-repeat,
+    repeating-linear-gradient(to bottom, transparent 0 calc(var(--leading) - 1px), var(--paper-rule) calc(var(--leading) - 1px) var(--leading)) 0 var(--baseline) / 100% 100%,
+    var(--paper);
   background-attachment: local;
-  color: #223d55;
-  font: 16px/28px system-ui, sans-serif;
+  color: var(--paper-ink);
+  font: 16px/var(--leading) system-ui, sans-serif;
   resize: vertical;
   box-shadow: none;
 }
-#notesPanel #projectNotebookText::placeholder { color: #586a78; opacity: 1; }
-#notesPanel #projectNotebookText:focus {
-  border-color: #5e8cb4;
-  outline: 2px solid #5e8cb4;
-  outline-offset: 1px;
+
+.project-notebook-sheet #projectNotebookText::placeholder { color: #637789; opacity: 1; }
+.project-notebook-sheet #projectNotebookText:focus { outline: 2px solid #789ebc; outline-offset: -2px; }
+
+.project-notebook-sheet .project-notebook-icon,
+.project-notebook-dialog > .project-notebook-icon { width: 44px; min-width: 44px; padding: 0; }
+
+.project-notebook-sheet .project-notebook-pencil {
+  padding: 0 9px;
+  color: #235780;
 }
-#notesPanel .project-notebook-pencil {
-  display: inline-flex;
-  justify-self: start;
-  align-items: center;
-  gap: 7px;
-  min-height: 44px;
-  padding: 0 11px;
-  border: 1px solid #cbdce8;
-  border-radius: 9px;
-  background: #f4f8fc;
-  color: #2b5377;
-  font: 650 12px/1.25 system-ui, sans-serif;
-  box-shadow: none;
-  transform: none;
-}
-#notesPanel .project-notebook-pencil svg {
-  width: 16px;
-  height: 16px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-#notesPanel #projectNotebookInk {
-  box-sizing: border-box;
+
+.project-notebook-sheet button:hover,
+.project-notebook-dialog > .project-notebook-icon:hover { background: #eaf1f6; color: #234f76; transform: none; }
+.project-notebook-sheet button:focus-visible,
+.project-notebook-dialog > .project-notebook-icon:focus-visible { outline: 2px solid #497ba6; outline-offset: -2px; }
+
+.project-notebook-sheet #projectNotebookInk {
   display: block;
   width: 100%;
   height: auto;
   min-width: 0;
-  border: 1px solid #dfddce;
-  border-radius: 9px;
-  background: var(--sheet-base);
+  border-top: 1px solid var(--paper-border);
+  background: var(--paper);
+}
+
+.project-notebook-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  color: #4d6270;
+  font: 550 11px/1.35 system-ui, sans-serif;
+}
+
+.project-notebook-status::before {
+  content: "";
+  flex: 0 0 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #63869f;
+}
+
+.project-notebook-status[data-state="saved"]::before,
+.project-notebook-status[data-state="synced"]::before { background: #43856a; }
+.project-notebook-status[data-state="saving"]::before,
+.project-notebook-status[data-state="pending"]::before { background: #a97635; }
+.project-notebook-status[data-state="error"]::before { background: #a54b47; }
+
+.project-notebook-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2200;
+  display: grid;
+  place-items: center;
+  padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  background: #172f49a1;
+}
+
+.project-notebook-dialog {
+  position: relative;
+  width: min(660px, 100%);
+  max-width: 100%;
+  max-height: 100%;
+  min-height: 0;
+}
+
+.project-notebook-dialog > .project-notebook-icon { position: absolute; z-index: 1; right: 12px; top: 6px; }
+.project-notebook-dialog .project-notebook-sheet { max-height: calc(var(--app-safe-height, 100dvh) - 36px); grid-template-rows: auto minmax(0, 1fr) auto; }
+.project-notebook-dialog .project-notebook-heading { min-height: 56px; padding-inline: 16px 58px; }
+.project-notebook-dialog .project-notebook-heading h2 { font-size: 23px; }
+.project-notebook-dialog #projectNotebookExpand { display: none; }
+.project-notebook-dialog .project-notebook-body { overflow: auto; overscroll-behavior: contain; }
+.project-notebook-dialog #projectNotebookText { min-height: clamp(160px, 44dvh, 455px); padding-inline: 39px 18px; background-position: 26px 0, 0 var(--baseline); }
+.project-notebook-dialog .project-notebook-footer { padding-inline: 14px; }
+
+@media (max-width: 420px) {
+  .project-notebook-dialog .project-notebook-heading { min-height: 54px; }
+  .project-notebook-dialog .project-notebook-heading h2 { font-size: 20px; }
+  .project-notebook-dialog #projectNotebookText { padding-inline: 27px 12px; background-position: 17px 0, 0 var(--baseline); }
 }

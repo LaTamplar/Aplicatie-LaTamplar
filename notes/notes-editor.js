@@ -605,7 +605,8 @@
       for(const type of ['touchstart','touchmove'])this.board.addEventListener(type,event=>{if(!editable(event.target)&&event.cancelable)event.preventDefault();},{passive:false,signal});
       this.root.addEventListener('keydown',event=>this.key(event),{signal});document.addEventListener('selectionchange',()=>this.captureTextRange(),{signal});this.toolbar.node.addEventListener('pointerdown',event=>{this.captureTextRange();if(this.textEditor&&event.target.closest('button,summary'))event.preventDefault();},{signal});
       window.addEventListener('beforeunload',event=>{if(this.dirty||this.textInputDirty||this.gesture?.kind==='draw'){this.flush().catch(()=>{});event.preventDefault();event.returnValue='';}},{signal});
-      document.addEventListener('visibilitychange',()=>{if(document.hidden)this.flush().catch(()=>{});else{this.imageRetryAfter.clear();this.requestPaint();}},{signal});
+      document.addEventListener('visibilitychange',()=>{if(document.hidden)this.flush().catch(()=>{});else{this.imageRetryAfter.clear();this.requestPaint();if(this.dirty)this.scheduleSave();}},{signal});
+      window.addEventListener('pagehide',()=>this.flush().catch(()=>{}),{signal});
       this.resize=new ResizeObserver(()=>this.preserveDocumentPositionOnResize());this.resize.observe(this.board);
       this.refresh();this.monitorSurface();requestAnimationFrame(()=>this.fit());this.canvas.focus({preventScroll:true});
     }
@@ -648,14 +649,14 @@
       clearTimeout(this.timer);
       if(force){
         this.commitPendingStroke();
-        if(this.textInputDirty&&!this.textComposing)this.readTextEditor();
+        if(this.textInputDirty)this.readTextEditor();
         clearTimeout(this.timer);
       }
       if(!force&&this.isBusy()){if(this.dirty)this.scheduleSave();return;}
       if(this.saving){await this.saving;return this.flush({force});}
       if(!this.dirty)return;
       const revision=this.revision,data={...this.note,pages:this.note.pages.map(p=>({...p,objects:p.objects.map(o=>o.type==='drawing'?{...o}:o.type==='image'?{...o,crop:{...o.crop}}:copy(o))}))};this.status('Se salvează…');
-      this.saving=this.manager.store.put(data).then(()=>{if(revision===this.revision){this.dirty=false;this.status(this.manager.syncError?'Salvat pe tabletă · sincronizarea va reîncerca.':'Salvat pe acest dispozitiv');}}).catch(error=>{this.status(error?.name==='QuotaExceededError'?'Spațiul local este insuficient. Păstrează notița deschisă și exportă o copie editabilă.':'Salvarea locală nu s-a încheiat. Reîncearcă sau exportă o copie editabilă.',true);throw error;});
+      this.saving=this.manager.store.put(data).then(()=>{if(revision===this.revision){this.dirty=false;this.status(this.manager.syncError?'Salvat pe tabletă · sincronizarea va reîncerca.':'Salvat pe acest dispozitiv');}}).catch(error=>{this.status(error?.name==='QuotaExceededError'?'Spațiul local este insuficient. Păstrează notița deschisă și exportă o copie editabilă.':'Salvarea locală nu s-a încheiat. Aplicația va reîncerca automat.',true);if(this.root.isConnected)this.scheduleSave();throw error;});
       try{await this.saving;}finally{this.saving=null;}
     }
     async close(){

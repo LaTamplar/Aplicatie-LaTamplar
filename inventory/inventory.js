@@ -24,30 +24,70 @@
   const timestamp=value=>typeof value==='number'&&Number.isFinite(value)?value:(Date.parse(value||'')||0);
   const nextUpdatedAt=current=>new Date(Math.max(Date.now(),timestamp(current?.updatedAt)+1)).toISOString();
   const toIso=value=>new Date(timestamp(value)||Date.now()).toISOString();
-  const scope=()=>window.atelierInventoryCloud?.connected()?' · sincronizat în contul Google':' · salvat pe acest dispozitiv';
+  const scope=()=>window.atelierInventoryCloud?.connected()?' · salvare locală, sincronizare în așteptare':' · salvat pe acest dispozitiv';
   const openDb=()=>new Promise((resolve,reject)=>{const request=indexedDB.open(dbName,3);request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains(storeName))request.result.createObjectStore(storeName,{keyPath:'id'});if(!request.result.objectStoreNames.contains(tombstoneStore))request.result.createObjectStore(tombstoneStore,{keyPath:'id'});if(!request.result.objectStoreNames.contains('folders'))request.result.createObjectStore('folders',{keyPath:'id'});if(!request.result.objectStoreNames.contains('folderTombstones'))request.result.createObjectStore('folderTombstones',{keyPath:'id'});};request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error||Error('Inventarul nu poate fi deschis.'));});
   const transact=(mode,action,storeId=storeName)=>new Promise((resolve,reject)=>{const tx=db.transaction(storeId,mode),request=action(tx.objectStore(storeId));request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error||Error('Datele inventarului nu au putut fi salvate.'));tx.onabort=()=>reject(tx.error||Error('Operația nu a putut fi finalizată.'));});
   const all=async()=>((await transact('readonly',store=>store.getAll()))||[]).map(item=>{const folderId=item.folderId||item.category||'unfiled';return {...item,category:folderId,folderId};}).sort((a,b)=>timestamp(b.updatedAt)-timestamp(a.updatedAt));
   const allTombstones=async()=>((await transact('readonly',store=>store.getAll(),tombstoneStore))||[]);
   const allFolders=async()=>((await transact('readonly',store=>store.getAll(),'folders'))||[]).sort((a,b)=>{const order=folder=>defaultFolders.findIndex(item=>item.id===folder.id),ai=order(a),bi=order(b);return ai>=0||bi>=0?(ai<0?1:bi<0?-1:ai-bi):a.name.localeCompare(b.name,'ro');});
   const allFolderTombstones=async()=>((await transact('readonly',store=>store.getAll(),'folderTombstones'))||[]);
-  const writeLocalItem=item=>new Promise((resolve,reject)=>{const tx=db.transaction([storeName,tombstoneStore],'readwrite');tx.objectStore(storeName).put(item);tx.objectStore(tombstoneStore).delete(item.id);tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error||Error('Materialul nu a putut fi salvat.'));tx.onabort=()=>reject(tx.error||Error('Operația nu a putut fi finalizată.'));});
+  const writeLocalItem=item=>new Promise((resolve,reject)=>{const tx=db.transaction([storeName,tombstoneStore],'readwrite');tx.objectStore(storeName).put({...item, pendingLocal:true});tx.objectStore(tombstoneStore).delete(item.id);tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error||Error('Materialul nu a putut fi salvat.'));tx.onabort=()=>reject(tx.error||Error('Operația nu a putut fi finalizată.'));});
   const writeLocalTombstone=(id,deletedAt)=>new Promise((resolve,reject)=>{const tx=db.transaction([storeName,tombstoneStore],'readwrite');tx.objectStore(storeName).delete(id);tx.objectStore(tombstoneStore).put({id,deletedAt:toIso(deletedAt)});tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error||Error('Ștergerea nu a putut fi salvată.'));tx.onabort=()=>reject(tx.error||Error('Operația nu a putut fi finalizată.'));});
-  const writeLocalFolder=folder=>new Promise((resolve,reject)=>{const tx=db.transaction(['folders','folderTombstones'],'readwrite');tx.objectStore('folders').put(folder);tx.objectStore('folderTombstones').delete(folder.id);tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error||Error('Dosarul nu a putut fi salvat.'));tx.onabort=()=>reject(tx.error||Error('Operația nu a putut fi finalizată.'));});
-  const writeLocalFolderTombstone=(id,deletedAt)=>new Promise((resolve,reject)=>{const tx=db.transaction(['folders','folderTombstones'],'readwrite');tx.objectStore('folders').delete(id);tx.objectStore('folderTombstones').put({id,deletedAt:toIso(deletedAt)});tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error||Error('Ștergerea dosarului nu a putut fi salvată.'));tx.onabort=()=>reject(tx.error||Error('Operația nu a putut fi finalizată.'));});
+  const writeLocalFolder=(folder,pendingLocal=true)=>new Promise((resolve,reject)=>{const tx=db.transaction(['folders','folderTombstones'],'readwrite');tx.objectStore('folders').put({...folder, pendingLocal});tx.objectStore('folderTombstones').delete(folder.id);tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error||Error('Dosarul nu a putut fi salvat.'));tx.onabort=()=>reject(tx.error||Error('Operația nu a putut fi finalizată.'));});
   const save=async item=>{await writeLocalItem(item);scheduleCloudSync();};
   const remove=async id=>{const deletedAt=new Date().toISOString();await writeLocalTombstone(id,deletedAt);scheduleCloudSync();};
   const saveFolder=async folder=>{await writeLocalFolder(folder);scheduleCloudSync();};
-  const removeFolder=async id=>{const folder=folders.find(entry=>entry.id===id),deletedAt=new Date(Math.max(Date.now(),timestamp(folder?.updatedAt)+1)).toISOString(),inFolder=items.filter(item=>item.category===id),updated=inFolder.map(item=>({...item,category:'unfiled',folderId:'unfiled',updatedAt:nextUpdatedAt(item)}));for(const item of updated)await writeLocalItem(item);await writeLocalFolderTombstone(id,deletedAt);items=await all();folders=await allFolders();if(activeCategory===id)activeCategory=null;scheduleCloudSync();return updated.length;};
-  async function ensureDefaultFolders(){const existing=new Set((await allFolders()).map(folder=>folder.id)),deleted=new Set((await allFolderTombstones()).map(folder=>folder.id));for(const folder of defaultFolders)if(!existing.has(folder.id)&&!deleted.has(folder.id))await writeLocalFolder({...folder,updatedAt:new Date().toISOString()});folders=await allFolders();}
+  async function removeFolder(id){
+    const moved = await new Promise((resolve,reject)=>{
+      const tx = db.transaction([storeName,'folders','folderTombstones'],'readwrite');
+      const materials=tx.objectStore(storeName), folderStore=tx.objectStore('folders');
+      const currentFolder=folderStore.get(id), currentItems=materials.getAll();
+      let count=0;
+      currentItems.onsuccess=()=>{
+        if(!currentFolder.result)return;
+        for(const item of currentItems.result){
+          if((item.folderId||item.category)!==id)continue;
+          materials.put({...item,category:'unfiled',folderId:'unfiled',updatedAt:nextUpdatedAt(item),pendingLocal:true});
+          count++;
+        }
+        folderStore.delete(id);
+        tx.objectStore('folderTombstones').put({id,deletedAt:nextUpdatedAt(currentFolder.result)});
+      };
+      tx.oncomplete=()=>resolve(count);
+      tx.onabort=()=>reject(tx.error||Error('Ștergerea dosarului nu a putut fi salvată.'));
+    });
+    items=await all();folders=await allFolders();
+    if(activeCategory===id)activeCategory=null;
+    scheduleCloudSync();
+    return moved;
+  }
+  async function ensureDefaultFolders(){const existing=new Set((await allFolders()).map(folder=>folder.id)),deleted=new Set((await allFolderTombstones()).map(folder=>folder.id));for(const folder of defaultFolders)if(!existing.has(folder.id)&&!deleted.has(folder.id))await writeLocalFolder({...folder,updatedAt:new Date().toISOString()},false);folders=await allFolders();}
   function blobToDataUrl(blob){return new Promise((resolve,reject)=>{if(typeof blob==='string'){resolve(blob);return;}const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||''));reader.onerror=()=>reject(Error('Imaginea materialului nu a putut fi pregătită pentru sincronizare.'));reader.readAsDataURL(blob);});}
   function dataUrlToBlob(value){if(typeof value!=='string'||!value.startsWith('data:'))return value;const [header,data]=value.split(',',2),mime=header.match(/^data:([^;]+)/)?.[1]||'image/jpeg',binary=atob(data||''),bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);return new Blob([bytes],{type:mime});}
-  async function cloudItem(item){return {...item,image:await blobToDataUrl(item.image),updatedAt:toIso(item.updatedAt)};}
-  async function applyRemoteRecord({id,value,deletedAt,local,localDeleted,folder=false}){
+  function fromLocalRecord(record){const {pendingLocal,...fields}=record;return fields;}
+  async function cloudItem(item){return {...fromLocalRecord(item),image:await blobToDataUrl(item.image),updatedAt:toIso(item.updatedAt)};}
+  async function confirmCloudUpload(record,folder=false){
+    if(!record.pendingLocal)return;
+    const name=folder?'folders':storeName;
+    await new Promise((resolve,reject)=>{
+      const tx=db.transaction(name,'readwrite'), store=tx.objectStore(name), read=store.get(record.id);
+      read.onsuccess=()=>{
+        if(read.result&&timestamp(read.result.updatedAt)===timestamp(record.updatedAt))store.put(fromLocalRecord(read.result));
+      };
+      tx.oncomplete=resolve;
+      tx.onabort=()=>reject(tx.error||Error('Sincronizare întreruptă'));
+    });
+  }
+  async function applyRemoteRecord({id,value,deletedAt,local,localDeleted,folder=false,preserveLocal=false}){
     const name=folder?'folders':storeName,deleted=folder?'folderTombstones':tombstoneStore;
     return new Promise((resolve,reject)=>{const tx=db.transaction([name,deleted],'readwrite'),records=tx.objectStore(name),tombstones=tx.objectStore(deleted),a=records.get(id),b=tombstones.get(id);let reads=0,applied=false;
       const ready=()=>{if(++reads<2)return;const current=a.result,tombstone=b.result;if(Boolean(current)!==Boolean(local)||timestamp(current?.updatedAt)!==timestamp(local?.updatedAt)||timestamp(tombstone?.deletedAt)!==timestamp(localDeleted)){cloudSyncRequested++;return;}
-        if(deletedAt){records.delete(id);tombstones.put({id,deletedAt:toIso(deletedAt)});}else{records.put(value);tombstones.delete(id);}applied=true;};a.onsuccess=ready;b.onsuccess=ready;tx.oncomplete=()=>resolve(applied);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error('Sincronizare întreruptă'));});
+        if(preserveLocal&&current?.pendingLocal){
+          const copyId=globalThis.crypto?.randomUUID?.()||`inventory-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+          records.put({...current,id:copyId,name:current.name.slice(0,folder?26:100)+' · copie din conflict',updatedAt:new Date().toISOString()});
+          cloudSyncRequested++;
+        }
+        if(deletedAt){records.delete(id);tombstones.put({id,deletedAt:toIso(deletedAt)});}else{records.put(fromLocalRecord(value));tombstones.delete(id);}applied=true;};a.onsuccess=ready;b.onsuccess=ready;tx.oncomplete=()=>resolve(applied);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error('Sincronizare întreruptă'));});
   }
   const workspaceOpen=()=>Boolean(document.hidden||!notesPanel.hidden||document.getElementById('atelierNoteEditor')||document.getElementById('atelierModels')?.open||document.getElementById('editorView')&&!document.getElementById('editorView').hidden);
   const writingBusy=()=>Boolean(workspaceOpen()||window.atelierIsWriting?.()||window.atelierNotes?.manager?.editor?.isBusy());
@@ -57,17 +97,24 @@
     const versions=Object.fromEntries(localFolders.map(folder=>[folder.id,toIso(folder.updatedAt)])),remote=await cloud.pullFolders(versions),remoteById=new Map((remote.folders||[]).map(folder=>[folder.id,folder])),remoteMetaById=new Map(Object.entries(remote.metas||{})),remoteDeleteById=new Map(Object.entries(remote.tombstones||{}));
     if(deferDuringWriting())return false;
     const ids=new Set([...localById.keys(),...remoteMetaById.keys(),...localDeleteById.keys(),...remoteDeleteById.keys()]);
+    let rejectedFolder = false;
     for(const id of ids){
       if(deferDuringWriting())return false;
       const local=localById.get(id),remoteFolder=remoteById.get(id),remoteMeta=remoteMetaById.get(id),localDeleted=localDeleteById.get(id),remoteDeleted=remoteDeleteById.get(id);
       const localAt=timestamp(local?.updatedAt),remoteAt=timestamp(remoteMeta?.updatedAt||remoteFolder?.updatedAt),localDeleteAt=timestamp(localDeleted),remoteDeleteAt=timestamp(remoteDeleted);
       const localWinsDelete=Boolean(localDeleted)&&localDeleteAt>=Math.max(remoteAt,remoteDeleteAt),remoteWinsDelete=Boolean(remoteDeleted)&&remoteDeleteAt>=Math.max(localAt,localDeleteAt);
       if(localWinsDelete){if(local)await applyRemoteRecord({id,deletedAt:localDeleted,local,localDeleted,folder:true});if(localDeleteAt>remoteDeleteAt)await cloud.removeFolder(id,toIso(localDeleted));continue;}
-      if(remoteWinsDelete){if(local||!localDeleted||localDeleteAt<remoteDeleteAt)await applyRemoteRecord({id,deletedAt:remoteDeleted,local,localDeleted,folder:true});continue;}
-      if(local&&(!remoteMeta||localAt>remoteAt)){await cloud.saveFolder({...local,updatedAt:toIso(local.updatedAt)});continue;}
-      if(remoteMeta&&(!local||remoteAt>localAt)&&remoteFolder)await applyRemoteRecord({id,value:{...remoteFolder,updatedAt:toIso(remoteFolder.updatedAt)},local,localDeleted,folder:true});
+      if(remoteWinsDelete){if(local||!localDeleted||localDeleteAt<remoteDeleteAt)await applyRemoteRecord({id,deletedAt:remoteDeleted,local,localDeleted,folder:true,preserveLocal:true});continue;}
+      if(local&&(!remoteMeta||localAt>remoteAt)){
+        if(await cloud.saveFolder({...fromLocalRecord(local),updatedAt:toIso(local.updatedAt)})===false)rejectedFolder=true;
+        else await confirmCloudUpload(local,true);
+        continue;
+      }
+      if(remoteMeta&&(!local||remoteAt>localAt)&&remoteFolder)await applyRemoteRecord({id,value:{...remoteFolder,updatedAt:toIso(remoteFolder.updatedAt)},local,localDeleted,folder:true,preserveLocal:true});
+      else if(local&&remoteMeta&&localAt===remoteAt)await confirmCloudUpload(local,true);
     }
     folders=await allFolders();if(activeCategory&&!folders.some(folder=>folder.id===activeCategory)){activeCategory=null;search.value='';query='';}
+    return {rejectedFolder};
   }
   async function syncInventory(){
     const cloud=window.atelierInventoryCloud;
@@ -76,7 +123,8 @@
     if(cloudSyncPromise)return cloudSyncPromise;
     const requestAtStart=cloudSyncRequested;
     cloudSyncPromise=(async()=>{
-      if(await syncFolders(cloud)===false||deferDuringWriting())return false;
+      const folderResult = await syncFolders(cloud);
+      if(folderResult===false||deferDuringWriting())return false;
       const localItems=await all(),localDeletes=await allTombstones(),localById=new Map(localItems.map(item=>[item.id,item])),localDeleteById=new Map(localDeletes.map(item=>[item.id,item.deletedAt]));
       const localVersions=Object.fromEntries(localItems.map(item=>[item.id,toIso(item.updatedAt)]));
       const remote=await cloud.pull(localVersions),remoteById=new Map((remote.items||[]).map(item=>[item.id,item])),remoteMetaById=new Map(Object.entries(remote.metas||{})),remoteDeleteById=new Map(Object.entries(remote.tombstones||{}));
@@ -91,19 +139,24 @@
         const localWinsDelete=Boolean(localDeleted)&&localDeleteAt>=Math.max(remoteAt,remoteDeleteAt);
         const remoteWinsDelete=Boolean(remoteDeleted)&&remoteDeleteAt>=Math.max(localAt,localDeleteAt);
         if(localWinsDelete){if(local)await applyRemoteRecord({id,deletedAt:localDeleted,local,localDeleted});if(localDeleteAt>remoteDeleteAt)await cloud.remove(id,toIso(localDeleted));continue;}
-        if(remoteWinsDelete){if(local||!localDeleted||localDeleteAt<remoteDeleteAt)await applyRemoteRecord({id,deletedAt:remoteDeleted,local,localDeleted});continue;}
-        if(local&&(!remoteMeta||localAt>remoteAt)){await cloud.save(await cloudItem(local));continue;}
+        if(remoteWinsDelete){if(local||!localDeleted||localDeleteAt<remoteDeleteAt)await applyRemoteRecord({id,deletedAt:remoteDeleted,local,localDeleted,preserveLocal:true});continue;}
+        if(local&&(!remoteMeta||localAt>remoteAt)){
+          if(await cloud.save(await cloudItem(local))===false){failures.add(id);continue;}
+          await confirmCloudUpload(local);
+          continue;
+        }
         if(remoteMeta&&(!local||remoteAt>localAt)&&remoteItem){
           let image;
           try { image = dataUrlToBlob(remoteItem.image); }
           catch { failures.add(id); continue; }
-          await applyRemoteRecord({id,value:{...remoteItem,image,updatedAt:toIso(remoteItem.updatedAt)},local,localDeleted});
+          await applyRemoteRecord({id,value:{...remoteItem,image,updatedAt:toIso(remoteItem.updatedAt)},local,localDeleted,preserveLocal:true});
           continue;
         }
+        if(local&&remoteMeta&&localAt===remoteAt)await confirmCloudUpload(local);
         if(remoteDeleted&&localDeleteAt<=remoteDeleteAt&&!local){await applyRemoteRecord({id,deletedAt:remoteDeleted,local,localDeleted});}
       }
       items=await all();if(!panel.hidden)render();
-      if (failures.size) throw Error('Unele materiale nu au putut fi descărcate complet.');
+      if (folderResult.rejectedFolder || failures.size) throw Error('Unele elemente din inventar se vor sincroniza din nou.');
       announce(window.atelierInventoryCloud?.connected()?'Inventarul este sincronizat între dispozitive.':'Inventarul este salvat local.');
       return true;
     })().catch(error=>{console.warn('Sincronizarea inventarului va reîncerca.',error);announce('Inventarul rămâne salvat pe acest dispozitiv. Sincronizarea va reîncerca automat.',true);cloudSyncRequested++;return false;}).finally(()=>{cloudSyncPromise=null;if(cloudSyncRequested>requestAtStart){clearTimeout(cloudSyncTimer);cloudSyncTimer=setTimeout(()=>syncInventory(),5000);}});

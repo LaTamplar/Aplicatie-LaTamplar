@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.js';
-import { openSticky } from './sticky.js?v=1.26.4';
+import { openSticky } from './sticky.js?v=1.29.11';
 import { OrbitControls } from './vendor/OrbitControls.js?v=1.26.7';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { createSnapper, partFor, partBounds, isVisible as visible } from './geometry.js?v=1.26.7';
@@ -277,5 +277,5 @@ export function openModels({models,onChange,getNotes,onNote,onCapture}){
   };
   const observer=new ResizeObserver(resize);observer.observe(canvasHost);
   async function close(){if(closed)return;if(sticky){try{await sticky.close();}catch(error){message(error.message);return;}}closed=true;lifecycle.abort();conversion?.cancel();generation++;observer.disconnect();controls?.dispose();if(root)dispose(root);dispose(markerGroup);dispose(selection);environment?.dispose();renderer?.setAnimationLoop(null);renderer?.renderLists?.dispose();renderer?.dispose();renderer?.forceContextLoss();if(renderer)renderer.domElement.width=renderer.domElement.height=1;scene?.clear();root=null;markerGroup=null;selection=null;environment=null;items=[];controls=null;camera=null;scene=null;renderer=null;dialog.close();dialog.remove();opener?.focus();window.dispatchEvent(new CustomEvent('atelier-editor-idle'));}
-  $(dialog,'[data-close]').onclick=close;dialog.addEventListener('cancel',e=>{e.preventDefault();if(sticky)sticky.close().catch(error=>message(error.message));else close();});document.addEventListener('visibilitychange',()=>{if(closed)return;if(document.hidden)sticky?.flush().catch(error=>message(error.message));else{resize();render();}},{signal:lifecycle.signal});list();if(items.length)load(items[0]);
+  $(dialog,'[data-close]').onclick=close;dialog.addEventListener('cancel',e=>{e.preventDefault();if(sticky)sticky.close().catch(error=>message(error.message));else close();});document.addEventListener('visibilitychange',()=>{if(closed)return;if(document.hidden)sticky?.flush().catch(error=>message(error.message));else{resize();render();}},{signal:lifecycle.signal});window.addEventListener('pagehide',()=>sticky?.flush().catch(error=>message(error.message)),{signal:lifecycle.signal});list();if(items.length)load(items[0]);
 }
