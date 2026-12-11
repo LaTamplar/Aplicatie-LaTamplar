@@ -4323,6 +4323,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
   <div class="editor-context-top"></div>
   <div id="editorToolsDock" class="editor-tools-dock"><div class="fullscreen-drawing-toolbar" id="fullscreenDrawingToolbar" hidden>
           <div class="fullscreen-drawing-toolbar-shell">
+              <div class="fullscreen-palette-grip" title="Trage pentru a muta instrumentele" aria-hidden="true"><span></span></div>
             <div class="drawing-toolbar-row">
               <div class="drawing-tool-group color-group">
                 <span class="tool-label">Desen</span>
@@ -4398,7 +4399,28 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
     <div class="layout">
       <section class="image-panel" aria-labelledby="imageLabel">
 
-        <div class="fullscreen-image-title" id="fullscreenImageTitle" aria-hidden="true"></div>
+        <div id="fullscreenTopBar" class="fullscreen-topbar" hidden>
+          <div class="fullscreen-image-title" id="fullscreenImageTitle"></div>
+          <div class="fullscreen-pagination" id="fullscreenPagination" role="group" aria-label="Navigare între imagini" hidden>
+            <span id="fullscreenImageCount" aria-live="polite"></span>
+          </div>
+          <div class="fullscreen-topbar-actions">
+            <button type="button" class="fullscreen-toolbar-toggle" id="fullscreenToolbarToggle" aria-label="Afișează instrumentele de desen" title="Instrumente desen" aria-controls="fullscreenDrawingToolbar" aria-expanded="false">
+          <svg class="toolbar-toggle-preview" viewBox="0 0 24 24" aria-hidden="true">
+            <path class="toolbar-toggle-preview-pencil" d="m4 20 4.2-1 10-10a2.2 2.2 0 0 0 0-3.1l-.1-.1a2.2 2.2 0 0 0-3.1 0L5 15.7 4 20z"></path>
+            <path class="toolbar-toggle-preview-pencil" d="m13.4 7.4 3.2 3.2"></path>
+            <path class="toolbar-toggle-preview-line" d="M5 19 19 5"></path>
+            <path class="toolbar-toggle-preview-dashed" d="M5 19 7.5 16.5M9.5 14.5 12 12M14 10 16.5 7.5M18 6 19 5"></path>
+            <path class="toolbar-toggle-preview-eraser" d="m4 15 8-10a2 2 0 0 1 3-.3l5 4.2a2 2 0 0 1 .3 2.8L14 19H7l-3-2.5A2 2 0 0 1 4 15Zm6-7 7 6M7 19h14"></path>
+          </svg>
+          <span>Desen</span>
+        </button>
+        <button type="button" class="fullscreen-close-btn" id="fullscreenCloseButton" aria-label="Închide ecran complet" title="Închide ecran complet">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"></path><path d="M18 6 6 18"></path></svg>
+          <span>Ieși</span>
+        </button>
+          </div>
+        </div>
 
 
         <div class="image-panel-heading">
@@ -4409,7 +4431,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           <button type="button" id="drawModeBtn" class="active" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 4.2-1 10-10a2.2 2.2 0 0 0 0-3.1l-.1-.1a2.2 2.2 0 0 0-3.1 0L5 15.7 4 20z"></path><path d="m13.4 7.4 3.2 3.2"></path></svg><span>Desen</span></button>
           <button type="button" id="notesModeBtn" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V10z"></path><path d="M14 3v7h7"></path><path d="M7 14h10M7 17h7"></path></svg><span>Note</span></button>
         </div>
-<div class="editor-canvas-viewport">
+<div class="editor-canvas-viewport" id="projectCanvasViewport">
           <button type="button" id="fullscreenPrevImageBtn" class="fullscreen-image-nav fullscreen-image-nav-prev" aria-label="Imaginea anterioară" title="Imaginea anterioară" hidden>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5-7 7 7 7"></path></svg>
           </button>
@@ -4444,18 +4466,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           </div>
         </div>
 
-        <button type="button" class="fullscreen-close-btn" id="fullscreenCloseButton" aria-label="Închide ecran complet" title="Închide ecran complet" hidden>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"></path><path d="M18 6 6 18"></path></svg>
-        </button>
-      <button type="button" class="fullscreen-toolbar-toggle" id="fullscreenToolbarToggle" aria-label="Afișează instrumentele de desen" title="Instrumente desen" hidden>
-          <svg class="toolbar-toggle-preview" viewBox="0 0 24 24" aria-hidden="true">
-            <path class="toolbar-toggle-preview-pencil" d="m4 20 4.2-1 10-10a2.2 2.2 0 0 0 0-3.1l-.1-.1a2.2 2.2 0 0 0-3.1 0L5 15.7 4 20z"></path>
-            <path class="toolbar-toggle-preview-pencil" d="m13.4 7.4 3.2 3.2"></path>
-            <path class="toolbar-toggle-preview-line" d="M5 19 19 5"></path>
-            <path class="toolbar-toggle-preview-dashed" d="M5 19 7.5 16.5M9.5 14.5 12 12M14 10 16.5 7.5M18 6 19 5"></path>
-            <path class="toolbar-toggle-preview-eraser" d="m4 15 8-10a2 2 0 0 1 3-.3l5 4.2a2 2 0 0 1 .3 2.8L14 19H7l-3-2.5A2 2 0 0 1 4 15Zm6-7 7 6M7 19h14"></path>
-          </svg>
-        </button>
+
 
 
         <p class="help">Selectează modul Desen pentru a utiliza Apple Pencil sau degetul pe imagine. În modul Note poți muta marcatorii, edita textul și glisa stânga/dreapta pentru a schimba imaginile.</p>
@@ -4702,6 +4713,10 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       const imageTitleLabel = document.getElementById('imageLabel');
       const removeActiveImageButton = document.getElementById('removeActiveImage');
       const fullscreenImageTitle = document.getElementById('fullscreenImageTitle');
+      const fullscreenTopBar = document.getElementById('fullscreenTopBar');
+      const fullscreenPagination = document.getElementById('fullscreenPagination');
+      const fullscreenImageCount = document.getElementById('fullscreenImageCount');
+      const projectCanvasViewport = document.getElementById('projectCanvasViewport');
       const fullscreenPrevImageBtn = document.getElementById('fullscreenPrevImageBtn');
       const fullscreenNextImageBtn = document.getElementById('fullscreenNextImageBtn');
       const addNoteButton = document.getElementById('addNote');
@@ -4798,7 +4813,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       let panStart = null;
       let panOrigin = null;
       let fullscreenMode = false;
-      let fullscreenFrame = { width: 0, height: 0 };
+      let fullscreenReturnScroll = 0;
       let fullscreenAbortController = null;
       let activeDrawingPointerId = null;
       let activeWritingPointerId = null;
@@ -4830,12 +4845,11 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       let pencilEditorBaselineSignature = '[]';
       let pencilEditorOriginalInk = null;
       let floatingToolbarOpen = false;
-      let floatingToolbarPosition = { x: 22, y: 112 };
+      let floatingToolbarPosition = null;
       let floatingToolbarDragging = false;
       let floatingToolbarPointerId = null;
       let floatingToolbarDragOffset = { x: 0, y: 0 };
-      let floatingToolbarMoved = false;
-      let ignoreToolbarToggleClick = false;
+
       let suppressPencilContextMenu = false;
       let pendingTransformFrame = null;
       let lastMarkerScreenScale = null;
@@ -4879,9 +4893,9 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       const firebaseProjectBaseKey = id => 'firebase-project-base-v1:' + id;
       const deferredProjectConflicts = new Set();
       const projectVersion = 2;
-      const APP_VERSION = '1.29.11';
+      const APP_VERSION = '1.29.12';
       const projectMigrationMetaKey = 'project-migration-v1';
-      const floatingToolbarStorageKey = 'fisa-atelier-toolbar-position';
+      const floatingToolbarStorageKey = 'fisa-atelier-fullscreen-palette-position';
       const manualProjectExportedAtStorageKey = 'fisa-atelier-last-manual-export-at';
       const activeProjectMetaKey = 'active-project-id';
       const legacyMigrationMetaKey = 'legacy-autosave-migrated-v1';
@@ -8309,35 +8323,10 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       }
 
       function resetFullscreenLayoutStyles() {
-        const shell = document.getElementById('canvasShell');
-        if (shell) {
-          shell.style.width = '';
-          shell.style.height = '';
-        }
-        if (stage) {
-          stage.style.width = '';
-          stage.style.height = '';
-          stage.style.transform = '';
-          stage.style.transformOrigin = '';
-        }
-      }
-
-      function updateFullscreenFrame() {
-        if (!fullscreenMode) return;
-        const visualViewport = window.visualViewport;
-        const viewportWidth = Math.round(overlay?.clientWidth || visualViewport?.width || window.innerWidth);
-        const viewportHeight = Math.round(overlay?.clientHeight || visualViewport?.height || window.innerHeight);
-        fullscreenFrame = { width: viewportWidth, height: viewportHeight };
-        const shell = document.getElementById('canvasShell');
-        if (shell) {
-          shell.style.width = `${viewportWidth}px`;
-          shell.style.height = `${viewportHeight}px`;
-        }
-        if (stage) {
-          // Dimensiunile sunt lăsate CSS-ului: pe iPad acesta aplică automat zona sigură.
-          stage.style.width = '';
-          stage.style.height = '';
-        }
+        stage.style.removeProperty('width');
+        stage.style.removeProperty('height');
+        stage.style.removeProperty('transform');
+        stage.style.removeProperty('transform-origin');
       }
 
       function updateImageTransform() {
@@ -8636,13 +8625,12 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
             imageTitleLabel.textContent = 'Imagine';
           }
         }
-        if (fullscreenImageTitle) {
-          const imageTitle = currentImage ? getImageDisplayTitle(currentImage, activeImageIndex) : '';
-          fullscreenImageTitle.textContent = projectImages.length > 1 && imageTitle
-            ? imageTitle + ' • ' + (activeImageIndex + 1) + '/' + projectImages.length
-            : imageTitle;
-        }
+        const imageTitle = currentImage ? getImageDisplayTitle(currentImage, activeImageIndex) : '';
+        fullscreenImageTitle.textContent = imageTitle;
+        fullscreenImageTitle.title = imageTitle;
         const showImageNavigation = projectImages.length > 1;
+        fullscreenPagination.hidden = !showImageNavigation;
+        fullscreenImageCount.textContent = showImageNavigation ? `${activeImageIndex + 1} / ${projectImages.length}` : '';
         if (fullscreenPrevImageBtn) fullscreenPrevImageBtn.hidden = !showImageNavigation;
         if (fullscreenNextImageBtn) fullscreenNextImageBtn.hidden = !showImageNavigation;
       }
@@ -9929,102 +9917,39 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         return Math.min(max, Math.max(min, value));
       }
 
-      function getFloatingToolbarBounds() {
-        const toggleWidth = fullscreenToolbarToggle?.offsetWidth || 44;
-        const toggleHeight = fullscreenToolbarToggle?.offsetHeight || 44;
-        const safe = overlay.getBoundingClientRect();
-        const minX = safe.left + 10;
-        const minY = safe.top + 64;
-        const maxX = Math.max(minX, safe.right - toggleWidth - 10);
-        const maxY = Math.max(minY, safe.bottom - toggleHeight - 10);
-        return { minX, minY, maxX, maxY };
-      }
-
       function saveFloatingToolbarPosition() {
         try {
           localStorage.setItem(floatingToolbarStorageKey, JSON.stringify(floatingToolbarPosition));
         } catch (error) {
-          console.warn('Poziția butonului flotant nu a putut fi salvată.', error);
+          console.warn('Poziția instrumentelor nu a putut fi salvată.', error);
         }
       }
 
       function restoreFloatingToolbarPosition() {
         try {
-          const value = localStorage.getItem(floatingToolbarStorageKey);
-          if (!value) return;
-          const parsed = JSON.parse(value);
+          const parsed = JSON.parse(localStorage.getItem(floatingToolbarStorageKey));
           if (parsed && Number.isFinite(parsed.x) && Number.isFinite(parsed.y)) {
             floatingToolbarPosition = { x: parsed.x, y: parsed.y };
           }
         } catch (error) {
-          console.warn('Poziția butonului flotant nu a putut fi restaurată.', error);
+          console.warn('Poziția instrumentelor nu a putut fi restaurată.', error);
         }
-      }
-
-      function applyFloatingToolbarPosition() {
-        if (!fullscreenToolbarToggle || !fullscreenDrawingToolbar) return;
-        const { minX, minY, maxX, maxY } = getFloatingToolbarBounds();
-        floatingToolbarPosition.x = clamp(floatingToolbarPosition.x, minX, maxX);
-        floatingToolbarPosition.y = clamp(floatingToolbarPosition.y, minY, maxY);
-        // Keep the movable handle clear of the fixed image-navigation buttons.
-        for (const control of [fullscreenPrevImageBtn, fullscreenNextImageBtn]) {
-          if (!control || control.hidden) continue;
-          const rect = control.getBoundingClientRect();
-          if (floatingToolbarPosition.x < rect.right + 8
-            && floatingToolbarPosition.x + fullscreenToolbarToggle.offsetWidth > rect.left - 8
-            && floatingToolbarPosition.y < rect.bottom + 8
-            && floatingToolbarPosition.y + fullscreenToolbarToggle.offsetHeight > rect.top - 8) {
-            floatingToolbarPosition.y = clamp(rect.bottom + 10, minY, maxY);
-          }
-        }
-        fullscreenToolbarToggle.style.left = `${floatingToolbarPosition.x}px`;
-        fullscreenToolbarToggle.style.top = `${floatingToolbarPosition.y}px`;
-        fullscreenToolbarToggle.style.right = 'auto';
-        fullscreenToolbarToggle.style.bottom = 'auto';
-        fullscreenDrawingToolbar.style.left = `${floatingToolbarPosition.x + 72}px`;
-        fullscreenDrawingToolbar.style.top = `${floatingToolbarPosition.y}px`;
-        fullscreenDrawingToolbar.style.right = 'auto';
-        fullscreenDrawingToolbar.style.bottom = 'auto';
       }
 
       function positionFloatingToolbar() {
-        if (!fullscreenToolbarToggle || !fullscreenDrawingToolbar) return;
-        const buttonRect = fullscreenToolbarToggle.getBoundingClientRect();
-        const toolbarRect = fullscreenDrawingToolbar.getBoundingClientRect();
-        const offset = 12;
-        const safe = overlay.getBoundingClientRect();
-        const spaceRight = safe.right - buttonRect.right;
-        const spaceLeft = buttonRect.left - safe.left;
-        const spaceBelow = safe.bottom - buttonRect.bottom;
-        const spaceAbove = buttonRect.top - safe.top;
-        const fitsRight = spaceRight >= toolbarRect.width + offset;
-        const fitsLeft = spaceLeft >= toolbarRect.width + offset;
-
-        let left = buttonRect.right + offset;
-        if (!fitsRight && fitsLeft) {
-          left = buttonRect.left - toolbarRect.width - offset;
-        }
-
-        let top = buttonRect.top;
-        // Pe tabletă bara completă nu încape mereu lângă butonul flotant.
-        // O așezăm centrată sub el, ca să nu ascundem ultimele comenzi.
-        if (!fitsRight && !fitsLeft) {
-          left = safe.left + (safe.width - toolbarRect.width) / 2;
-          if (spaceBelow >= toolbarRect.height + offset) {
-            top = buttonRect.bottom + offset;
-          } else if (spaceAbove >= toolbarRect.height + offset) {
-            top = buttonRect.top - toolbarRect.height - offset;
-          }
-        } else if (spaceBelow < toolbarRect.height + offset && spaceAbove > toolbarRect.height + offset) {
-          top = buttonRect.bottom - toolbarRect.height;
-        }
-        left = clamp(left, safe.left + 10, Math.max(safe.left + 10, safe.right - toolbarRect.width - 10));
-        top = clamp(top, safe.top + 64, Math.max(safe.top + 64, safe.bottom - toolbarRect.height - 10));
-
-        fullscreenDrawingToolbar.style.left = `${left}px`;
-        fullscreenDrawingToolbar.style.top = `${top}px`;
-        fullscreenDrawingToolbar.style.right = 'auto';
-        fullscreenDrawingToolbar.style.bottom = 'auto';
+        if (!floatingToolbarOpen || !fullscreenMode) return;
+        const frame = projectCanvasViewport.getBoundingClientRect();
+        const header = fullscreenTopBar.getBoundingClientRect();
+        const toolbar = fullscreenDrawingToolbar.getBoundingClientRect();
+        const gap = 8;
+        const minX = frame.left + gap;
+        const minY = header.bottom + gap;
+        const maxX = Math.max(minX, frame.right - toolbar.width - gap);
+        const maxY = Math.max(minY, frame.bottom - toolbar.height - gap);
+        const x = clamp(floatingToolbarPosition?.x ?? maxX, minX, maxX);
+        const y = clamp(floatingToolbarPosition?.y ?? minY, minY, maxY);
+        fullscreenDrawingToolbar.style.left = `${x}px`;
+        fullscreenDrawingToolbar.style.top = `${y}px`;
       }
 
       function setFloatingToolbarOpen(isOpen) {
@@ -10033,7 +9958,8 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         fullscreenToolbarToggle.classList.toggle('is-active', floatingToolbarOpen);
         fullscreenDrawingToolbar.classList.toggle('is-open', floatingToolbarOpen);
         fullscreenDrawingToolbar.hidden = !fullscreenMode || !floatingToolbarOpen;
-        fullscreenToolbarToggle.setAttribute('aria-expanded', floatingToolbarOpen ? 'true' : 'false');
+        fullscreenToolbarToggle.setAttribute('aria-expanded', String(floatingToolbarOpen));
+        fullscreenToolbarToggle.setAttribute('aria-label', floatingToolbarOpen ? 'Ascunde instrumentele de desen' : 'Afișează instrumentele de desen');
         if (!floatingToolbarOpen) closeDrawingSizePanel();
         if (floatingToolbarOpen) {
           requestAnimationFrame(() => {
@@ -10062,85 +9988,32 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       }
 
       function handleFloatingToolbarPointerDown(event) {
-        if (!fullscreenMode || !fullscreenToolbarToggle) return;
+        if (!fullscreenMode || floatingToolbarDragging || !event.target.closest('.fullscreen-palette-grip')) return;
         if (event.pointerType === 'mouse' && event.button !== 0) return;
-        if (event.currentTarget === fullscreenDrawingToolbar) {
-          const interactiveTarget = event.target.closest('button, input, select, textarea, [type=range], [type=color]');
-          if (interactiveTarget) return;
-        }
         event.preventDefault();
+        const rect = fullscreenDrawingToolbar.getBoundingClientRect();
         floatingToolbarDragging = true;
-        floatingToolbarMoved = false;
         floatingToolbarPointerId = event.pointerId;
-        floatingToolbarDragOffset = {
-          x: event.clientX - floatingToolbarPosition.x,
-          y: event.clientY - floatingToolbarPosition.y
-        };
-        event.currentTarget.setPointerCapture(event.pointerId);
+        floatingToolbarDragOffset = { x: event.clientX - rect.left, y: event.clientY - rect.top };
+        fullscreenDrawingToolbar.setPointerCapture(event.pointerId);
       }
 
       function handleFloatingToolbarPointerMove(event) {
         if (!floatingToolbarDragging || event.pointerId !== floatingToolbarPointerId) return;
         event.preventDefault();
-        const nextX = event.clientX - floatingToolbarDragOffset.x;
-        const nextY = event.clientY - floatingToolbarDragOffset.y;
-        if (Math.abs(nextX - floatingToolbarPosition.x) > 2 || Math.abs(nextY - floatingToolbarPosition.y) > 2) {
-          floatingToolbarMoved = true;
-        }
-        floatingToolbarPosition = { x: nextX, y: nextY };
-        applyFloatingToolbarPosition();
-        if (floatingToolbarOpen) {
-          positionFloatingToolbar();
-        }
+        floatingToolbarPosition = { x: event.clientX - floatingToolbarDragOffset.x, y: event.clientY - floatingToolbarDragOffset.y };
+        positionFloatingToolbar();
       }
 
       function handleFloatingToolbarPointerUp(event) {
         if (event.pointerId !== floatingToolbarPointerId) return;
-        event.preventDefault();
-        const isToggleTap = event.type === 'pointerup'
-          && event.currentTarget === fullscreenToolbarToggle
-          && !floatingToolbarMoved;
-        try {
-          if (fullscreenToolbarToggle && fullscreenToolbarToggle.hasPointerCapture(event.pointerId)) {
-            fullscreenToolbarToggle.releasePointerCapture(event.pointerId);
-          }
-        } catch (error) {
-          // ignore
-        }
-        try {
-          if (fullscreenDrawingToolbar && fullscreenDrawingToolbar.hasPointerCapture(event.pointerId)) {
-            fullscreenDrawingToolbar.releasePointerCapture(event.pointerId);
-          }
-        } catch (error) {
-          // ignore
-        }
         floatingToolbarDragging = false;
         floatingToolbarPointerId = null;
-        applyFloatingToolbarPosition();
-        if (floatingToolbarOpen) {
-          positionFloatingToolbar();
-        }
+        releasePointerCapture(fullscreenDrawingToolbar, event.pointerId);
+        if (!floatingToolbarPosition) return;
+        const rect = fullscreenDrawingToolbar.getBoundingClientRect();
+        floatingToolbarPosition = { x: rect.left, y: rect.top };
         saveFloatingToolbarPosition();
-
-        // Pe tabletă, pointerdown + preventDefault nu garantează un click ulterior.
-        // Deschidem/închidem direct la ridicarea degetului, după ce știm că nu a fost tragere.
-        if (isToggleTap) {
-          ignoreToolbarToggleClick = true;
-          setFloatingToolbarOpen(!floatingToolbarOpen);
-          return;
-        }
-        if (floatingToolbarMoved) {
-          ignoreToolbarToggleClick = true;
-        }
-      }
-
-      function handleFloatingToolbarToggleClick() {
-        if (!fullscreenMode) return;
-        if (ignoreToolbarToggleClick) {
-          ignoreToolbarToggleClick = false;
-          return;
-        }
-        setFloatingToolbarOpen(!floatingToolbarOpen);
       }
 
       function handleFloatingToolbarOutsidePointerDown(event) {
@@ -11271,11 +11144,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         window.addEventListener('blur', () => resetInteractionState(), { signal });
         const refreshFullscreenViewport = () => {
           if (!fullscreenMode) return;
-          updateFullscreenFrame();
-          applyFloatingToolbarPosition();
-          if (floatingToolbarOpen) {
-            positionFloatingToolbar();
-          }
+          positionFloatingToolbar();
           configureCanvas();
           configureNoteCanvas();
           renderNotes();
@@ -11292,68 +11161,48 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       }
 
       function setFullscreenMode(enabled) {
+        if (fullscreenMode === enabled) return;
+        if (enabled) fullscreenReturnScroll = window.scrollY;
+        else commitActiveDrawing();
         readPendingDimensionInputs();
         fullscreenMode = enabled;
-        if (enabled) imagePanel.appendChild(fullscreenDrawingToolbar);
         document.body.classList.toggle('fullscreen-mode', enabled);
         setFullscreenImageInteractionLock(enabled);
         fullscreenButton.hidden = enabled;
-        if (fullscreenCloseButton) {
-          fullscreenCloseButton.hidden = !enabled;
-        }
-        if (fullscreenToolbarToggle) {
-          fullscreenToolbarToggle.hidden = !enabled;
-        }
-        if (fullscreenDrawingToolbar) {
-          fullscreenDrawingToolbar.hidden = !enabled;
-          fullscreenDrawingToolbar.classList.remove('is-open');
-          fullscreenDrawingToolbar.style.removeProperty('display');
-        }
+        fullscreenTopBar.hidden = !enabled;
+        setFloatingToolbarOpen(false);
         if (enabled) {
           previousFullscreenTool = activeTool;
           setActiveTool('draw');
           resetInteractionState();
           resetFullscreenLayoutStyles();
-          if (overlay && !overlay.contains(imagePanel)) {
-            overlay.appendChild(imagePanel);
-          }
+          overlay.appendChild(imagePanel);
+          imagePanel.appendChild(fullscreenDrawingToolbar);
           overlay.hidden = false;
           overlay.classList.add('is-active');
           imagePanel.classList.add('fullscreen-panel');
-          updateFullscreenFrame();
+          fullscreenPagination.prepend(fullscreenPrevImageBtn);
+          fullscreenPagination.append(fullscreenNextImageBtn);
+          editorView.inert = true;
           zoomLevel = 1;
           panOffset = { x: 0, y: 0 };
           restoreFloatingToolbarPosition();
-          applyFloatingToolbarPosition();
-          setFloatingToolbarOpen(false);
           syncBrushControls();
           attachFullscreenInputHandlers();
         } else {
           resetInteractionState();
           detachFullscreenInputHandlers();
           resetFullscreenLayoutStyles();
-          if (overlay && overlay.contains(imagePanel)) {
-            overlay.removeChild(imagePanel);
-          }
-          if (layout && !layout.contains(imagePanel)) {
-            layout.insertBefore(imagePanel, layout.firstChild);
-          }
+          projectCanvasViewport.prepend(fullscreenPrevImageBtn, fullscreenNextImageBtn);
+          imagePanel.classList.remove('fullscreen-panel');
+          layout.prepend(imagePanel);
+          document.querySelector('#editorToolsDock').append(fullscreenDrawingToolbar);
           overlay.classList.remove('is-active');
           overlay.hidden = true;
-          imagePanel.classList.remove('fullscreen-panel');
+          editorView.inert = false;
           setActiveTool(previousFullscreenTool);
-          setFloatingToolbarOpen(false);
-          if (fullscreenDrawingToolbar) {
-            fullscreenDrawingToolbar.hidden = true;
-            fullscreenDrawingToolbar.classList.remove('is-open');
-            fullscreenDrawingToolbar.style.removeProperty('display');
-          }
-          if (fullscreenToolbarToggle) {
-            fullscreenToolbarToggle.hidden = true;
-          }
-          if (fullscreenCloseButton) {
-            fullscreenCloseButton.hidden = true;
-          }
+          fullscreenButton.focus({ preventScroll: true });
+          window.scrollTo(0, fullscreenReturnScroll);
         }
         requestAnimationFrame(() => {
           configureCanvas();
@@ -12195,15 +12044,12 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       fullscreenPrevImageBtn?.addEventListener('click', () => fullscreenMode ? switchFullscreenImage(-1) : switchEditorImage(-1));
       fullscreenNextImageBtn?.addEventListener('click', () => fullscreenMode ? switchFullscreenImage(1) : switchEditorImage(1));
       fullscreenCloseToolbarBtn.addEventListener('click', () => setFullscreenMode(false));
-      fullscreenToolbarToggle.addEventListener('pointerdown', handleFloatingToolbarPointerDown, { passive: false });
-      fullscreenToolbarToggle.addEventListener('pointermove', handleFloatingToolbarPointerMove, { passive: false });
-      fullscreenToolbarToggle.addEventListener('pointerup', handleFloatingToolbarPointerUp, { passive: false });
-      fullscreenToolbarToggle.addEventListener('pointercancel', handleFloatingToolbarPointerUp, { passive: false });
       fullscreenDrawingToolbar.addEventListener('pointerdown', handleFloatingToolbarPointerDown, { passive: false });
       fullscreenDrawingToolbar.addEventListener('pointermove', handleFloatingToolbarPointerMove, { passive: false });
       fullscreenDrawingToolbar.addEventListener('pointerup', handleFloatingToolbarPointerUp, { passive: false });
       fullscreenDrawingToolbar.addEventListener('pointercancel', handleFloatingToolbarPointerUp, { passive: false });
-      fullscreenToolbarToggle.addEventListener('click', handleFloatingToolbarToggleClick);
+      fullscreenDrawingToolbar.addEventListener('lostpointercapture', handleFloatingToolbarPointerUp);
+      fullscreenToolbarToggle.addEventListener('click', () => setFloatingToolbarOpen(!floatingToolbarOpen));
       window.addEventListener('pointerdown', handleFloatingToolbarOutsidePointerDown);
       fullscreenColorPicker.addEventListener('input', (event) => {
         brushColor = event.target.value;
@@ -12422,7 +12268,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           // Recalculăm după stabilizarea viewport-ului ca foaia și scrisul să rămână aliniate.
           if (sourceImage) {
             if (fullscreenMode) {
-              updateFullscreenFrame();
+              positionFloatingToolbar();
               configureCanvas();
               configureNoteCanvas();
               renderNotes();
@@ -14112,7 +13958,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
 <link rel="stylesheet" href="./app-safe-area.css?v=1.26.7">
 <link rel="stylesheet" href="./notes/toolbar-layout.css?v=1.29.1">
 <link rel="stylesheet" href="./notes/text-selection.css?v=1.29.7">
-  <link rel="stylesheet" href="./fullscreen-editor.css?v=1.29.2">
+  <link rel="stylesheet" href="./fullscreen-editor.css?v=1.29.12">
 </body>
 </html>
 
