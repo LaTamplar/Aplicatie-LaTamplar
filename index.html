@@ -4725,6 +4725,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       let projectImages = [];
       let projectModels = [];
       let activeImageIndex = 0;
+      let displayedImageId = null;
       let imageTitleCounter = 0;
       let currentProjectName = 'Proiect nou';
       let currentProjectStatus = 'in-progress';
@@ -4843,7 +4844,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       const firebasePendingDeletesMetaKey = 'firebase-pending-deletes-v1';
       const firebasePendingRecordsMetaKey = 'firebase-pending-records-v1';
       const projectVersion = 2;
-      const APP_VERSION = '1.29.8';
+      const APP_VERSION = '1.29.9';
       const projectMigrationMetaKey = 'project-migration-v1';
       const floatingToolbarStorageKey = 'fisa-atelier-toolbar-position';
       const manualProjectExportedAtStorageKey = 'fisa-atelier-last-manual-export-at';
@@ -7668,6 +7669,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         if (projectCloseTask) return projectCloseTask;
         projectCloseTask = (async () => {
           commitActiveDrawing();
+          readPendingDimensionInputs();
           if (projectDirty || autosaveInProgress) {
             if (await flushAutosave({ force: true }) === false) return false;
           }
@@ -7829,13 +7831,17 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       }
 
       async function saveCurrentImageState() {
-        const currentState = projectImages[activeImageIndex] || {};
-        if (!sourceImage && !currentState.dataUrl) {
-          return;
-        }
+        readPendingDimensionInputs();
+        // Selection changes before loading finishes. The canvas still belongs to the displayed image.
+        const imageId = displayedImageId;
+        if (!imageId) return;
+        const projectId = activeProjectId;
+        const imageIndex = projectImages.findIndex(image => image.id === imageId);
+        if (imageIndex < 0) return;
+        const currentState = projectImages[imageIndex];
         const activeImage = cloneProjectImageState({
           ...currentState,
-          name: currentState.name || getProjectImageName(activeImageIndex),
+          name: currentState.name || getProjectImageName(imageIndex),
           dataUrl: currentState.dataUrl || '',
           type: currentState.type || imageBlob?.type || 'image/png',
           strokes: cloneProjectData(Array.isArray(strokes) ? strokes : []),
@@ -7867,8 +7873,9 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           return;
         }
 
-        activeImage.name = activeImage.name || getProjectImageName(activeImageIndex);
-        projectImages[activeImageIndex] = activeImage;
+        if (activeProjectId !== projectId) return;
+        const destination = projectImages.findIndex(image => image.id === imageId);
+        if (destination >= 0) projectImages[destination] = activeImage;
       }
 
       async function buildProjectPayload() {
@@ -7980,6 +7987,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
 
       async function flushAutosave({ force = false } = {}) {
         if (force) commitActiveDrawing();
+        readPendingDimensionInputs();
         if (projectRestoreInProgress) {
           pendingAutosaveAfterRestore = true;
           return false;
@@ -8107,6 +8115,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
 
           projectModels = normalizeProjectModels(normalizedProject.models);
           syncModelButton();
+          displayedImageId = null;
           projectImages = normalizedProject.images.map((image) => cloneProjectImageState(image));
           sanitizeProjectImagesCollection();
           if (!projectImages.length) {
@@ -8527,7 +8536,9 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         const nextErasing = nextTool === 'draw' && Boolean(erasing);
 
         if (nextTool !== 'draw' || normalizedDrawMode !== 'line') {
+          readPendingDimensionInputs();
           clearLineToolPreview();
+          dimensionEditingIndex = null;
           selectedDimensionStrokeIndex = null;
           renderDimensions();
         }
@@ -8921,6 +8932,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
 
       async function exportCurrentImage() {
         if (!sourceImage) return;
+        readPendingDimensionInputs();
         const format = getSelectedExportOption('exportFormat', 'png');
         const scaleValue = getSelectedExportOption('exportScale', '1');
         const exportData = buildExportCanvas(format, scaleValue);
@@ -9452,13 +9464,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
 
       function beginDrawing(event) {
         if (placePendingNoteAtEvent(event)) return;
-        if (!sourceImage || activeTool !== 'draw' || event.altKey) return;
-        if (selectedDimensionStrokeIndex !== null) {
-          selectedDimensionStrokeIndex = null;
-          dimensionEditingIndex = null;
-          renderDimensions();
-          syncBrushControls();
-        }
+        if (!sourceImage || displayedImageId !== projectImages[activeImageIndex]?.id || activeTool !== 'draw' || event.altKey) return;
         // Un singur contact activ. Palma, a doua atingere sau un eveniment duplicat
         // nu mai pot porni o a doua linie peste cea desenată cu Apple Pencil.
         if (event.isPrimary === false || activeDrawingPointerId !== null || isDrawing) {
@@ -9474,6 +9480,13 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           return;
         }
         if (event.pointerType === 'mouse' && event.button !== undefined && event.button !== 0) return;
+        if (selectedDimensionStrokeIndex !== null || dimensionEditingIndex !== null) {
+          readPendingDimensionInputs();
+          selectedDimensionStrokeIndex = null;
+          dimensionEditingIndex = null;
+          renderDimensions();
+          syncBrushControls();
+        }
         event.preventDefault();
         const startPoint = pointFromEvent(event);
         if (!startPoint) return;
@@ -10010,6 +10023,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
 
       function blockFullscreenImageClipboard(event) {
         if (!fullscreenMode || !stage) return;
+        if (event.target?.closest?.('.dimension-label input')) return;
         if (isEventInsideImageStage(event)) {
           event.preventDefault();
           return;
@@ -10657,8 +10671,23 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         element.style.top = `${(topPx / frame.stageRect.height) * 100}%`;
       }
 
+      function readDimensionInput(input) {
+        const label = input.parentElement;
+        const stroke = label?.dimensionStroke;
+        if (!stroke || strokes[Number(label.dataset.strokeIndex)] !== stroke) return;
+        const value = input.value.trim();
+        if (!value || value === stroke.dimension.value) return;
+        stroke.dimension.value = value;
+        scheduleSave();
+      }
+
+      function readPendingDimensionInputs() {
+        dimensionLayer.querySelectorAll('.dimension-label input').forEach(readDimensionInput);
+      }
+
       function openDimensionEditor(index) {
         if (!strokes[index]?.dimension) return;
+        readPendingDimensionInputs();
         dimensionEditingIndex = index;
         renderDimensions();
         const editor = dimensionLayer.querySelector(`.dimension-label[data-stroke-index="${index}"] input`);
@@ -10724,18 +10753,16 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
               dimensionEditingIndex = index;
             });
             input.addEventListener('input', () => {
-              dimension.value = input.value;
-              scheduleSave();
+              if (input.value.trim() && input.value.trim() !== dimension.value) scheduleSave();
             });
             const commitDimensionValue = () => {
-              if (rebuildingDimensionInput) return;
-              dimension.value = input.value;
+              if (rebuildingDimensionInput || strokes[index] !== stroke) return;
+              readDimensionInput(input);
               if (dimension.value.trim()) {
                 dimensionEditingIndex = null;
                 renderDimensions();
                 syncBrushControls();
               }
-              scheduleSave();
             };
             input.addEventListener('blur', commitDimensionValue);
             input.addEventListener('keydown', (event) => {
@@ -10960,6 +10987,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       }
 
       function setFullscreenMode(enabled) {
+        readPendingDimensionInputs();
         fullscreenMode = enabled;
         if (enabled) imagePanel.appendChild(fullscreenDrawingToolbar);
         document.body.classList.toggle('fullscreen-mode', enabled);
@@ -11148,6 +11176,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         currentProjectStatus = 'in-progress';
         setProjectName('Proiect nou');
         sourceImage = null;
+        displayedImageId = null;
         imageBlob = null;
         currentObjectUrl = null;
         activeStroke = null;
@@ -11287,6 +11316,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           photo.removeAttribute('src');
         }
         sourceImage = null;
+        displayedImageId = null;
         imageBlob = null;
         currentObjectUrl = null;
         strokes = [];
@@ -11316,11 +11346,11 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           return;
         }
 
-        const previousIndex = activeImageIndex;
         const requestedIndex = Number.isFinite(Number(index)) ? Number(index) : 0;
         const targetIndex = resolveActiveImageIndex(projectImages, requestedIndex);
 
-        if (sourceImage && projectImages[previousIndex] && previousIndex !== targetIndex) {
+        if (displayedImageId) {
+          commitActiveDrawing();
           await saveCurrentImageState();
         }
 
@@ -11345,6 +11375,9 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
 
         if (!currentImage.dataUrl) {
           sourceImage = null;
+          displayedImageId = currentImage.id;
+          dimensionEditingIndex = null;
+          selectedDimensionStrokeIndex = null;
           imageBlob = null;
           currentObjectUrl = null;
           strokes = cloneProjectData(Array.isArray(currentImage.strokes) ? currentImage.strokes : []);
@@ -11411,6 +11444,9 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
               return;
             }
             sourceImage = photo;
+            displayedImageId = currentImage.id;
+            dimensionEditingIndex = null;
+            selectedDimensionStrokeIndex = null;
             imageBlob = blob;
             strokes = cloneProjectData(Array.isArray(currentImage.strokes) ? currentImage.strokes : []);
             interactiveNotes = normalizeNotesCollection(cloneProjectData(Array.isArray(currentImage.notes) ? currentImage.notes : []));
@@ -11486,8 +11522,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         };
         projectImages.push(imageEntry);
         sanitizeProjectImagesCollection();
-        activeImageIndex = projectImages.length - 1;
-        await activateImageAt(activeImageIndex, { persist: shouldPersist });
+        await activateImageAt(projectImages.length - 1, { persist: shouldPersist });
       }
 
       function isBlankSheet(image) {
@@ -11540,8 +11575,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         };
         projectImages.push(imageEntry);
         sanitizeProjectImagesCollection();
-        activeImageIndex = projectImages.length - 1;
-        await activateImageAt(activeImageIndex, { persist: true });
+        await activateImageAt(projectImages.length - 1, { persist: true });
       }
 
       function clearCurrentImageData() {
@@ -11611,6 +11645,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
 
       function undoLastLine() {
         if (!strokes.length) return;
+        readPendingDimensionInputs();
         const lastStroke = strokes.pop();
         redoStack.push(lastStroke);
         dimensionEditingIndex = null;
@@ -11625,6 +11660,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
 
       function redoLastLine() {
         if (!redoStack.length) return;
+        readPendingDimensionInputs();
         const lastRedo = redoStack.pop();
         strokes.push(lastRedo);
         dimensionEditingIndex = null;
@@ -12094,11 +12130,13 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           return;
         }
         commitActiveDrawing();
+        readPendingDimensionInputs();
         if (!projectDirty) return;
         flushAutosave({ force: true });
       });
       window.addEventListener('pagehide', () => {
         commitActiveDrawing();
+        readPendingDimensionInputs();
         if (!projectDirty) return;
         flushAutosave({ force: true });
       });
