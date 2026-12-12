@@ -402,3 +402,73 @@ body.fullscreen-mode #fullscreenDrawingToolbar .fullscreen-drawing-toolbar-shell
   body.fullscreen-mode #fullscreenTopBar button { gap: 4px; padding-inline: 7px; }
   body.fullscreen-mode #fullscreenDrawingToolbar .edit-group .drawing-tool-group-row { flex-wrap: wrap; justify-content: center; }
 }
+
+/* Touch drawing mode: the full safe area belongs to the drawing surface.
+   Controls float only when requested and never resize the paper. */
+body.fullscreen-mode #fullscreenTopBar[hidden],
+body.fullscreen-mode #fullscreenHideControls[hidden],
+#fullscreenTouchHint[hidden] { display: none; }
+
+body.fullscreen-touch-layout #fullscreenOverlay .image-panel.fullscreen-panel {
+  grid-template-rows: minmax(0, 1fr);
+}
+body.fullscreen-touch-layout #projectCanvasViewport {
+  grid-row: 1;
+}
+body.fullscreen-touch-layout #fullscreenOverlay .fullscreen-panel .image-stage {
+  inset: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+body.fullscreen-touch-layout #fullscreenTopBar {
+  position: absolute;
+  z-index: 1650;
+  left: 8px;
+  right: 8px;
+  top: 8px;
+  padding: 4px 8px;
+  border: 1px solid #475b70;
+  border-radius: 13px;
+  background: #1d2b3c;
+  box-shadow: 0 5px 16px #07121e36;
+}
+body.fullscreen-touch-layout #fullscreenTopBar #fullscreenHideControls {
+  min-width: 44px;
+  padding: 0 9px;
+}
+.fullscreen-touch-hint {
+  position: absolute;
+  z-index: 1450;
+  bottom: 14px;
+  left: 50%;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 10px 14px;
+  border: 1px solid #728698;
+  border-radius: 12px;
+  background: #24364af0;
+  color: #f0f6fc;
+  box-shadow: 0 4px 10px #14213030;
+  font: 600 13px/1.35 system-ui, sans-serif;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.fullscreen-touch-hint svg {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (max-width: 620px) {
+  body.fullscreen-touch-layout #fullscreenTopBar { left: 4px; right: 4px; top: 4px; padding-inline: 4px; }
+  body.fullscreen-touch-layout #fullscreenTopBar #fullscreenHideControls { padding: 0; }
+  body.fullscreen-touch-layout #fullscreenTopBar #fullscreenHideControls span { display: none; }
+}
