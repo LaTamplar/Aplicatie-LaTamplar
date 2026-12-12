@@ -4,6 +4,8 @@ body.fullscreen-mode #fullscreenDrawingToolbar {
   max-width: calc(var(--app-safe-width) - 24px);
   transform: none;
   transition: opacity .12s ease;
+  -webkit-user-select: none;
+  user-select: none;
 }
 body.fullscreen-mode #fullscreenDrawingToolbar .fullscreen-drawing-toolbar-shell {
   box-sizing: border-box;
@@ -23,7 +25,7 @@ body.fullscreen-mode #fullscreenDrawingToolbar .fullscreen-drawing-toolbar-shell
 body.fullscreen-mode #fullscreenDrawingToolbar .drawing-toolbar-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 154px;
-  grid-template-areas: "edit size" "color actions";
+  grid-template-areas: "edit size" "shapes shapes" "color actions";
   width: 100%;
   gap: 8px 12px;
 }
@@ -40,6 +42,33 @@ body.fullscreen-mode #fullscreenDrawingToolbar .drawing-tool-group {
 }
 body.fullscreen-mode #fullscreenDrawingToolbar .drawing-tool-group::before { display: none; }
 body.fullscreen-mode #fullscreenDrawingToolbar .edit-group { grid-area: edit; }
+body.fullscreen-mode #fullscreenDrawingToolbar .shape-group {
+  grid-area: shapes;
+  justify-content: flex-start;
+  align-items: center;
+  border-top: 1px solid #ffffff16;
+  padding-top: 6px;
+}
+body.fullscreen-mode #fullscreenDrawingToolbar .shape-group .drawing-tool-group-row { flex: 1; }
+body.fullscreen-mode #fullscreenDrawingToolbar .shape-group .drawing-tool-button {
+  flex: 1 1 0;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 44px;
+  min-height: 44px;
+  padding: 8px;
+  border: 1px solid #ffffff16;
+}
+body.fullscreen-mode #fullscreenDrawingToolbar .shape-group .drawing-tool-button.active { border-color: #7ba4ca; }
+body.fullscreen-mode #fullscreenDrawingToolbar .shape-group .drawing-tool-button::after { font-size: 11px; line-height: 14px; }
+body.fullscreen-mode .fullscreen-toolbar-toggle[data-active-drawing-tool="square"] .toolbar-toggle-preview,
+body.fullscreen-mode .fullscreen-toolbar-toggle[data-active-drawing-tool="circle"] .toolbar-toggle-preview,
+body.fullscreen-mode .fullscreen-toolbar-toggle[data-active-drawing-tool="arrow"] .toolbar-toggle-preview,
+body.fullscreen-mode .fullscreen-toolbar-toggle[data-active-drawing-tool="square"] .toolbar-toggle-preview-square,
+body.fullscreen-mode .fullscreen-toolbar-toggle[data-active-drawing-tool="circle"] .toolbar-toggle-preview-circle,
+body.fullscreen-mode .fullscreen-toolbar-toggle[data-active-drawing-tool="arrow"] .toolbar-toggle-preview-arrow { display: block; }
 body.fullscreen-mode #fullscreenDrawingToolbar .size-group { grid-area: size; position: static; }
 body.fullscreen-mode #fullscreenDrawingToolbar .color-group { grid-area: color; border-top: 1px solid #ffffff16; padding-top: 8px; }
 body.fullscreen-mode #fullscreenDrawingToolbar .actions-group { grid-area: actions; border-top: 1px solid #ffffff16; padding-top: 8px; }
@@ -199,10 +228,12 @@ body.fullscreen-mode #fullscreenDrawingToolbar #fullscreenBrushSizePanel::before
   body.fullscreen-mode #fullscreenDrawingToolbar { width: min(368px, calc(var(--app-safe-width) - 24px)); }
   body.fullscreen-mode #fullscreenDrawingToolbar .drawing-toolbar-row {
     grid-template-columns: minmax(0, 1fr) 48px;
-    grid-template-areas: "edit edit" "color color" "size actions";
+    grid-template-areas: "edit edit" "shapes shapes" "color color" "size actions";
     gap: 8px;
   }
   body.fullscreen-mode #fullscreenDrawingToolbar .edit-group { justify-content: center; }
+  body.fullscreen-mode #fullscreenDrawingToolbar .shape-group > .tool-label { display: none; }
+  body.fullscreen-mode #fullscreenDrawingToolbar .shape-group .drawing-tool-button { padding: 5px; gap: 4px; }
   body.fullscreen-mode #fullscreenDrawingToolbar .edit-group .drawing-tool-group-row { gap: 0; }
   body.fullscreen-mode #fullscreenDrawingToolbar .drawing-tool-button { width: 44px; min-width: 44px; }
   body.fullscreen-mode #fullscreenDrawingToolbar .color-group { justify-content: center; }
