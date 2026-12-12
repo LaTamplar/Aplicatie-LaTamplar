@@ -4972,7 +4972,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       const firebaseProjectBaseKey = id => 'firebase-project-base-v1:' + id;
       const deferredProjectConflicts = new Set();
       const projectVersion = 2;
-      const APP_VERSION = '1.29.17';
+      const APP_VERSION = '1.29.18';
       const projectMigrationMetaKey = 'project-migration-v1';
       const floatingToolbarStorageKey = 'fisa-atelier-fullscreen-palette-position';
       const manualProjectExportedAtStorageKey = 'fisa-atelier-last-manual-export-at';
@@ -5259,60 +5259,165 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         return restoredRecord;
       }
 
+      // Revision receipts are independent of the live manifest, which can be
+      // replaced by a listener while a chunk upload is in flight.
+      const firebaseProjectReceipts = new WeakMap();
+      const firebaseUploadLocks = new Map();
+      const firebaseSnapshotAttemptKey = (kind,id,uid=firebaseUser?.uid) => 'firebase-upload-attempt-v2:'+uid+':'+kind+':'+id;
+      const firebaseNoteBaseKey = (id,uid=firebaseUser?.uid) => 'firebase-note-base-v2:'+uid+':'+id;
+      const syncTimestamp = value => Date.parse(value || '') || 0;
+      function syncRevisionMatches(base,remote) {
+        if(!base || !remote) return false;
+        if(base.account && firebaseUser && base.account!==firebaseUser.uid)return false;
+        return base.chunkVersion ? base.chunkVersion===remote.chunkVersion : Boolean(base.updatedAt && syncTimestamp(base.updatedAt)===syncTimestamp(remote.updatedAt));
+      }
+      function syncBaseReceipt(meta,localUpdatedAt,contentHash=meta?.contentHash||'') {
+        return {updatedAt:meta?.updatedAt||null,chunkVersion:meta?.chunkVersion||'',contentHash,localUpdatedAt:localUpdatedAt||null,account:firebaseUser?.uid||''};
+      }
+      function syncComparableRecord(kind,record) {
+        if(kind==='note'){
+          const {updatedAt,activePage,...content}=record;
+          return content;
+        }
+        const {updatedAt,thumbnail,stats,payload,...fields}=record;
+        const {updatedAt:payloadTime,activeImageIndex,imageTitleCounter,images,...payloadFields}=payload||{};
+        return {...fields,payload:{...payloadFields,images:(images||[]).map(image=>{
+          const {zoom,pan,activeTool,selectedNoteId,selectedNoteMode,drawSettings,...content}=image;
+          return content;
+        })}};
+      }
+      async function syncContentHash(kind,record) {
+        // Deterministic property order, no derived thumbnails or local view state.
+        const json=JSON.stringify(syncComparableRecord(kind,record),(key,value)=>{
+          if(!value||typeof value!=='object'||Array.isArray(value))return value;
+          return Object.fromEntries(Object.keys(value).sort().map(k=>[k,value[k]]));
+        });
+        if(globalThis.crypto?.subtle){
+          const encoder=new TextEncoder(),parts=[];
+          for(let offset=0;offset<json.length;){
+            let end=Math.min(json.length,offset+524288);
+            if(end<json.length&&json.charCodeAt(end-1)>=0xd800&&json.charCodeAt(end-1)<=0xdbff)end--;
+            parts.push(Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',encoder.encode(json.slice(offset,end)))),n=>n.toString(16).padStart(2,'0')).join(''));
+            offset=end;
+          }
+          const digest=await crypto.subtle.digest('SHA-256',encoder.encode(parts.join(':')));
+          return 'sha256:v2:'+Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
+        }
+        // Legacy non-secure local test environments compare actual payloads on
+        // a conflict rather than trusting this non-cryptographic identifier.
+        let a=2166136261,b=5381;
+        for(let i=0;i<json.length;i++){const c=json.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b,33)^c;}
+        return 'local:'+json.length+':'+(a>>>0).toString(16)+':'+(b>>>0).toString(16);
+      }
+      function withSyncUploadLock(key,operation) {
+        const previous=firebaseUploadLocks.get(key)||Promise.resolve();
+        const run=previous.catch(()=>{}).then(async()=>{
+          if(navigator.locks?.request)return navigator.locks.request('atelier:'+key,operation);
+          return operation();
+        });
+        firebaseUploadLocks.set(key,run);
+        return run.finally(()=>{if(firebaseUploadLocks.get(key)===run)firebaseUploadLocks.delete(key);});
+      }
+      async function firebasePublishSnapshot(kind,record,base) {
+        const uid=firebaseUser?.uid,db=firebaseDb;
+        if(!uid||!db)return {accepted:false};
+        const id=record.id,project=kind==='project';
+        const recordsField=project?'records':'notes',tombstonesField=project?'tombstones':'noteTombstones';
+        const collection=project?'chunks':'noteChunks';
+        const parent=db.collection(firebaseSyncCollection).doc(uid),manifestRef=parent.collection('state').doc('manifest');
+        const savedAt=syncTimestamp(record.updatedAt)||Date.now();
+        const attemptKey=firebaseSnapshotAttemptKey(kind,id,uid);
+        const hash=await syncContentHash(kind,record);
+        const previousAttempt=await getMetaValue(attemptKey);
+        if(base?.account&&base.account!==uid)base=null;
+        const readManifest=async()=>{if(firebaseUser?.uid!==uid||firebaseDb!==db)throw Error('SYNC_ACCOUNT_CHANGED');const snap=await manifestRef.get({source:'server'});if(firebaseUser?.uid!==uid||firebaseDb!==db)throw Error('SYNC_ACCOUNT_CHANGED');return snap.exists?snap.data():{version:1};};
+        const remoteMeta=manifest=>manifest[recordsField]?.[id]||null;
+        const tombstone=manifest=>manifest[tombstonesField]?.[id]||'';
+        const ownAttempt=meta=>Boolean(meta?.chunkVersion&&previousAttempt?.chunkVersion===meta.chunkVersion&&savedAt>=syncTimestamp(previousAttempt.localUpdatedAt));
+        const state=manifest=>{
+          const meta=remoteMeta(manifest),deleted=tombstone(manifest);
+          if(deleted&&syncTimestamp(deleted)>=syncTimestamp(meta?.updatedAt))return 'conflict';
+          if(!meta)return 'write';
+          if(meta.contentHash===hash&&hash.startsWith('sha256:'))return 'same';
+          // A retry after our manifest commit (even if the acknowledgement was
+          // interrupted) advances the same queue, not an unrelated version.
+          if(ownAttempt(meta)||syncRevisionMatches(base,meta))return 'write';
+          if(base && base.updatedAt!==undefined)return 'conflict';
+          return syncTimestamp(meta.updatedAt)>savedAt?'conflict':'write';
+        };
+        const resolveConflict=async(manifest)=>{
+          const meta=remoteMeta(manifest),deletedAt=tombstone(manifest);
+          const deleted=deletedAt&&syncTimestamp(deletedAt)>=syncTimestamp(meta?.updatedAt);
+          const remote=deleted?null:(meta?await (project?firebaseLoadRecord(meta):firebaseLoadA4Note(meta)):null);
+          if(!deleted&&!remote)throw Error('SYNC_CONFLICT_UNAVAILABLE');
+          if(remote&&await syncContentHash(kind,remote)===hash)return {accepted:true,meta,hash,localUpdatedAt:record.updatedAt};
+          // Newer cloud work plus a purely local viewport/tool change is not a
+          // real content conflict. Keep the cloud document without a duplicate.
+          const redundant=Boolean(base?.contentHash&&base.contentHash===hash);
+          return {accepted:false,meta,remote,deletedAt:deleted?deletedAt:null,redundant,hash};
+        };
+        let initial=await readManifest(),classification=state(initial);
+        if(classification==='same')return {accepted:true,meta:remoteMeta(initial),hash,localUpdatedAt:record.updatedAt};
+        if(classification==='conflict')return resolveConflict(initial);
+        const initialMeta=remoteMeta(initial);
+        // Legacy manifests without hashes can contain our exact same content.
+        if(initialMeta&&((!initialMeta.contentHash&&syncTimestamp(initialMeta.updatedAt)>=savedAt)||initialMeta.contentHash===hash)){
+          const duplicate=await (project?firebaseLoadRecord(initialMeta):firebaseLoadA4Note(initialMeta));
+          if(await syncContentHash(kind,duplicate)===hash)return {accepted:true,meta:initialMeta,hash,localUpdatedAt:record.updatedAt};
+        }
+        if(project&&initialMeta?.chunks)await firebaseArchiveRemoteRecord(initialMeta);
+        if(firebaseUser?.uid!==uid||firebaseDb!==db)throw Error('SYNC_ACCOUNT_CHANGED');
+        const chunkVersion=createNoteId();
+        // The intent is durable before publication. If the browser closes after
+        // committing the manifest, the next upload recognizes this revision.
+        await setMetaValue(attemptKey,{chunkVersion,localUpdatedAt:record.updatedAt,contentHash:hash});
+        const stamp=new Date(Math.max(savedAt,syncTimestamp(initialMeta?.updatedAt)+1)).toISOString();
+        const wire=project?{...record,updatedAt:stamp,payload:{...record.payload,updatedAt:stamp}}:{...record,updatedAt:stamp};
+        const text=JSON.stringify(wire);
+        const chunks=await firebaseWriteTextChunks(parent.collection(collection),text,index=>firebaseChunkId(id,index,chunkVersion),stamp);
+        const outcome=await db.runTransaction(async transaction=>{
+          const snap=await transaction.get(manifestRef),current=snap.exists?snap.data():{version:1};
+          const meta=remoteMeta(current),deleted=tombstone(current);
+          // Always compare the exact manifest revision we read before writing
+          // chunks. Another device may commit during the upload.
+          const unchanged=(meta?.chunkVersion||'')===(initialMeta?.chunkVersion||'')&&(meta?.updatedAt||'')===(initialMeta?.updatedAt||'')&&deleted===tombstone(initial);
+          if(!unchanged){
+            if(meta?.contentHash===hash&&hash.startsWith('sha256:'))return {same:meta,manifest:current};
+            return {conflict:current};
+          }
+          const nextRecords={...(current[recordsField]||{})},nextTombstones={...(current[tombstonesField]||{})};
+          delete nextTombstones[id];
+          const receipt={id,updatedAt:stamp,chunks,chunkVersion,contentHash:hash};
+          nextRecords[id]=receipt;
+          const next={...current,version:1,updatedAt:new Date().toISOString(),[recordsField]:nextRecords,[tombstonesField]:nextTombstones};
+          transaction.set(manifestRef,next);
+          return {published:receipt,manifest:next};
+        });
+        if(firebaseUser?.uid!==uid||firebaseDb!==db)throw Error('SYNC_ACCOUNT_CHANGED');
+        if(outcome.conflict){
+          firebaseManifest=outcome.conflict;
+          return resolveConflict(outcome.conflict);
+        }
+        if(outcome.manifest)firebaseManifest=outcome.manifest;
+        const meta=outcome.published||outcome.same;
+        if(!meta)throw Error('SYNC_MANIFEST_UNCONFIRMED');
+        return {accepted:true,meta,hash,localUpdatedAt:record.updatedAt,published:Boolean(outcome.published)};
+      }
       async function firebaseUploadRecord(record) {
         if (!firebaseUser || !firebaseDb || !record?.id) return false;
-        const text = JSON.stringify(cloneProjectData(record));
-        const chunks = Math.max(1, Math.ceil(text.length / firebaseChunkSize));
-        const parent = firebaseDb.collection(firebaseSyncCollection).doc(firebaseUser.uid);
-        const manifestRef = parent.collection('state').doc('manifest');
-        const savedAt = getRecordUpdatedAt(record);
-        const base = await getMetaValue(firebaseProjectBaseKey(record.id));
-        const conflicts = manifest => {
-          const meta = manifest.records?.[record.id];
-          const deletedAt = Date.parse(manifest.tombstones?.[record.id] || '') || 0;
-          if (deletedAt > savedAt || (Date.parse(meta?.updatedAt || '') || 0) > savedAt) return true;
-          if (!base) return false; // Pending records from older releases retain timestamp compatibility.
-          return Boolean(deletedAt || meta && (
-            meta.updatedAt !== base.updatedAt || base.chunkVersion && meta.chunkVersion !== base.chunkVersion
-          ));
-        };
-        const initial = await manifestRef.get();
-        const initialCurrent = initial.exists ? initial.data() : { version: 1, records: {}, tombstones: {} };
-        const initialMeta = initialCurrent.records?.[record.id];
-        if (conflicts(initialCurrent)) {
-          firebaseManifest = initialCurrent;
-          return false;
-        }
-        if (initialMeta?.chunks) await firebaseArchiveRemoteRecord(initialMeta);
-
-        const chunkVersion = createNoteId();
-        // Încărcăm datele înainte de actualizarea manifestului. Manifestul este
-        // publicat doar după aceea, așa că celelalte dispozitive nu pot citi o
-        // versiune parțială. Înainte toate bucățile erau incluse în tranzacție,
-        // iar proiectele mari depășeau limita Firebase de 10 MB.
-        await firebaseWriteTextChunks(
-          parent.collection('chunks'),
-          text,
-          (index) => firebaseChunkId(record.id, index, chunkVersion),
-          record.updatedAt || chunkVersion
-        );
-        const published = await firebaseDb.runTransaction(async (transaction) => {
-          const snapshot = await transaction.get(manifestRef);
-          const current = snapshot.exists ? snapshot.data() : { version: 1, records: {}, tombstones: {} };
-          const records = { ...(current.records || {}) };
-          const tombstones = { ...(current.tombstones || {}) };
-          if (conflicts(current)) {
-            firebaseManifest = current;
-            return false;
+        const uid=firebaseUser.uid;
+        return withSyncUploadLock(uid+':project:'+record.id,async()=>{
+          const base=await getMetaValue(firebaseProjectBaseKey(record.id));
+          const receipt=await firebasePublishSnapshot('project',record,base);
+          if(firebaseUser?.uid!==uid)throw Error('SYNC_ACCOUNT_CHANGED');
+          firebaseProjectReceipts.set(record,receipt);
+          if(receipt.accepted){
+            // Save the exact acknowledged revision, never a later live manifest.
+            await setMetaValue(firebaseProjectBaseKey(record.id),syncBaseReceipt(receipt.meta,record.updatedAt,receipt.hash));
+            if(receipt.published)await firebaseBroadcastRealtimeSignal().catch(()=>{});
           }
-          delete tombstones[record.id];
-          records[record.id] = { id: record.id, updatedAt: record.updatedAt || new Date().toISOString(), chunks, chunkVersion };
-          firebaseManifest = { ...current, version: 1, updatedAt: new Date().toISOString(), records, tombstones };
-          transaction.set(manifestRef, firebaseManifest);
-          return true;
+          return Boolean(receipt.accepted);
         });
-        if (published) await firebaseBroadcastRealtimeSignal().catch((error) => console.warn('Semnalul live va fi reîncercat la următoarea modificare.', error));
-        return Boolean(published);
       }
 
       async function firebaseLoadA4Note(meta) {
@@ -5330,31 +5435,25 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         return note;
       }
 
-      async function firebaseUploadA4Note(note) {
+      async function firebaseUploadA4Note(note,queuedBaseAt=undefined) {
         if (!firebaseUser || !firebaseDb || !note?.id) throw new Error('AUTH_REQUIRED');
-        const text = JSON.stringify(note);
-        const savedAt = Date.parse(note.updatedAt || '') || Date.now();
-        const parent = firebaseDb.collection(firebaseSyncCollection).doc(firebaseUser.uid);
-        const manifestRef = parent.collection('state').doc('manifest');
-        const initial = await manifestRef.get();
-        const current = initial.exists ? initial.data() : { version: 1, records: {}, tombstones: {}, notes: {}, noteTombstones: {} };
-        if ((Date.parse(current.noteTombstones?.[note.id] || '') || 0) > savedAt || (Date.parse(current.notes?.[note.id]?.updatedAt || '') || 0) > savedAt) return false;
-        const chunkVersion = createNoteId();
-        const chunks = await firebaseWriteTextChunks(parent.collection('noteChunks'), text, index => firebaseChunkId(note.id, index, chunkVersion), chunkVersion);
-        const published = await firebaseDb.runTransaction(async transaction => {
-          const snapshot = await transaction.get(manifestRef);
-          const latest = snapshot.exists ? snapshot.data() : { version: 1, records: {}, tombstones: {}, notes: {}, noteTombstones: {} };
-          const notes = { ...(latest.notes || {}) };
-          const noteTombstones = { ...(latest.noteTombstones || {}) };
-          if ((Date.parse(noteTombstones[note.id] || '') || 0) > savedAt || (Date.parse(notes[note.id]?.updatedAt || '') || 0) > savedAt) return false;
-          delete noteTombstones[note.id];
-          notes[note.id] = { id: note.id, updatedAt: note.updatedAt || new Date(savedAt).toISOString(), chunks, chunkVersion };
-          firebaseManifest = { ...latest, version: 1, updatedAt: new Date().toISOString(), notes, noteTombstones };
-          transaction.set(manifestRef, firebaseManifest);
-          return true;
+        const uid=firebaseUser.uid;
+        return withSyncUploadLock(uid+':note:'+note.id,async()=>{
+          let base=await getMetaValue(firebaseNoteBaseKey(note.id,uid));
+          // A queued edit remembers the actual local document it started from,
+          // not a manifest that may have advanced in the background.
+          if(queuedBaseAt!==undefined&&(!base||syncTimestamp(base.localUpdatedAt)<syncTimestamp(queuedBaseAt))){
+            base={updatedAt:queuedBaseAt,localUpdatedAt:queuedBaseAt,account:uid};
+          }
+          const receipt=await firebasePublishSnapshot('note',note,base);
+          if(firebaseUser?.uid!==uid)throw Error('SYNC_ACCOUNT_CHANGED');
+          if(receipt.accepted){
+            await setMetaValue(firebaseNoteBaseKey(note.id,uid),syncBaseReceipt(receipt.meta,note.updatedAt,receipt.hash));
+            if(receipt.published)await firebaseBroadcastRealtimeSignal().catch(()=>{});
+            return true;
+          }
+          return {status:'conflict',remote:receipt.remote,meta:receipt.meta,deletedAt:receipt.deletedAt,redundant:receipt.redundant};
         });
-        if (published) await firebaseBroadcastRealtimeSignal().catch(() => {});
-        return Boolean(published);
       }
 
       async function firebaseDeleteA4Note(noteId, deletedAt = new Date().toISOString()) {
@@ -5382,13 +5481,22 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         if (!firebaseUser || !firebaseDb) throw new Error('AUTH_REQUIRED');
         const manifestRef = firebaseManifestRef || firebaseDb.collection(firebaseSyncCollection).doc(firebaseUser.uid).collection('state').doc('manifest');
         firebaseManifestRef = manifestRef;
-        const snapshot = await manifestRef.get(),remote=snapshot.exists?snapshot.data():{},notes=[],failed=[];
+        const snapshot = await manifestRef.get({source:'server'}),remote=snapshot.exists?snapshot.data():{},notes=[],failed=[],forceIds=[],forceDeleteIds=[];
         for(const meta of Object.values(remote.notes||{})){
           if(isContinuousInteractionActive())return{notes,metas:remote.notes||{},failed,tombstones:{...(remote.noteTombstones||{})},deferred:true};
-          if(localVersions[meta.id]&&(Date.parse(meta.updatedAt)||0)<=(Date.parse(localVersions[meta.id])||0))continue;
+          const base=localVersions[meta.id]?await getMetaValue(firebaseNoteBaseKey(meta.id)):null;
+          const confirmed=Boolean(base&&base.localUpdatedAt===localVersions[meta.id]);
+          if(confirmed&&(syncRevisionMatches(base,meta)||syncTimestamp(meta.updatedAt)<syncTimestamp(base.updatedAt)))continue;
+          if(!confirmed&&localVersions[meta.id]&&syncTimestamp(meta.updatedAt)<=syncTimestamp(localVersions[meta.id]))continue;
+          if(confirmed)forceIds.push(meta.id);
           try{notes.push(await firebaseLoadA4Note(meta));}catch(error){failed.push({id:meta.id,code:error?.code||error?.message||'SYNC_NOTE_READ_FAILED'});}
         }
-        return {notes,metas:remote.notes||{},failed,tombstones:{...(remote.noteTombstones||{})}};
+        for(const [id,deletedAt] of Object.entries(remote.noteTombstones||{})){
+          if(!localVersions[id])continue;
+          const base=await getMetaValue(firebaseNoteBaseKey(id));
+          if(base?.localUpdatedAt===localVersions[id]&&base?.updatedAt&&syncTimestamp(deletedAt)>=syncTimestamp(base.updatedAt))forceDeleteIds.push(id);
+        }
+        return {notes,metas:remote.notes||{},failed,forceIds,forceDeleteIds,tombstones:{...(remote.noteTombstones||{})}};
       }
 
       function firebaseInventoryUpdatedAt(value) {
@@ -5541,8 +5649,11 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
 
       window.atelierNotesCloud = {
         connected: () => Boolean(firebaseUser && firebaseDb),
-        save: note => firebaseUploadA4Note(note),
+        save: (note,baseAt) => firebaseUploadA4Note(note,baseAt),
+        acknowledgeRemote: async (note,meta) => {if(!meta)return;const uid=firebaseUser?.uid,hash=meta.contentHash||await syncContentHash('note',note);if(uid&&firebaseUser?.uid===uid)await setMetaValue(firebaseNoteBaseKey(note.id,uid),syncBaseReceipt(meta,note.updatedAt,hash));},
+        isAcknowledged: async (note,meta) => {const base=await getMetaValue(firebaseNoteBaseKey(note.id));return base?.localUpdatedAt===note.updatedAt&&syncRevisionMatches(base,meta);},
         remove: (noteId, deletedAt) => firebaseDeleteA4Note(noteId, deletedAt),
+        resolveDeletion: id => getVerifiedRemoteRevision('note',id),
         pull: localVersions => firebasePullA4Notes(localVersions)
       };
 
@@ -5554,24 +5665,60 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       }
       async function firebaseRecordDeletion(projectId, deletedAt = new Date().toISOString()) {
         if (!firebaseUser || !firebaseDb || !projectId) throw new Error('SYNC_UNAVAILABLE');
-        const parent = firebaseDb.collection(firebaseSyncCollection).doc(firebaseUser.uid);
-        const manifestRef = parent.collection('state').doc('manifest');
-        const beforeDelete = await manifestRef.get();
-        const currentMeta = beforeDelete.data()?.records?.[projectId];
-        if (currentMeta?.chunks) await firebaseArchiveRemoteRecord(currentMeta);
-        await firebaseDb.runTransaction(async (transaction) => {
-          const snapshot = await transaction.get(manifestRef);
-          const current = snapshot.exists ? snapshot.data() : { version: 1, records: {}, tombstones: {} };
-          const records = { ...(current.records || {}) };
-          const tombstones = { ...(current.tombstones || {}) };
-          const existingDelete = tombstones[projectId] || '';
-          const finalDeletedAt = Date.parse(existingDelete) > Date.parse(deletedAt) ? existingDelete : deletedAt;
+        const uid=firebaseUser.uid,db=firebaseDb;
+        const parent=db.collection(firebaseSyncCollection).doc(uid),manifestRef=parent.collection('state').doc('manifest');
+        const beforeDelete=await manifestRef.get({source:'server'}),initial=beforeDelete.data()||{},currentMeta=initial.records?.[projectId];
+        if(syncTimestamp(currentMeta?.updatedAt)>syncTimestamp(deletedAt))return false;
+        if(currentMeta?.chunks)await firebaseArchiveRemoteRecord(currentMeta);
+        if(firebaseUser?.uid!==uid)throw Error('SYNC_ACCOUNT_CHANGED');
+        const deleted=await db.runTransaction(async transaction=>{
+          const snapshot=await transaction.get(manifestRef),current=snapshot.exists?snapshot.data():{version:1};
+          const records={...(current.records||{})},tombstones={...(current.tombstones||{})};
+          const latest=records[projectId],existingDelete=tombstones[projectId]||'';
+          if(syncTimestamp(latest?.updatedAt)>syncTimestamp(deletedAt)||(latest?.chunkVersion||'')!==(currentMeta?.chunkVersion||'')||(latest?.updatedAt||'')!==(currentMeta?.updatedAt||''))return false;
           delete records[projectId];
-          tombstones[projectId] = finalDeletedAt;
-          firebaseManifest = { ...current, version: 1, updatedAt: new Date().toISOString(), records, tombstones };
-          transaction.set(manifestRef, firebaseManifest);
+          tombstones[projectId]=syncTimestamp(existingDelete)>syncTimestamp(deletedAt)?existingDelete:deletedAt;
+          firebaseManifest={...current,version:1,updatedAt:new Date().toISOString(),records,tombstones};
+          transaction.set(manifestRef,firebaseManifest);
+          return true;
         });
-        await firebaseBroadcastRealtimeSignal().catch((error) => console.warn('Semnalul live va fi reîncercat la următoarea modificare.', error));
+        if(deleted)await firebaseBroadcastRealtimeSignal().catch(()=>{});
+        return deleted;
+      }
+
+      async function getVerifiedRemoteRevision(kind,id) {
+        if(!firebaseUser||!firebaseDb)throw Error('AUTH_REQUIRED');
+        const uid=firebaseUser.uid;
+        const snapshot=await firebaseDb.collection(firebaseSyncCollection).doc(uid).collection('state').doc('manifest').get({source:'server'});
+        if(firebaseUser?.uid!==uid)throw Error('SYNC_ACCOUNT_CHANGED');
+        const manifest=snapshot.data()||{},isProject=kind==='project';
+        const meta=manifest[isProject?'records':'notes']?.[id],deletedAt=manifest[isProject?'tombstones':'noteTombstones']?.[id];
+        if(!meta||deletedAt&&syncTimestamp(deletedAt)>=syncTimestamp(meta.updatedAt))return null;
+        const record=await (isProject?firebaseLoadRecord(meta):firebaseLoadA4Note(meta));
+        if(firebaseUser?.uid!==uid||!record)throw Error('SYNC_ACCOUNT_CHANGED');
+        return {record,meta:{...meta,contentHash:meta.contentHash||await syncContentHash(kind,record)}};
+      }
+
+      async function resolveRejectedProjectDeletion(id,deletedAt) {
+        const verified=await getVerifiedRemoteRevision('project',id);
+        if(!verified)return false;
+        const database=await openDatabase();
+        let restored=false;
+        try{
+          const tx=database.transaction([projectStore,metaStore],'readwrite'),done=transactionAsPromise(tx),records=tx.objectStore(projectStore),meta=tx.objectStore(metaStore);
+          const [local,pending,deleted]=await Promise.all([requestAsPromise(records.get(id)),requestAsPromise(meta.get(firebasePendingRecordsMetaKey)),requestAsPromise(meta.get(firebasePendingDeletesMetaKey))]);
+          const deletions={...(deleted?.value||{})};
+          if(!local&&!pending?.value?.[id]&&deletions[id]===deletedAt&&!firebaseProjectProtected(id)){
+            records.put(verified.record);
+            meta.put({key:firebaseProjectBaseKey(id),value:syncBaseReceipt(verified.meta,verified.record.updatedAt)});
+            delete deletions[id];meta.put({key:firebasePendingDeletesMetaKey,value:deletions});
+            restored=true;
+          }
+          await done;
+          firebasePendingDeletionCount=Object.keys(deletions).length;
+        }finally{database.close();}
+        if(restored){projectManagerNeedsRefresh=true;showSaveToast('Proiectul a fost actualizat pe alt dispozitiv; versiunea din cloud a fost păstrată.');}
+        return restored;
       }
 
       async function queueFirebaseDeletion(projectId, deletedAt = new Date().toISOString()) {
@@ -5614,8 +5761,10 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           let completed = true;
           for (const [projectId, deletedAt] of Object.entries(pending)) {
             try {
-              await firebaseRecordDeletion(projectId, deletedAt);
-              if (!(await removePersistentFirebaseDeletionQueueItem(projectId, deletedAt))) completed = false;
+              const accepted=await firebaseRecordDeletion(projectId,deletedAt);
+              if(accepted===false){
+                if(!await resolveRejectedProjectDeletion(projectId,deletedAt))completed=false;
+              }else if(!(await removePersistentFirebaseDeletionQueueItem(projectId,deletedAt)))completed=false;
             } catch (error) {
               completed = false;
               noteFirebaseSyncFailure(error);
@@ -5643,15 +5792,14 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         const a4Notes = await window.atelierNotes?.manager?.store?.all?.() || [];
         const inventoryItems = await window.atelierInventory?.all?.() || [];
         if (!records.length && !a4Notes.length && !inventoryItems.length) throw new Error('Nu există proiecte, notițe sau materiale locale de trimis.');
-        for (const record of records) {
-          await firebaseUploadRecord(record);
-        }
-        for (const note of a4Notes) await firebaseUploadA4Note(note);
+        let acceptedProjects=0,acceptedNotes=0;
+        for(const record of records){if(await firebaseUploadRecord(record))acceptedProjects++;}
+        for(const note of a4Notes){if(await firebaseUploadA4Note(note)===true)acceptedNotes++;}
         await firebaseRefreshFromCloud();
         await renderProjectCards();
         await window.atelierNotes?.sync?.().catch(() => {});
         await window.atelierInventory?.sync?.().catch(() => {});
-        showSaveToast(`${records.length} proiecte, ${a4Notes.length} notițe și ${inventoryItems.length} materiale au fost trimise în sincronizare.`);
+        showSaveToast(`${acceptedProjects}/${records.length} proiecte și ${acceptedNotes}/${a4Notes.length} notițe verificate în cloud. Materialele și versiunile în așteptare rămân păstrate local.`);
       }
 
       let firebaseReconcileIdleTimer;
@@ -5662,13 +5810,13 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       async function resumeProjectCloudWork(){if(hasOpenWorkspaceEditor()||isNotesWorkspaceActive()||document.hidden)return;await resumePendingFirebaseSync({reloadQueue:true});const pending=firebasePendingRemote;firebasePendingRemote=null;clearTimeout(firebaseReconcileIdleTimer);if(pending)firebaseReconcile(pending).catch(noteFirebaseDownloadFailure);else firebaseRefreshFromCloud();}
       for(const event of ['atelier-editor-idle','atelier-notes-inactive'])window.addEventListener(event,()=>resumeProjectCloudWork().catch(noteFirebaseSyncFailure));
       function firebaseProjectProtected(id){return id===activeProjectId&&(projectDirty||hasOpenWorkspaceEditor()||isContinuousInteractionActive());}
-      async function applyFirebaseRemote({record,id=record?.id,deletedAt}){
+      async function applyFirebaseRemote({record,id=record?.id,deletedAt,remoteMeta,expectedLocalAt,forceRevision=false}){
         const database=await openDatabase();try{
           const tx=database.transaction([projectStore,metaStore],'readwrite'),done=transactionAsPromise(tx),records=tx.objectStore(projectStore),meta=tx.objectStore(metaStore);
           const [local,queued,deleted]=await Promise.all([requestAsPromise(records.get(id)),requestAsPromise(meta.get(firebasePendingRecordsMetaKey)),requestAsPromise(meta.get(firebasePendingDeletesMetaKey))]);
           let applied=false;if(!queued?.value?.[id]&&!deleted?.value?.[id]&&!firebaseProjectProtected(id)){
-            if(record&&(!local||getRecordUpdatedAt(record)>getRecordUpdatedAt(local))){records.put(record);applied=true;}
-            else if(deletedAt&&local&&Date.parse(deletedAt)>=getRecordUpdatedAt(local)){records.delete(id);applied=true;}
+            if(record&&(!local||getRecordUpdatedAt(record)>getRecordUpdatedAt(local)||forceRevision&&local.updatedAt===expectedLocalAt)){records.put(record);if(remoteMeta)meta.put({key:firebaseProjectBaseKey(id),value:syncBaseReceipt(remoteMeta,record.updatedAt)});applied=true;}
+            else if(deletedAt&&local&&(Date.parse(deletedAt)>=getRecordUpdatedAt(local)||forceRevision&&local.updatedAt===expectedLocalAt)){records.delete(id);meta.delete(firebaseProjectBaseKey(id));applied=true;}
           }await done;return applied;
         }finally{database.close();}
       }
@@ -5694,12 +5842,14 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           for (const [id, deletedAt] of Object.entries(remote.tombstones || {})) {
             if(isContinuousInteractionActive()||document.hidden||hasOpenWorkspaceEditor()||isNotesWorkspaceActive()){deferFirebaseReconcile(remote);return false;}
             if (protectedOfflineIds.has(id)||firebaseProjectProtected(id)) continue;
-            const localRecord = localMap.get(id);
-            if (localRecord && (Date.parse(deletedAt) || 0) >= getRecordUpdatedAt(localRecord)) {
+            const localRecord=localMap.get(id);
+            const base=localRecord?await getMetaValue(firebaseProjectBaseKey(id)):null;
+            const forceDelete=Boolean(base?.localUpdatedAt===localRecord?.updatedAt&&base?.updatedAt&&syncTimestamp(deletedAt)>=syncTimestamp(base.updatedAt));
+            if(localRecord&&(forceDelete||syncTimestamp(deletedAt)>=getRecordUpdatedAt(localRecord))){
               try {
                 const full = await readProjectRecord(id);
                 if (full) await createProjectBackup(full, 'firebase-delete-recovery');
-                await applyFirebaseRemote({id,deletedAt});
+                await applyFirebaseRemote({id,deletedAt,forceRevision:forceDelete,expectedLocalAt:localRecord.updatedAt});
               } catch (error) {
                 failedDownloads.add(id);
                 noteFirebaseDownloadFailure(error);
@@ -5709,8 +5859,11 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           for (const meta of Object.values(remote.records || {})) {
             if(isContinuousInteractionActive()||document.hidden||hasOpenWorkspaceEditor()||isNotesWorkspaceActive()){deferFirebaseReconcile(remote);return false;}
             if (protectedOfflineIds.has(meta.id) || protectedDeletionIds.has(meta.id) || firebaseProjectProtected(meta.id)) continue;
-            const localRecord = localMap.get(meta.id);
-            if (!localRecord || Date.parse(meta.updatedAt || '') > getRecordUpdatedAt(localRecord)) {
+            const localRecord=localMap.get(meta.id);
+            const base=localRecord?await getMetaValue(firebaseProjectBaseKey(meta.id)):null;
+            const confirmed=Boolean(base&&base.localUpdatedAt===localRecord?.updatedAt&&(!base.account||base.account===firebaseUser?.uid));
+            const changedRevision=confirmed&&syncTimestamp(meta.updatedAt)>=syncTimestamp(base.updatedAt)&&!syncRevisionMatches(base,meta);
+            if(!localRecord||changedRevision||!confirmed&&syncTimestamp(meta.updatedAt)>getRecordUpdatedAt(localRecord)){
               // Never replace an open project while the user is still writing.
               // The next autosave uploads that local work as the newer version.
               if (localRecord?.id === activeProjectId && (projectDirty || isContinuousInteractionActive())) {
@@ -5724,7 +5877,8 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
                 if (localRecord) {
                   const full=await readProjectRecord(meta.id);if(full&&JSON.stringify(full)!==JSON.stringify(remoteRecord))await createProjectBackup(full, 'firebase-merge-recovery');
                 }
-                const applied=await applyFirebaseRemote({record:remoteRecord});
+                const resolvedMeta={...meta,contentHash:meta.contentHash||await syncContentHash('project',remoteRecord)};
+                const applied=await applyFirebaseRemote({record:remoteRecord,remoteMeta:resolvedMeta,expectedLocalAt:localRecord?.updatedAt,forceRevision:changedRevision});
                 if(applied&&!firstDownloadShown&&!isContinuousInteractionActive()&&!hasOpenWorkspaceEditor()&&!projectManagerView.hidden){firstDownloadShown=true;await renderProjectCards();}
               }catch(error){failedDownloads.add(meta.id);noteFirebaseDownloadFailure(error);console.warn('Un proiect va fi descărcat din nou; celelalte continuă.',meta.id,error);}
             }
@@ -5737,7 +5891,11 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
             const remoteMeta = remote.records?.[localRecord.id];
             const tombstoneAt = Date.parse(remote.tombstones?.[localRecord.id] || '') || 0;
             if (tombstoneAt > getRecordUpdatedAt(localRecord)) continue;
-            if (!remoteMeta || getRecordUpdatedAt(localRecord) > Date.parse(remoteMeta.updatedAt || '')){try{const full=await readProjectRecord(localRecord.id);if(full)await firebaseUploadRecord(full);}catch(error){uploadFailed=true;noteFirebaseSyncFailure(error);console.warn('Proiectul local rămâne păstrat; trimiterea va fi reîncercată.',localRecord.id,error);}}
+            const base=await getMetaValue(firebaseProjectBaseKey(localRecord.id));
+            if(base?.localUpdatedAt===localRecord.updatedAt&&syncRevisionMatches(base,remoteMeta))continue;
+            // Reconciliation never creates a second publisher for a newly queued edit.
+            if((await getPendingFirebaseRecordIds()).has(localRecord.id))continue;
+            if (!remoteMeta || getRecordUpdatedAt(localRecord) > Date.parse(remoteMeta.updatedAt || '')){try{const full=await readProjectRecord(localRecord.id);if(full){const ok=await firebaseUploadRecord(full);if(!ok)uploadFailed=true;}}catch(error){uploadFailed=true;noteFirebaseSyncFailure(error);console.warn('Proiectul local rămâne păstrat; trimiterea va fi reîncercată.',localRecord.id,error);}}
           }
           firebaseProjectsChecked=true;
           firebaseCloudProjectCount=Object.keys(firebaseManifest?.records||remote.records||{}).length;
@@ -5787,8 +5945,9 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           ]);
           const pending = { ...(pendingRow?.value || {}) };
           if (pending[projectId]) {
-            const remote = firebaseManifest?.records?.[projectId];
-            meta.put({ key: firebaseProjectBaseKey(projectId), value: { updatedAt: uploadedRecord.updatedAt, chunkVersion: remote?.chunkVersion || '' } });
+            const receipt = firebaseProjectReceipts.get(uploadedRecord);
+            if(receipt?.accepted)meta.put({key:firebaseProjectBaseKey(projectId),value:syncBaseReceipt(receipt.meta,uploadedRecord.updatedAt,receipt.hash)});
+            else if(!receipt)meta.put({key:firebaseProjectBaseKey(projectId),value:{updatedAt:uploadedRecord.updatedAt,localUpdatedAt:uploadedRecord.updatedAt}});
           }
           const unchanged = JSON.stringify(current) === JSON.stringify(uploadedRecord);
           if (unchanged) {
@@ -5804,19 +5963,24 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
 
       async function preserveProjectUploadConflict(record) {
         const id = record.id;
-        const remote = firebaseManifest?.records?.[id];
-        const tombstone = firebaseManifest?.tombstones?.[id];
-        if (!remote && !tombstone) throw Error('SYNC_CONFLICT_UNAVAILABLE');
-        const deleted = tombstone && Date.parse(tombstone) >= (Date.parse(remote?.updatedAt || '') || 0);
-        const cloudRecord = deleted ? null : await firebaseLoadRecord(remote);
-        if (cloudRecord && JSON.stringify(cloudRecord) === JSON.stringify(record)) return removePersistentFirebaseQueueItem(id, record);
+        const receipt=firebaseProjectReceipts.get(record);
+        const remote=receipt?.meta||firebaseManifest?.records?.[id];
+        const tombstone=receipt?.deletedAt||firebaseManifest?.tombstones?.[id];
+        if(!remote&&!tombstone)throw Error('SYNC_CONFLICT_UNAVAILABLE');
+        const deleted=tombstone&&syncTimestamp(tombstone)>=syncTimestamp(remote?.updatedAt);
+        const cloudRecord=receipt?receipt.remote:(deleted?null:await firebaseLoadRecord(remote));
+        const verifiedRemote=cloudRecord?{...remote,contentHash:remote?.contentHash||await syncContentHash('project',cloudRecord)}:remote;
+        if(cloudRecord&&await syncContentHash('project',cloudRecord)===await syncContentHash('project',record)){
+          firebaseProjectReceipts.set(record,{accepted:true,meta:remote,hash:await syncContentHash('project',record)});
+          return removePersistentFirebaseQueueItem(id,record);
+        }
         if (firebaseProjectProtected(id)) {
           deferredProjectConflicts.add(id);
           return false;
         }
 
         const database = await openDatabase();
-        let recovered = null;
+        let recovered = null, resolved = false;
         try {
           const transaction = database.transaction([projectStore, metaStore], 'readwrite');
           const done = transactionAsPromise(transaction);
@@ -5828,27 +5992,29 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           ]);
           const pending = { ...(queued?.value || {}) };
           if (!firebaseProjectProtected(id) && pending[id] && JSON.stringify(current) === JSON.stringify(record)) {
-            recovered = buildProjectRecordFromPayload(record.payload, {
-              name: normalizeProjectName(record.name).slice(0, 100) + ' – copie din conflict',
-              status: record.status,
-              favorite: record.favorite
-            });
-            projects.put(recovered);
-            if (cloudRecord) projects.put(cloudRecord);
-            else projects.delete(id);
+            if(!receipt?.redundant){
+              recovered=buildProjectRecordFromPayload(record.payload,{name:normalizeProjectName(record.name).slice(0,100)+' – copie din conflict',status:record.status,favorite:record.favorite});
+              projects.put(recovered);
+              pending[recovered.id]=recovered.updatedAt;
+            }
+            if(cloudRecord){
+              projects.put(cloudRecord);
+              meta.put({key:firebaseProjectBaseKey(id),value:syncBaseReceipt(verifiedRemote,cloudRecord.updatedAt)});
+            }else{projects.delete(id);meta.delete(firebaseProjectBaseKey(id));}
             delete pending[id];
-            pending[recovered.id] = recovered.updatedAt;
-            meta.put({ key: firebasePendingRecordsMetaKey, value: pending });
-            meta.delete(firebaseProjectBaseKey(id));
+            meta.put({key:firebasePendingRecordsMetaKey,value:pending});
+            resolved=true;
           }
           await done;
         } finally {
           database.close();
         }
-        if (!recovered) return false;
-        projectManagerNeedsRefresh = true;
-        scheduleFirebaseSync(recovered);
-        showSaveToast('Am păstrat modificările tale într-un proiect separat, „copie din conflict”.');
+        if (!resolved) return false;
+        projectManagerNeedsRefresh=true;
+        if(recovered){
+          scheduleFirebaseSync(recovered);
+          showSaveToast('Proiectul a fost modificat pe două dispozitive. Am păstrat ambele versiuni.');
+        }
         return true;
       }
 
@@ -6031,7 +6197,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         try {
           const remoteRef = firebaseManifestRef || firebaseDb.collection(firebaseSyncCollection).doc(firebaseUser.uid).collection('state').doc('manifest');
           firebaseManifestRef = remoteRef;
-          const snapshot = await remoteRef.get();
+          const snapshot = await remoteRef.get({source:'server'});
           notifyInventoryCloudChange();
           await firebaseReconcile(snapshot.data() || { version: 1, records: {}, tombstones: {} });
         } catch (error) {
@@ -6063,6 +6229,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           try{await resumePendingFirebaseSync({reloadQueue:true});}catch(error){noteFirebaseSyncFailure(error);}
           if(!current())return;
           firebaseManifestUnsubscribe=ref.onSnapshot(snapshot=>{
+            if(snapshot.metadata?.fromCache||snapshot.metadata?.hasPendingWrites)return;
             if(!current())return;const data=snapshot.data();notifyA4NotesCloudChange();notifyInventoryCloudChange();
             if(!data){firebaseReconcile({version:1,records:{},tombstones:{}}).catch(()=>{});return;}
             if(firebaseRunning){firebasePendingRemote=data;return;}
@@ -6658,18 +6825,23 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           const meta = transaction.objectStore(metaStore);
           const done = transactionAsPromise(transaction);
           const draftKey = projectDraftKey(record.id);
-          const [pendingRow, draft, previous] = await Promise.all([
+          const [pendingRow, draft, previous, priorBase] = await Promise.all([
             requestAsPromise(meta.get(firebasePendingRecordsMetaKey)),
             editorRevision === null ? null : requestAsPromise(meta.get(draftKey)),
-            requestAsPromise(projects.get(record.id))
+            requestAsPromise(projects.get(record.id)),
+            requestAsPromise(meta.get(firebaseProjectBaseKey(record.id)))
           ]);
           const pending = { ...(pendingRow?.value || {}) };
           if (!pending[record.id]) {
             const confirmed = firebaseManifest?.records?.[record.id];
             const baseAt = previous?.updatedAt || null;
-            meta.put({ key: firebaseProjectBaseKey(record.id), value: {
-              updatedAt: baseAt, chunkVersion: baseAt && confirmed?.updatedAt === baseAt ? confirmed.chunkVersion || '' : ''
-            } });
+            const known=priorBase?.value;
+            const matches=known&&known.localUpdatedAt===baseAt&&(!known.account||known.account===firebaseUser?.uid);
+            if(!matches)meta.put({key:firebaseProjectBaseKey(record.id),value:{
+              updatedAt:baseAt,localUpdatedAt:baseAt,chunkVersion:baseAt&&confirmed?.updatedAt===baseAt?confirmed.chunkVersion||'':'',
+              contentHash:baseAt&&confirmed?.updatedAt===baseAt?confirmed.contentHash||'':'',
+              account:firebaseUser?.uid||''
+            }});
           }
           pending[record.id] = record.updatedAt || record.payload?.updatedAt || new Date().toISOString();
           projects.put(record);
@@ -6738,7 +6910,8 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         if (!projectId) return;
         const recordBeforeDelete = await readProjectRecord(projectId);
         if (recordBeforeDelete) await createProjectBackup(recordBeforeDelete, 'delete-recovery');
-        const deletedAt = new Date().toISOString();
+        const base=await getMetaValue(firebaseProjectBaseKey(projectId));
+        const deletedAt=new Date(Math.max(Date.now(),getRecordUpdatedAt(recordBeforeDelete)+1,syncTimestamp(base?.updatedAt)+1)).toISOString();
         const deletingThroughFirebase = Boolean(syncCloud && firebaseUser);
         if (deletingThroughFirebase) {
           await deleteProjectRecordWithOfflineQueue(projectId, deletedAt);
@@ -8375,7 +8548,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
               favorite: original.favorite
             });
             projects.put(record);
-            if (!pending[record.id]) meta.put({ key: firebaseProjectBaseKey(record.id), value: { updatedAt: sameBase ? original.updatedAt : null } });
+            if(!pending[record.id]){const baseRead=meta.get(firebaseProjectBaseKey(record.id));baseRead.onsuccess=()=>{if(!baseRead.result)meta.put({key:firebaseProjectBaseKey(record.id),value:{updatedAt:sameBase?original.updatedAt:null,localUpdatedAt:sameBase?original.updatedAt:null}});};}
             pending[record.id] = record.updatedAt;
             meta.delete(key);
             recovered = true;
@@ -8802,7 +8975,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           button.setAttribute('aria-label', `${displayTitle}, ${index + 1} din ${projectImages.length}`);
           button.addEventListener('click', () => {
             if (index === activeImageIndex) return;
-            activateImageAt(index, { persist: true });
+            activateImageAt(index, { persist: false });
           });
 
           const preview = document.createElement('img');
@@ -9719,7 +9892,6 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           panOffset = { x: 0, y: 0 };
           updateImageTransform();
         }
-        scheduleSave();
       }
 
       function registerTouchPointer(event) {
@@ -9808,7 +9980,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         Promise.resolve().then(async () => {
           try {
             clearLineToolPreview();
-            await activateImageAt(nextIndex, { persist: true });
+            await activateImageAt(nextIndex, { persist: false });
           } finally {
             fullscreenImageSwitchInProgress = false;
           }
@@ -9867,7 +10039,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         Promise.resolve().then(async () => {
           try {
             clearLineToolPreview();
-            await activateImageAt(nextIndex, { persist: true });
+            await activateImageAt(nextIndex, { persist: false });
           } finally {
             editorImageSwitchInProgress = false;
           }
@@ -11681,6 +11853,8 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         const touchLayout = enabled && (navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches);
         document.body.classList.toggle('fullscreen-mode', enabled);
         document.body.classList.toggle('fullscreen-touch-layout', touchLayout);
+        const appleTouch=navigator.standalone===true||(/iPad|iPhone|iPod/i.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)&&document.documentElement.classList.contains('app-installed');
+        document.body.classList.toggle('fullscreen-apple-standalone',touchLayout&&appleTouch);
         setFullscreenImageInteractionLock(enabled);
         fullscreenButton.hidden = enabled;
         fullscreenHideControls.hidden = !touchLayout;
@@ -11752,7 +11926,6 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         zoomLevel = MIN_ZOOM_LEVEL;
         panOffset = { x: 0, y: 0 };
         updateImageTransform();
-        scheduleSave();
       }
 
       function handleStagePointerDown(event) {
@@ -11822,7 +11995,6 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         panStart = null;
         panOrigin = null;
         if (hadPanInteraction) {
-          scheduleSave();
         }
       }
 
@@ -11849,7 +12021,6 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         panOffset.y = pointerY - baseY * nextZoom;
         zoomLevel = nextZoom;
         updateImageTransform();
-        scheduleSave();
       }
 
       function resetCurrentProject({ persist = true } = {}) {
@@ -12657,7 +12828,6 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         brushSize = lastPenSize;
         applyCurrentBrushSettings();
         syncBrushControls();
-        scheduleSave();
       });
       fullscreenBrushSizeTrigger?.addEventListener('click', toggleDrawingSizePanel);
       fullscreenBrushSizePanel?.querySelectorAll('[data-brush-size]').forEach((button) => {
@@ -12681,7 +12851,6 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         brushSize = nextSize;
         applyCurrentBrushSettings();
         syncBrushControls();
-        scheduleSave();
       });
       if (fullscreenPencilBtn) {
         fullscreenPencilBtn.addEventListener('click', () => {
@@ -12689,8 +12858,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           brushSize = lastPenSize;
           applyCurrentBrushSettings();
           syncBrushControls();
-          scheduleSave();
-        });
+          });
       }
       fullscreenLineBtn.addEventListener('click', () => {
         // Linie continuă și linie punctată sunt alegeri independente.
@@ -12699,7 +12867,6 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         if (activeStroke && activeStroke.type === 'line') activeStroke.dashed = false;
         applyCurrentBrushSettings();
         syncBrushControls();
-        scheduleSave();
       });
       if (fullscreenDashedLineBtn) {
         fullscreenDashedLineBtn.addEventListener('click', () => {
@@ -12708,8 +12875,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           if (activeStroke && activeStroke.type === 'line') activeStroke.dashed = true;
           applyCurrentBrushSettings();
           syncBrushControls();
-          scheduleSave();
-        });
+          });
       }
       if (fullscreenDimensionBtn) {
         fullscreenDimensionBtn.addEventListener('click', () => {
@@ -12718,8 +12884,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           else dimensionModeEnabled = !dimensionModeEnabled;
           applyCurrentBrushSettings();
           syncBrushControls();
-          scheduleSave();
-        });
+          });
       }
       fullscreenNewShapeBtn.addEventListener('click', () => {
         if (activeDrawMode !== 'square' && activeDrawMode !== 'circle') return;
@@ -12738,7 +12903,6 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         brushSize = lastEraserSize;
         applyCurrentBrushSettings();
         syncBrushControls();
-        scheduleSave();
       };
       fullscreenEraserBtn.addEventListener('click', activateFullscreenEraser);
       fullscreenUndoBtn.addEventListener('click', () => {
@@ -12761,7 +12925,6 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           brushSize = lastPenSize;
           applyCurrentBrushSettings();
           syncBrushControls();
-          scheduleSave();
         });
       });
       // One focus lifecycle for every dialog, including nested handwriting prompts.
@@ -13422,7 +13585,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
   </script>
 
 <script src="notes/pdf-lib.min.js"></script>
-<script src="notes/notes-editor.js?v=1.29.13"></script>
+<script src="notes/notes-editor.js?v=1.29.18"></script>
 <link rel="stylesheet" href="inventory/inventory.css?v=1.24.10">
 <script src="inventory/inventory.js?v=1.29.13"></script>
 
@@ -14580,7 +14743,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
 <link rel="stylesheet" href="./app-safe-area.css?v=1.26.7">
 <link rel="stylesheet" href="./notes/toolbar-layout.css?v=1.29.16">
 <link rel="stylesheet" href="./notes/text-selection.css?v=1.29.7">
-  <link rel="stylesheet" href="./fullscreen-editor.css?v=1.29.17">
+  <link rel="stylesheet" href="./fullscreen-editor.css?v=1.29.18">
 </body>
 </html>
 

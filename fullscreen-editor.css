@@ -793,3 +793,27 @@ body.fullscreen-mode #fullscreenDrawingToolbar .drawing-tool-button::after {
 body.fullscreen-mode #fullscreenDrawingToolbar :is(.drawing-tool-button,.quick-color-button,#fullscreenCustomColorBtn) {
   -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;
 }
+
+/* Standalone Safari can draw its native status bar over the web viewport even
+   when the reported top inset is zero. Keep that entire strip dark and usable. */
+:root.app-installed:has(body.fullscreen-apple-standalone) {
+  --app-safe-top: max(34px, env(safe-area-inset-top, 0px));
+}
+body.fullscreen-touch-layout #fullscreenTopBar {
+  left: 0; right: 0; top: 0;
+  padding: 5px 12px;
+  border: 0;
+  border-bottom: 1px solid #34465a;
+  border-radius: 0;
+  background: #1d2b3c;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+body.fullscreen-touch-layout #fullscreenTopBar .fullscreen-image-title {
+  font-size: 13px;
+  letter-spacing: .01em;
+}
+@media(max-width:620px){
+  body.fullscreen-touch-layout #fullscreenTopBar { padding-inline:7px; gap:4px; }
+}

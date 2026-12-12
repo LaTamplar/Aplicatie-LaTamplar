@@ -167,38 +167,39 @@
     async appendPage(id,page){
       const note=await this.transaction(['notes','meta'],'readwrite',(tx,result,fail)=>{
         const records=tx.objectStore('notes'),meta=tx.objectStore('meta'),a=records.get(id),b=meta.get('syncPending'),c=meta.get('syncDeletes');let count=0;
-        const ready=()=>{if(++count<3)return;try{const note=a.result;if(!note||note.modelSticky||c.result?.[id])throw Error('Notița aleasă nu mai este disponibilă.');if(note.pages.some(p=>p.id===page.id)){result(note);return;}note.pages.push(page);note.activePage=note.pages.length-1;note.updatedAt=now();const pending=b.result||{};pending[id]={queueMarker:true,updatedAt:note.updatedAt};records.put(note);meta.put(pending,'syncPending');result(note);}catch(error){fail(error);}};
+        const ready=()=>{if(++count<3)return;try{const note=a.result;if(!note||note.modelSticky||c.result?.[id])throw Error('Notița aleasă nu mai este disponibilă.');if(note.pages.some(p=>p.id===page.id)){result(note);return;}const baseAt=note.updatedAt;note.pages.push(page);note.activePage=note.pages.length-1;note.updatedAt=now();const pending=b.result||{};pending[id]={queueMarker:true,updatedAt:note.updatedAt,baseUpdatedAt:pending[id]?pending[id].baseUpdatedAt:baseAt};records.put(note);meta.put(pending,'syncPending');result(note);}catch(error){fail(error);}};
         a.onsuccess=b.onsuccess=c.onsuccess=ready;
       });window.dispatchEvent(new CustomEvent('atelier-notes-local-change'));return note;
     }
     setMeta(key,value){return this.transaction(['meta'],'readwrite',tx=>{tx.objectStore('meta').put(copy(value),key);});}
-    pending({onlyId}={}){return this.transaction(['notes','meta'],'readonly',(tx,result)=>{const meta=tx.objectStore('meta'),a=meta.get('syncPending'),b=meta.get('syncDeletes');let count=0;const ready=()=>{if(++count!==2)return;const notes={};result({notes,deletes:onlyId?{}:b.result||{}});for(const [id,marker]of Object.entries(a.result||{})){if(onlyId&&id!==onlyId)continue;if(!marker.queueMarker){notes[id]=marker;continue;}const read=tx.objectStore('notes').get(id);read.onsuccess=()=>{if(read.result)notes[id]=read.result;};}};a.onsuccess=b.onsuccess=ready;});}
+    pending({onlyId}={}){return this.transaction(['notes','meta'],'readonly',(tx,result)=>{const meta=tx.objectStore('meta'),a=meta.get('syncPending'),b=meta.get('syncDeletes');let count=0;const ready=()=>{if(++count!==2)return;const notes={},bases={};result({notes,bases,deletes:onlyId?{}:b.result||{}});for(const [id,marker]of Object.entries(a.result||{})){if(onlyId&&id!==onlyId)continue;if(Object.prototype.hasOwnProperty.call(marker,'baseUpdatedAt'))bases[id]=marker.baseUpdatedAt;if(!marker.queueMarker){notes[id]=marker;continue;}const read=tx.objectStore('notes').get(id);read.onsuccess=()=>{if(read.result)notes[id]=read.result;};}};a.onsuccess=b.onsuccess=ready;});}
     updateQueue({note,id,deletedAt,removeLocal=false,clearNoteAt,clearDeleteAt}={}){
       return this.transaction(removeLocal||note||typeof clearNoteAt==='object'?['notes','meta']:['meta'],'readwrite',(tx,result,fail)=>{
         const meta=tx.objectStore('meta'),a=meta.get('syncPending'),b=meta.get('syncDeletes');let count=0;
-        const ready=()=>{if(++count<2)return;try{
+        const previous=note?tx.objectStore('notes').get(note.id):null;
+        const ready=()=>{if(++count<(previous?3:2))return;try{
           const pending=a.result||{},deletes=b.result||{};
-          if(note){tx.objectStore('notes').put(note);pending[note.id]={queueMarker:true,updatedAt:note.updatedAt};delete deletes[note.id];}
+          if(note){tx.objectStore('notes').put(note);pending[note.id]={queueMarker:true,updatedAt:note.updatedAt,baseUpdatedAt:pending[note.id]?pending[note.id].baseUpdatedAt:previous.result?.updatedAt??null};delete deletes[note.id];}
           else if(removeLocal){tx.objectStore('notes').delete(id);delete pending[id];deletes[id]=deletedAt;}
           else if(clearNoteAt!==undefined){const current=pending[id];if(typeof clearNoteAt==='object'){if(!current)return;const read=tx.objectStore('notes').get(id);read.onsuccess=()=>{if(!sameData(read.result,clearNoteAt))return;delete pending[id];meta.put(pending,'syncPending');};return;}if(current?.updatedAt!==clearNoteAt)return;delete pending[id];}
           else if(clearDeleteAt!==undefined){if(deletes[id]!==clearDeleteAt)return;delete deletes[id];}
           meta.put(pending,'syncPending');meta.put(deletes,'syncDeletes');
-        }catch(error){fail(error);}};a.onsuccess=b.onsuccess=ready;
+        }catch(error){fail(error);}};a.onsuccess=b.onsuccess=ready;if(previous)previous.onsuccess=ready;
       });
     }
-    applyRemote({note,id=note?.id,deletedAt,protectedNow=()=>false}){
+    applyRemote({note,id=note?.id,deletedAt,protectedNow=()=>false,forceRevision=false,expectedLocalAt}){
       return this.transaction(['notes','meta'],'readwrite',(tx,result,fail)=>{
         result(false);const records=tx.objectStore('notes'),meta=tx.objectStore('meta'),a=records.get(id),b=meta.get('syncPending'),c=meta.get('syncDeletes');let count=0;
         const ready=()=>{if(++count<3)return;try{const local=a.result;if(!b.result?.[id]&&!c.result?.[id]&&!protectedNow()){
-          if(note&&(!local||Date.parse(note.updatedAt)>Date.parse(local.updatedAt))){records.put(copy(note));result(true);}
-          else if(deletedAt&&local&&Date.parse(deletedAt)>=Date.parse(local.updatedAt)){records.delete(id);result(true);}
+          if(note&&(!local||Date.parse(note.updatedAt)>Date.parse(local.updatedAt)||forceRevision&&local.updatedAt===expectedLocalAt)){records.put(copy(note));result(true);}
+          else if(deletedAt&&local&&(Date.parse(deletedAt)>=Date.parse(local.updatedAt)||forceRevision&&local.updatedAt===expectedLocalAt)){records.delete(id);result(true);}
         }}catch(error){fail(error);}};a.onsuccess=b.onsuccess=c.onsuccess=ready;
       });
     }
     async queueNote(note){await this.updateQueue({note});}
     async queueDelete(id,deletedAt){await this.updateQueue({id,deletedAt,removeLocal:true});}
     async clearPendingNote(id,updatedAt){await this.updateQueue({id,clearNoteAt:updatedAt});}
-    preserveRejectedNote(note) {
+    preserveRejectedNote(note,{remote,deletedAt,redundant=false,protectedNow=()=>false}={}) {
       return this.transaction(['notes','meta'], 'readwrite', (tx, result, fail) => {
         const records = tx.objectStore('notes'), meta = tx.objectStore('meta');
         const current = records.get(note.id), queued = meta.get('syncPending');
@@ -207,12 +208,18 @@
           if (++reads < 2) return;
           try {
             const pending = queued.result || {};
-            if (!pending[note.id] || !sameData(current.result, note)) return result(false);
-            const stamp = now();
-            const conflict = { ...copy(note), id: uid(), title: (note.title || 'Notiță').slice(0, 130) + ' · copie din conflict', createdAt: stamp, updatedAt: stamp };
-            records.put(conflict);
+            if (protectedNow()||!pending[note.id] || !sameData(current.result, note)) return result(false);
+            if(!redundant){
+              const stamp=now();
+              const conflict={...copy(note),id:uid(),title:(note.title||'Notiță').slice(0,130)+' · copie din conflict',createdAt:stamp,updatedAt:stamp};
+              records.put(conflict);
+              pending[conflict.id]={queueMarker:true,updatedAt:stamp,baseUpdatedAt:null};
+            }
+            // The original keeps the verified cloud version, the copy keeps
+            // the full offline version. No repeated conflict on the next retry.
+            if(remote)records.put(copy(remote));
+            else if(deletedAt)records.delete(note.id);
             delete pending[note.id];
-            pending[conflict.id] = { queueMarker: true, updatedAt: stamp };
             meta.put(pending, 'syncPending');
             result(true);
           } catch (error) { fail(error); }
@@ -221,6 +228,16 @@
       });
     }
     async clearPendingDelete(id,deletedAt){await this.updateQueue({id,clearDeleteAt:deletedAt});}
+    restoreRejectedDelete(note,deletedAt,protectedNow=()=>false){
+      return this.transaction(['notes','meta'],'readwrite',(tx,result,fail)=>{
+        const records=tx.objectStore('notes'),meta=tx.objectStore('meta'),a=records.get(note.id),b=meta.get('syncPending'),c=meta.get('syncDeletes');let reads=0;
+        const ready=()=>{if(++reads<3)return;try{
+          const deletes=c.result||{};
+          if(a.result||b.result?.[note.id]||deletes[note.id]!==deletedAt||protectedNow())return result(false);
+          records.put(copy(note));delete deletes[note.id];meta.put(deletes,'syncDeletes');result(true);
+        }catch(error){fail(error);}};a.onsuccess=b.onsuccess=c.onsuccess=ready;
+      });
+    }
     async put(note,{sync=true}={}){if(sync){await this.queueNote(note);window.dispatchEvent(new CustomEvent('atelier-notes-local-change'));}else await this.transaction(['notes'],'readwrite',tx=>tx.objectStore('notes').put(copy(note)));}
     async remove(id,{sync=true,deletedAt=now()}={}){if(sync){await this.queueDelete(id,deletedAt);window.dispatchEvent(new CustomEvent('atelier-notes-local-change'));}else await this.transaction(['notes'],'readwrite',tx=>tx.objectStore('notes').delete(id));}
   }
@@ -678,7 +695,7 @@
     undo(){this.commitPendingStroke();this.alignment.clear();this.cancelCrop();this.endText();if(!this.past.length)return;this.future.push(copy(this.note));this.note=this.past.pop();this.pageIndex=clamp(this.note.activePage??this.pageIndex,0,this.note.pages.length-1);this.selected=null;this.changed();this.refresh();this.canvas.focus({preventScroll:true});}
     redo(){this.commitPendingStroke();this.alignment.clear();this.cancelCrop();this.endText();if(!this.future.length)return;this.past.push(copy(this.note));this.note=this.future.pop();this.pageIndex=clamp(this.note.activePage??this.pageIndex,0,this.note.pages.length-1);this.selected=null;this.changed();this.refresh();this.canvas.focus({preventScroll:true});}
     setTool(tool){this.commitPendingStroke();this.alignment.clear();this.cancelCrop();this.endText();this.tool=tool==='marker'?'pencil':tool;this.drawKind=this.tool==='pencil'?'pencil':this.drawKind;this.selected=null;this.refresh(false);}
-    switchPage(i){this.commitPendingStroke();this.alignment.clear();this.cancelCrop();this.endText();this.pageIndex=i;this.selected=null;this.changed();this.pages.navigationRevision=this.revision;this.refresh();this.fit();}
+    switchPage(i){this.commitPendingStroke();this.alignment.clear();this.cancelCrop();this.endText();this.pageIndex=i;this.selected=null;this.note.activePage=i;this.manager.store.setMeta('viewPage:'+this.note.id,this.page.id).catch(()=>{});this.pages.navigationRevision=this.revision;this.refresh();this.fit();}
     refresh(pages=true){const sources=this.page.objects.flatMap(o=>o.type==='image'?[o.src]:o.type==='text'&&o.appearance?.src?[o.appearance.src]:[]);ImageObject.retain(sources);for(const src of this.images.keys())if(!sources.includes(src))this.images.delete(src);this.title.textContent=this.note.title;this.pageLabel.textContent=`${String(this.page.title||'').trim()||`Pagina ${this.pageIndex+1}`} · ${this.pageIndex+1} / ${this.note.pages.length} · A4 ${this.page.orientation==='portrait'?'vertical':'orizontal'}`;const [w,h]=size(this.page);this.sheet.style.width=`${w}px`;this.sheet.style.height=`${h}px`;for(const surface of [this.canvas,this.liveCanvas]){if(surface.width!==w*2)surface.width=w*2;if(surface.height!==h*2)surface.height=h*2;}this.canvas.style.width=this.liveCanvas.style.width=`${w}px`;this.canvas.style.height=this.liveCanvas.style.height=`${h}px`;this.applyZoom();this.toolbar.render();this.selection.render();if(pages)this.pages.render();this.requestPaint();}
     replaceRemoteNote(note){
       const previous=this.page,activeId=previous.id,previousIndex=this.pageIndex,previousPages=this.note.pages;
@@ -912,21 +929,30 @@
       if(!this.connected())return false;
       this.syncing=true;let retry=false,firstError;const activeEditor=this.editor;const failedUploads=new Set();if(!this.editor)this.status.textContent='Notițele se sincronizează…';
       const busy=()=>Boolean(this.editor?.isBusy()||window.atelierIsWriting?.()||!activeEditor&&this.editor),protectedNow=id=>this.editor?.note.id===id;
-      const upload = async note => {
-        try {
-          const accepted = await this.cloud().save(note);
-          if (busy()) { retry = true; return false; }
-          if (accepted === false) {
+      const upload=async(note,baseAt)=>{
+        try{
+          const outcome=await this.cloud().save(note,baseAt);
+          const rejected=outcome===false||outcome?.status==='conflict';
+          if(rejected){
             failedUploads.add(note.id);
-            if (await this.store.preserveRejectedNote(note)) {
-              retry = true;
-              if (this.editor?.note.id === note.id && !this.editor.dirty && !this.editor.saving) {
-                this.editor.status('Conflict de sincronizare. Am păstrat o copie separată a notiței.');
-              }
+            // Do not create a copy while the original is being edited. The
+            // latest local snapshot remains queued until closing the editor.
+            if(busy()||protectedNow(note.id)){
+              retry=true;
+              if(this.editor?.note.id===note.id&&!this.editor.dirty&&!this.editor.saving)this.editor.status('Salvat local · verificăm versiunea din cloud la închidere.');
+              return !busy();
             }
+            const details=outcome&&typeof outcome==='object'?outcome:{};
+            if(await this.store.preserveRejectedNote(note,{...details,protectedNow:()=>protectedNow(note.id)||busy()})){
+              retry=true;
+              if(details.remote&&details.meta)await this.cloud().acknowledgeRemote?.(details.remote,details.meta);
+            }else retry=true;
             return true;
           }
-          await this.store.clearPendingNote(note.id, note);
+          // A successful cloud commit must be acknowledged even if the user
+          // started writing again during the upload. CAS keeps newer edits queued.
+          await this.store.clearPendingNote(note.id,note);
+          if(busy()){retry=true;return false;}
           return true;
         } catch (error) {
           firstError ??= error;
@@ -936,20 +962,20 @@
       };
       try{
         await this.store.connect();const cloud=this.cloud(),pending=await this.store.pending(activeEditor?{onlyId:activeEditor.note.id}:{});if(busy()){retry=true;return false;}
-        for(const [id,deletedAt] of Object.entries(pending.deletes)){if(activeEditor)continue;if(busy()){retry=true;return false;}try{await cloud.remove(id,deletedAt);await this.store.clearPendingDelete(id,deletedAt);}catch(error){firstError??=error;}}
-        for(const note of Object.values(pending.notes)){if(activeEditor&&note.id!==activeEditor.note.id)continue;if(busy()){retry=true;return false;}if(!await upload(note))return false;}
+        for(const [id,deletedAt] of Object.entries(pending.deletes)){if(activeEditor)continue;if(busy()){retry=true;return false;}try{const removed=await cloud.remove(id,deletedAt);if(removed===false){const latest=await cloud.resolveDeletion?.(id);if(latest?.record&&await this.store.restoreRejectedDelete(latest.record,deletedAt,()=>busy()||protectedNow(id))){await cloud.acknowledgeRemote?.(latest.record,latest.meta);this.status.textContent='Notița a fost modificată pe alt dispozitiv; versiunea din cloud a fost păstrată.';}else retry=true;continue;}await this.store.clearPendingDelete(id,deletedAt);}catch(error){firstError??=error;}}
+        for(const note of Object.values(pending.notes)){if(activeEditor&&note.id!==activeEditor.note.id)continue;if(busy()){retry=true;return false;}if(!await upload(note,pending.bases?.[note.id]))return false;}
         if(busy()){retry=true;return false;}
         if(activeEditor){if(firstError)throw firstError;this.syncError='';if(pending.notes[activeEditor.note.id]&&!failedUploads.has(activeEditor.note.id)&&this.editor===activeEditor&&!activeEditor.dirty&&!activeEditor.saving)activeEditor.status('Salvat și sincronizat');return true;}
         const localVersions=Object.fromEntries((await this.store.summaries()).map(note=>[note.id,note.updatedAt]));
         const remote=await cloud.pull(localVersions);if(remote.deferred||busy()){retry=true;return false;}
         const failedDownloads=new Set((remote.failed||[]).map(item=>item.id));
         if(failedDownloads.size)firstError??=Object.assign(Error('O notiță din cloud nu poate fi citită complet.'),{code:remote.failed[0].code});
-        for(const [id,deletedAt] of Object.entries(remote.tombstones||{})){if(busy()){retry=true;return false;}await this.store.applyRemote({id,deletedAt,protectedNow:()=>protectedNow(id)});}
-        for(const note of remote.notes||[]){if(busy()){retry=true;return false;}const applied=await this.store.applyRemote({note,protectedNow:()=>protectedNow(note.id)});if(applied&&this.editor?.note.id===note.id&&!protectedNow(note.id)){this.editor.replaceRemoteNote(note);}}
+        for(const [id,deletedAt] of Object.entries(remote.tombstones||{})){if(busy()){retry=true;return false;}await this.store.applyRemote({id,deletedAt,protectedNow:()=>protectedNow(id),forceRevision:(remote.forceDeleteIds||[]).includes(id),expectedLocalAt:localVersions[id]});}
+        for(const note of remote.notes||[]){if(busy()){retry=true;return false;}const applied=await this.store.applyRemote({note,protectedNow:()=>protectedNow(note.id),forceRevision:(remote.forceIds||[]).includes(note.id),expectedLocalAt:localVersions[note.id]});if(applied){await cloud.acknowledgeRemote?.(note,remote.metas?.[note.id]);if(this.editor?.note.id===note.id&&!protectedNow(note.id))this.editor.replaceRemoteNote(note);}}
         const remoteById=new Map(Object.values(remote.metas||{}).map(meta=>[meta.id,meta]));for(const note of remote.notes||[])remoteById.set(note.id,note);
-        for(const note of await this.store.summaries()){if(busy()){retry=true;return false;}if(failedUploads.has(note.id)||failedDownloads.has(note.id))continue;const remoteNote=remoteById.get(note.id),deletedAt=Date.parse(remote.tombstones?.[note.id]||'')||0;if(deletedAt>(Date.parse(note.updatedAt)||0))continue;if(!remoteNote||(Date.parse(note.updatedAt)||0)>(Date.parse(remoteNote.updatedAt)||0)){const full=await this.store.get('notes',note.id);if(busy()){retry=true;return false;}if(full&&!await upload(full))return false;}}
+        for(const note of await this.store.summaries()){if(busy()){retry=true;return false;}if(failedUploads.has(note.id)||failedDownloads.has(note.id))continue;const remoteNote=remoteById.get(note.id),deletedAt=Date.parse(remote.tombstones?.[note.id]||'')||0;if(deletedAt>(Date.parse(note.updatedAt)||0))continue;if(!remoteNote||(Date.parse(note.updatedAt)||0)>(Date.parse(remoteNote.updatedAt)||0)){if(await cloud.isAcknowledged?.(note,remoteNote))continue;const full=await this.store.get('notes',note.id);if(busy()){retry=true;return false;}if(full&&!await upload(full))return false;}}
         if(firstError)throw firstError;
-        this.syncError='';if(this.editor&&!this.editor.dirty&&!this.editor.saving)this.editor.status('Salvat și sincronizat');return true;
+        this.syncError='';if(this.editor&&!this.editor.dirty&&!this.editor.saving&&!failedUploads.has(this.editor.note.id))this.editor.status('Salvat și sincronizat');return true;
       }catch(error){
         retry=true;const detail=String(error?.code||error?.message||'').toLowerCase();
         this.syncError=detail.includes('quota')||detail.includes('resource-exhausted')?'Limita serviciului cloud a fost atinsă temporar. Copiile locale sunt păstrate; sincronizarea va reîncerca.':detail.includes('permission')||detail.includes('unauthenticated')?'Accesul cloud pentru notițe a fost refuzat. Verifică același cont Google pe PC și tabletă; copiile locale sunt păstrate.':'Sincronizarea notițelor nu s-a încheiat. Copiile locale sunt păstrate; aplicația va reîncerca automat.';
@@ -994,7 +1020,7 @@
       await this.store.put(note);return note;
     }
     async newForProject(project){if(!project?.id)return;await this.ready;const linkedProject={id:project.id,name:project.name||'Proiect fără nume'};await this.details(null,async note=>{await this.store.put(note);await this.render();this.open(note);},linkedProject);}
-    async openById(noteId){if(!noteId)return false;await this.ready;const note=await this.store.get('notes',noteId);if(!note)return false;this.show(true);this.open(note);return true;}
+    async openById(noteId){if(!noteId)return false;await this.ready;const [note,pageId]=await Promise.all([this.store.get('notes',noteId),this.store.get('meta','viewPage:'+noteId)]);if(!note)return false;const index=note.pages.findIndex(p=>p.id===pageId);if(index>=0)note.activePage=index;this.show(true);this.open(note);return true;}
     pageTemplates(headingText='Prima foaie'){const node=el('section','an-template-picker'),heading=el('span','an-template-heading',headingText),choices=el('div','an-template-choices');let value={orientation:'portrait',paper:'blank'};const templates=[['portrait','blank','A4 vertical','Albă'],['portrait','grid','A4 vertical','Cu pătrățele'],['portrait','ruled','A4 vertical','Cu linii'],['landscape','blank','A4 orizontal','Albă'],['landscape','grid','A4 orizontal','Cu pătrățele'],['landscape','ruled','A4 orizontal','Cu linii']];for(const [orientation,paper,format,label] of templates){const item=button(`${format} · ${label}`,()=>{value={orientation,paper};for(const choice of choices.children)choice.setAttribute('aria-pressed','false');item.setAttribute('aria-pressed','true');},paper==='grid'?'shape':paper==='ruled'?'text':'image','an-template-choice');item.dataset.orientation=orientation;item.dataset.paper=paper;item.setAttribute('aria-pressed',String(orientation==='portrait'&&paper==='blank'));const sheet=el('span',`an-template-sheet an-${orientation} an-${paper}`);const copy=el('span','an-template-copy');copy.append(el('strong','',format),el('small','',label));item.replaceChildren(sheet,copy);choices.append(item);}node.append(heading,choices);return {node,get value(){return value;}};}
     async render(){if(!this.canPreview()){this.suspendPreviews();return;}await this.store.connect();this.suspendPreviews();const token=this.renderToken=uid();const notes=(await this.store.summaries()).filter(note=>!note.modelSticky);if(token!==this.renderToken||!this.canPreview())return;this.list.querySelectorAll('canvas').forEach(c=>c.width=c.height=1);this.list.replaceChildren();this.previewQueue=[];this.previewObserver=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting){this.previewObserver?.unobserve(entry.target);const job=this.previewJobs.get(entry.target);if(job){this.previewQueue.push(job);this.schedulePreview();}}},{rootMargin:'100px'}):null;this.previewJobs=new WeakMap();this.list.className='an-note-grid'+(this.layout==='list'?' manager-list-view':'');const managerPanel=this.panel||this.list.closest('#workspaceNotes'),countAll=managerPanel?.querySelector('[data-notes-count="all"]'),countFavorites=managerPanel?.querySelector('[data-notes-count="favorites"]');if(countAll)countAll.textContent=notes.length;if(countFavorites)countFavorites.textContent=notes.filter(note=>note.favorite).length;const sortMode=this.sort?.value||'updated';notes.sort((a,b)=>sortMode==='name'?a.title.localeCompare(b.title,'ro'):sortMode==='created'?(Date.parse(b.createdAt)||0)-(Date.parse(a.createdAt)||0):(Date.parse(b.updatedAt)||0)-(Date.parse(a.updatedAt)||0));const filtered=notes.filter(n=>(this.filter!=='favorites'||n.favorite)&&(n.title+' '+n.description+' '+n.projectName+' '+n.searchText).toLocaleLowerCase('ro-RO').includes(this.query));this.status.classList.toggle('an-error',Boolean(this.syncError));const noteCountLabel=`${notes.length} ${notes.length===1?'notiță':'notițe'}`;this.status.textContent=this.syncError||`${noteCountLabel} · ${this.syncing?'Se sincronizează…':this.connected()?'Sincronizare activă între dispozitive':'Salvat local · conectează același cont pe PC și tabletă'}`;
       if(!filtered.length)this.list.append(el('p','an-empty',notes.length?'Nu există notițe care corespund filtrului sau căutării.':'Prima ta notiță începe cu o foaie A4. Adaugă text, schițe și fotografii.'));
