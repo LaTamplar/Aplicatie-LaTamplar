@@ -530,8 +530,31 @@ body:has(#projectManagerView:not([hidden])) {
   color: #3d586f !important;
   background: transparent !important;
 }
-#projectManagerView#projectManagerView#projectManagerView :is(.project-status-filter, .manager-notes-filters button)::before {
+/* Keep the star as the single marker for favourites. */
+#projectManagerView [data-project-status-filter="to-measure"] { --status-color: #ce9026; }
+#projectManagerView [data-project-status-filter="in-progress"] { --status-color: #e46536; }
+#projectManagerView [data-project-status-filter="finalized"] { --status-color: #299761; }
+#projectManagerView#projectManagerView#projectManagerView :is(.project-status-filter:not([data-project-status-filter="favorites"]),[data-notes-filter="all"])::before {
+  content: "" !important;
+  display: block !important;
+  position: static !important;
+  flex: 0 0 8px !important;
+  width: 8px !important;
+  height: 8px !important;
+  margin: 0 2px 0 0 !important;
+  border-radius: 50% !important;
+  background: var(--status-color, #427ab2) !important;
+  opacity: 1 !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--status-color, #427ab2) 12%, transparent) !important;
+}
+#projectManagerView#projectManagerView#projectManagerView :is([data-project-status-filter="favorites"],[data-notes-filter="favorites"])::before {
   display: none !important;
+}
+@container manager-panel (max-width: 460px) {
+  #projectManagerView#projectManagerView#projectManagerView button.project-status-filter {
+    padding-inline: 5px !important;
+    gap: 4px !important;
+  }
 }
 #projectManagerView .workspace-favorite-star {
   display: block;
@@ -728,17 +751,17 @@ body:has(#projectManagerView:not([hidden])) {
     gap: 6px 12px !important;
   }
 }
-@container manager-panel (465px < width <= 545px) {
+@container manager-panel (465px < width <= 565px) {
   #projectManagerView#projectManagerView#projectManagerView :is(.project-manager-heading, .workspace-notes-heading) {
     column-gap: 10px !important;
   }
-  #projectManagerView#projectManagerView#projectManagerView .project-status-filter { padding-inline: 6px !important; }
+  #projectManagerView#projectManagerView#projectManagerView button.project-status-filter { padding-inline: 3px !important; gap: 3px !important; }
 }
 @container manager-panel (max-width: 355px) {
   #projectManagerView#projectManagerView#projectManagerView :is(.project-status-filter, .manager-notes-filters button) {
     padding-inline: 5px !important;
   }
-  #projectManagerView#projectManagerView#projectManagerView .project-status-filter {
+  #projectManagerView#projectManagerView#projectManagerView button.project-status-filter {
     padding-inline: 4px !important;
     gap: 3px !important;
     font-size: 11px !important;

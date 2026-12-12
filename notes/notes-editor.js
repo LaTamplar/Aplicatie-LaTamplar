@@ -21,6 +21,9 @@
   const pageData = (orientation = 'portrait', paper = 'blank') => ({id:uid(), orientation, paper, objects:[]});
   const el = (tag, cls, text) => { const node = document.createElement(tag); if (cls) node.className = cls; if (text !== undefined) node.textContent = text; return node; };
   const icons = {
+    drawTools:'M3 21l3-12 9-3 3 3-3 9-12 3Zm0 0 7-7m1-3a1.5 1.5 0 1 0 .1 0M14 5l3-3 5 5-3 3',
+    shapeTools:'M8 16H3V3h13v5 M21 15a6 6 0 1 1-12 0 6 6 0 1 1 12 0Z',
+    colors:'M12 3a9 9 0 0 0 0 18h1a2 2 0 0 0 1.5-3.3A2.2 2.2 0 0 1 16 14h2a3 3 0 0 0 3-3c0-4-4-8-9-8Z M7 12h.2M9 8h.2M13 7h.2M17 10h.2',
     select:'M4 3v17l5-5 4 7 3-2-4-7h8Z', text:'M4 5h16M12 5v15M8 20h8', pencil:'m4 20 4-1L20 7l-4-4L4 15Z M13 6l5 5',
     marker:'m5 14 9-11 6 5-9 11Z M5 14l6 5-6 2-3-3Z', shape:'M4 4h16v16H4Z', image:'M3 3h18v18H3Z M3 17l6-6 4 4 3-3 5 5 M15 7h.01', pdf:'M6 2h8l4 4v16H6Z M14 2v5h5 M9 12h6M9 16h6', crop:'M8 3v13a2 2 0 0 0 2 2h11 M3 8h13a2 2 0 0 1 2 2v11',
     undo:'M9 5 4 10l5 5 M4 10h10a6 6 0 0 1 6 6', redo:'m15 5 5 5-5 5 M20 10H10a6 6 0 0 0-6 6',
@@ -467,12 +470,45 @@
     constructor(editor) {this.e=editor;this.node=el('div','an-toolbar');this.modes=el('div','an-modes');this.contextToggle=button('Opțiuni instrument',()=>this.toggleContext(),'more','an-context-toggle an-icon');this.contextToggle.setAttribute('aria-expanded','false');this.context=el('div','an-context');this.top=el('div','an-tools-row');this.objectActions=el('div','an-object-actions');this.top.append(this.modes,this.objectActions,this.contextToggle);this.node.append(this.top,this.context);this.render();}
     toggleContext() {if(this.context.hidden)return;const expanded=this.context.classList.toggle('is-expanded');this.contextToggle.setAttribute('aria-expanded',String(expanded));}
     closePopover(){if(!this.activePopover)return;this.activePopover.trigger.setAttribute('aria-expanded','false');const {content,parent,next,placeholder}=this.activePopover;placeholder?.remove();if(parent?.isConnected)parent.insertBefore(content,next?.parentNode===parent?next:null);this.activePopover.node.remove();document.removeEventListener('pointerdown',this.popoverDismiss,true);this.activePopover=null;}
-    openPopover(trigger,title,content){this.closePopover();const parent=content.parentNode,next=content.nextSibling;let placeholder=null;if(parent?.isConnected){const rect=content.getBoundingClientRect();placeholder=el('span','an-popover-placeholder');placeholder.style.cssText=`width:${rect.width}px;height:${rect.height}px;flex:0 0 ${rect.width}px`;parent.insertBefore(placeholder,content);}const node=el('section','an-toolbar-popover');node.setAttribute('role','dialog');node.setAttribute('aria-label',title);node.append(el('strong','an-toolbar-popover-title',title),content);this.node.append(node);const host=this.node.getBoundingClientRect(),rect=trigger.getBoundingClientRect(),left=clamp(rect.left-host.left,8,Math.max(8,this.node.clientWidth-300));node.style.left=`${left}px`;node.style.top=`${rect.bottom-host.top+8}px`;if(this.node.classList.contains('an-text-toolbar')){node.style.setProperty('left',`${left}px`,'important');node.style.setProperty('top',`${rect.bottom-host.top+8}px`,'important');}if(content.classList.contains('an-color-picker-panel')){node.style.setProperty('--picker-left',rect.left+'px');node.style.setProperty('--picker-top',Math.max(8,Math.min(rect.bottom+8,window.innerHeight-420))+'px');}node.classList.add('an-floating-panel');const panelWidth=node.getBoundingClientRect().width||360;node.style.setProperty('left',Math.max(8,Math.min(rect.left,window.innerWidth-panelWidth-8))+'px','important');node.style.setProperty('top',(rect.bottom+8)+'px','important');node.style.setProperty('max-height',Math.max(120,window.innerHeight-rect.bottom-16)+'px','important');trigger.setAttribute('aria-expanded','true');this.activePopover={node,trigger,content,parent,next,placeholder};this.popoverDismiss=event=>{if(this.activePopover&&!node.contains(event.target)&&!trigger.contains(event.target))this.closePopover();};requestAnimationFrame(()=>{if(this.activePopover?.node!==node)return;const width=node.getBoundingClientRect().width;node.style.setProperty('left',Math.max(8,Math.min(rect.left,window.innerWidth-width-8))+'px','important');document.addEventListener('pointerdown',this.popoverDismiss,true);});}
+    positionPopover(){
+      if(!this.activePopover)return;
+      const {trigger,node}=this.activePopover;
+      if(!trigger.isConnected||!trigger.getClientRects().length){this.closePopover();return;}
+      const rect=trigger.getBoundingClientRect(),view=window.visualViewport;
+      const left=(view?.offsetLeft||0)+8,top=(view?.offsetTop||0)+8;
+      const right=left+(view?.width||innerWidth)-16,bottom=top+(view?.height||innerHeight)-16;
+      node.style.setProperty('max-width',Math.max(1,right-left)+'px','important');
+      const width=node.getBoundingClientRect().width;
+      const y=clamp(rect.bottom+6,top,Math.max(top,bottom-120));
+      node.style.setProperty('left',clamp(rect.left+(rect.width-width)/2,left,Math.max(left,right-width))+'px','important');
+      node.style.setProperty('top',y+'px','important');
+      node.style.setProperty('max-height',Math.max(1,bottom-y)+'px','important');
+    }
+    openPopover(trigger,title,content){
+      this.closePopover();
+      const parent=content.parentNode,next=content.nextSibling;
+      let placeholder=null;
+      if(parent?.isConnected){
+        const rect=content.getBoundingClientRect();
+        placeholder=el('span','an-popover-placeholder');
+        placeholder.style.cssText=`width:${rect.width}px;height:${rect.height}px;flex:0 0 ${rect.width}px`;
+        parent.insertBefore(placeholder,content);
+      }
+      const node=el('section','an-toolbar-popover an-floating-panel');
+      node.setAttribute('role','dialog');node.setAttribute('aria-label',title);
+      node.append(el('strong','an-toolbar-popover-title',title),content);
+      this.node.append(node);
+      trigger.setAttribute('aria-expanded','true');
+      this.activePopover={node,trigger,content,parent,next,placeholder};
+      this.positionPopover();
+      this.popoverDismiss=event=>{if(this.activePopover&&!node.contains(event.target)&&!trigger.contains(event.target))this.closePopover();};
+      document.addEventListener('pointerdown',this.popoverDismiss,true);
+    }
     togglePopover(trigger,title,content){if(this.activePopover?.trigger===trigger){this.closePopover();return;}this.openPopover(trigger,title,content());}
     destroy(){this.closePopover();}
     render() {
       const e=this.e;this.modes.replaceChildren();
-      for(const [id,name,icon] of [['select','Selectare','select'],['text','Text','text'],['pencil','Desen','pencil'],['shape','Forme','shape']]){const b=button(name,()=>e.setTool(id),icon);b.dataset.mode=id;b.setAttribute('aria-pressed',String(e.tool===id));this.modes.append(b);}
+      for(const [id,name,icon] of [['select','Selectare','select'],['text','Text','text'],['pencil','Desen','drawTools'],['shape','Forme','shapeTools']]){const b=button(name,()=>e.setTool(id),icon);b.dataset.mode=id;b.setAttribute('aria-pressed',String(e.tool===id));this.modes.append(b);}
       let mediaButton;
       mediaButton=button('Imagine / PDF',()=>this.togglePopover(mediaButton,'Adaugă imagine sau PDF',()=>{
         const menu=el('div','an-media-import-menu');
@@ -492,7 +528,7 @@
       const sync=()=>{const width=Number(range.value),kind=e.tool==='shape'?'shape':e.drawKind;value.textContent=String(width);stroke.style.height=Math.min(width,40)+'px';stroke.style.background=kind==='eraser'?'#94a3b8':e.drawColor;stroke.style.opacity=kind==='highlighter'?String(e.highlighterOpacity):'1';stroke.style.borderTop=kind==='dashed'?Math.min(width,12)+'px dashed '+e.drawColor:'';if(kind==='dashed'){stroke.style.height='0';stroke.style.background='none';}for(const b of presets.children)b.setAttribute('aria-pressed',String(Number(b.dataset.width)===width));if(trigger.classList.contains('an-shape-width-trigger')){trigger.querySelector('strong').textContent=width+' px';trigger.querySelector('.an-shape-width-mark').style.borderTopWidth=Math.min(width,8)+'px';trigger.setAttribute('aria-label',`Grosime contur: ${width} pixeli`);}};
       for(const width of (max===80?[5,10,20,40,80]:[1,2,3,5,8])){const b=button(String(width),()=>{range.value=width;e[key]=width;sync();},null,'an-width-preset'),dot=el('i');dot.style.width=dot.style.height=Math.min(20,Math.max(4,width*2))+'px';b.prepend(dot);b.dataset.width=width;presets.append(b);}
       range.addEventListener('input',()=>{e[key]=Number(range.value);sync();});panel.append(heading,range);if(e.tool!=='shape'&&e.drawKind==='highlighter'){const opacityHeading=el('div','an-width-panel-heading'),opacityValue=el('output','',Math.round(e.highlighterOpacity*100)+'%'),opacity=input(Math.round(e.highlighterOpacity*100),'range');opacity.min=1;opacity.max=100;opacity.step=1;opacity.setAttribute('aria-label','Opacitate evidențiator');opacityHeading.append(el('span','','Opacitate'),opacityValue);opacity.addEventListener('input',()=>{e.highlighterOpacity=Number(opacity.value)/100;opacityValue.textContent=opacity.value+'%';sync();});panel.append(opacityHeading,opacity);}panel.append(el('span','an-width-caption','Presetări rapide'),presets,el('span','an-width-caption','Previzualizare'),preview);sync();this.openPopover(trigger,name,panel);
-      const rect=trigger.getBoundingClientRect();this.activePopover.node.classList.add('an-width-popover');this.activePopover.node.style.setProperty('left',Math.max(8,Math.min(rect.left,window.innerWidth-312))+'px','important');this.activePopover.node.style.setProperty('top',Math.max(8,Math.min(rect.bottom+8,window.innerHeight-310))+'px','important');
+      this.activePopover.node.classList.add('an-width-popover');this.positionPopover();
     }
     historyControls(){const e=this.e,history=el('div','an-history an-context-history');history.setAttribute('aria-label','Istoric modificări');const label=el('span','an-history-label','Istoric'),undo=button('Anulează',()=>e.undo(),'undo','an-icon'),redo=button('Refă',()=>e.redo(),'redo','an-icon');undo.disabled=!e.past.length;redo.disabled=!e.future.length;history.append(label,undo,redo);return history;}
     renderContext() {
@@ -515,7 +551,7 @@
           const minus=button('Micșorează '+label.toLocaleLowerCase('ro-RO'),()=>set(Number(range.value)-1),'minus','an-icon'),plus=button('Mărește '+label.toLocaleLowerCase('ro-RO'),()=>set(Number(range.value)+1),'plus','an-icon');manual.addEventListener('change',()=>set(manual.value));range.addEventListener('input',sync);valueBox.append(manual);control.append(minus,valueBox,plus);wrap.append(control);sync();
         }
         target.append(wrap);return range;};
-      const addPalette=(label,value,change,target=this.context)=>{const wrap=el('div','an-color-field');wrap.setAttribute('role','group');wrap.setAttribute('aria-label',label);const heading=el('span','an-choice-heading',label),current=el('span','an-current-color');current.style.setProperty('--an-current',value);current.setAttribute('aria-label',`Culoare selectată: ${value}`);heading.append(current);const colors=DEFAULT_COLORS;const swatches=el('div','an-color-swatches');const colorNames=['Negru','Roșu','Portocaliu','Galben','Albastru'];for(const color of colors){const swatch=button(colorNames[colors.indexOf(color)],()=>{rememberColor(color);change(color);},null,'an-color-swatch');swatch.style.setProperty('--an-swatch',color);swatch.style.backgroundColor=color;swatch.setAttribute('aria-pressed',String(color.toLowerCase()===String(value).toLowerCase()));swatches.append(swatch);}const customWrap=button('Culori personalizate și istoric',()=>this.togglePopover(customWrap,label,()=>buildColorPanel(value,color=>{rememberColor(color);change(color);this.closePopover();})),'plus','an-custom-color');customWrap.style.setProperty('--an-current',value);const rgb=String(value).match(/[a-f0-9]{2}/ig)?.slice(0,3).map(v=>parseInt(v,16))||[0,0,0];customWrap.style.setProperty('--an-plus-ink',rgb[0]*.299+rgb[1]*.587+rgb[2]*.114>155?'#25384b':'#fff');customWrap.setAttribute('aria-expanded','false');wrap.append(heading,swatches,customWrap);target.append(wrap);};
+      const addPalette=(label,value,change,target=this.context)=>{const wrap=el('div','an-color-field');wrap.setAttribute('role','group');wrap.setAttribute('aria-label',label);const heading=el('span','an-choice-heading',label),current=el('span','an-current-color');current.style.setProperty('--an-current',value);current.setAttribute('aria-label',`Culoare selectată: ${value}`);heading.append(current);const colors=DEFAULT_COLORS;const swatches=el('div','an-color-swatches');const colorNames=['Negru','Roșu','Portocaliu','Galben','Albastru'];for(const color of colors){const swatch=button(colorNames[colors.indexOf(color)],()=>{rememberColor(color);change(color);},null,'an-color-swatch');swatch.style.setProperty('--an-swatch',color);swatch.style.backgroundColor=color;swatch.setAttribute('aria-pressed',String(color.toLowerCase()===String(value).toLowerCase()));swatches.append(swatch);}const customWrap=button('Culori personalizate și istoric',()=>this.togglePopover(customWrap,label,()=>buildColorPanel(value,color=>{rememberColor(color);change(color);this.closePopover();})),'colors','an-custom-color');customWrap.style.setProperty('--an-current',value);const rgb=String(value).match(/[a-f0-9]{2}/ig)?.slice(0,3).map(v=>parseInt(v,16))||[0,0,0];customWrap.style.setProperty('--an-plus-ink',rgb[0]*.299+rgb[1]*.587+rgb[2]*.114>155?'#25384b':'#fff');customWrap.setAttribute('aria-expanded','false');wrap.append(heading,swatches,customWrap);target.append(wrap);};
       const group=className=>el('div',`an-toolbar-group ${className}`);
       const addPopover=(label,summary,icon,build,target=this.context)=>{let trigger;trigger=button(label,()=>this.togglePopover(trigger,label,build),icon,'an-popover-trigger');trigger.setAttribute('aria-expanded','false');trigger.lastElementChild.textContent=summary||'';if(!summary)trigger.classList.add('an-popover-icon-trigger');if(label==='Aliniere'||label==='Listă')trigger.classList.add('an-text-options-trigger');target.append(field(label,trigger));return trigger;};
       const popoverOption=(label,action,icon,cls='')=>button(label,()=>{action();this.closePopover();},icon,`an-popover-option ${cls}`);
@@ -558,7 +594,7 @@
         const textStyles=group('an-text-style-group');for(const [key,name] of [['bold','Bold'],['italic','Italic'],['underline','Subliniat']]){const b=button(name,()=>update({[key]:!style[key]}));b.classList.add('an-text-style-button',`an-text-style-${key}`);b.setAttribute('aria-pressed',String(!!style[key]));textStyles.append(b);}target.append(field('Stil',textStyles));
         const aligns=[['left','Stânga','alignLeft'],['center','Centru','alignCenter'],['right','Dreapta','alignRight'],['justify','Justificat','alignJustify']],alignIcon=aligns.find(item=>item[0]===style.align)?.[2]||'alignLeft';
         addPopover('Aliniere','',alignIcon,()=>{const content=el('div','an-icon-popover-grid');for(const [value,label,icon] of aligns){const option=popoverOption(label,()=>update({align:value}),icon,`an-icon-popover-option${value===style.align?' is-selected':''}`);content.append(option);}return content;},target);
-        const lists=[['none','Fără listă','close'],['bullet','Cu puncte','listBullet'],['number','Numerotată','listNumber']],listIcon=lists.find(item=>item[0]===style.list)?.[2]||'close';
+        const lists=[['none','Fără listă','close'],['bullet','Cu puncte','listBullet'],['number','Numerotată','listNumber']],listIcon=style.list==='number'?'listNumber':'listBullet';
         addPopover('Listă','',listIcon,()=>{const content=el('div','an-icon-popover-grid an-list-popover');for(const [value,label,icon] of lists)content.append(popoverOption(label,()=>update({list:value}),icon,`an-icon-popover-option${value===style.list?' is-selected':''}`));return content;},target);
         addPalette('Culoare text',style.color,color=>{e.applyTextPatch({color});if(e.object?.appearance?.type&&e.object.appearance.type!=='solid')e.applyTextPatch({appearance:{type:'solid'}},{whole:true});},textAppearanceGroup);textAppearanceGroup.append(this.historyControls());contextHistoryPlaced=true;
       } else if(e.tool==='pencil') {
@@ -607,6 +643,10 @@
       this.footer.append(this.pageLabel,this.textHelp,zoomControls,button('Șterge pagina',()=>this.pages.remove(),'trash','an-danger an-delete-page'));
       this.root.append(header,this.toolbar.node,body,this.footer);document.body.append(this.root);this.oldOverflow=document.body.style.overflow;document.body.style.overflow='hidden';
       this.abort=new AbortController();const signal=this.abort.signal;
+      const placeToolPanel=()=>this.toolbar.positionPopover();
+      window.addEventListener('resize',placeToolPanel,{signal});
+      window.visualViewport?.addEventListener('resize',placeToolPanel,{signal});
+      window.visualViewport?.addEventListener('scroll',placeToolPanel,{signal});
       this.canvas.addEventListener('pointerdown',event=>this.down(event),{signal});this.board.addEventListener('pointermove',event=>this.move(event),{signal});this.board.addEventListener('pointerup',event=>this.up(event),{signal});this.board.addEventListener('pointercancel',event=>this.up(event,true),{signal});
       this.board.addEventListener('lostpointercapture',event=>this.up(event,true),{signal});
       for(const surface of [this.canvas,this.liveCanvas]){
