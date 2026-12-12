@@ -486,18 +486,19 @@ body.fullscreen-touch-layout #fullscreenTopBar #fullscreenHideControls {
 
 /* Full-size tablet paper. The system status bar remains outside the workspace. */
 :root.app-installed:has(body.fullscreen-touch-layout) {
-  --app-safe-top: max(26px, env(safe-area-inset-top, 0px));
+  --app-safe-top: env(safe-area-inset-top, 0px);
 }
 html:has(body.fullscreen-touch-layout),
 body.fullscreen-touch-layout {
-  background: #f0f2f4;
+  background: #141e2b;
   overscroll-behavior: none;
 }
 body.fullscreen-touch-layout > #fullscreenOverlay {
-  inset: var(--app-safe-top) var(--app-safe-right) var(--app-safe-bottom) var(--app-safe-left);
+  /* The backdrop reaches every edge; only the content honors real safe insets. */
+  inset: 0;
   width: auto;
   height: auto;
-  padding: 0;
+  padding: var(--app-safe-top) var(--app-safe-right) var(--app-safe-bottom) var(--app-safe-left);
   max-height: none;
   background: #141e2b;
 }
@@ -578,4 +579,217 @@ body.fullscreen-mode #fullscreenDrawingToolbar .color-picker-control::after {
   background: #2f5273;
   color: #fff;
   font: 700 12px/1 system-ui, sans-serif;
+}
+
+/* Organized tool families, stable contextual options, and a compact, touch-friendly palette. */
+body.fullscreen-mode #fullscreenDrawingToolbar {
+  width: min(560px, calc(var(--app-safe-width) - 24px));
+}
+body.fullscreen-mode #fullscreenDrawingToolbar .fullscreen-drawing-toolbar-shell {
+  padding: 9px;
+  border-radius: 16px;
+  background: #233243;
+}
+body.fullscreen-mode #fullscreenDrawingToolbar .drawing-toolbar-row {
+  grid-template-columns: minmax(0,1fr) 90px 106px 44px;
+  grid-template-areas: "edit edit edit edit" "color context size actions";
+  gap: 6px;
+}
+body.fullscreen-mode #fullscreenDrawingToolbar .drawing-toolbar-row:not(:has(.contextual-group button:not([hidden]))) {
+  grid-template-columns: minmax(0,1fr) 106px 44px;
+  grid-template-areas: "edit edit edit" "color size actions";
+}
+body.fullscreen-mode #fullscreenDrawingToolbar .edit-group {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0,4fr) minmax(0,3fr) minmax(0,2fr);
+  align-items: stretch;
+  gap: 5px;
+}
+body.fullscreen-mode #fullscreenDrawingToolbar .edit-group .drawing-tool-group-row {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  flex-wrap: nowrap;
+  justify-content: center;
+  align-items: center;
+  gap: 1px;
+  padding: 3px;
+  border: 1px solid #ffffff14;
+  border-radius: 12px;
+  background: #1c2a3b;
+}
+body.fullscreen-mode #fullscreenDrawingToolbar .edit-group .drawing-tool-button {
+  flex: 1 0 44px;
+  min-width: 44px;
+  max-width: 58px;
+  height: 48px;
+  min-height: 48px;
+}
+body.fullscreen-mode #fullscreenDrawingToolbar .edit-group .drawing-tool-button.active {
+  background: #416c94;
+  border-color: #92b6d7;
+}
+body.fullscreen-mode #fullscreenDrawingToolbar .contextual-group {
+  grid-area: context;
+  border-top: 1px solid #ffffff16;
+  padding-top: 5px;
+  justify-content: center;
+  align-items: center;
+}
+body.fullscreen-mode #fullscreenDrawingToolbar .contextual-group:not(:has(button:not([hidden]))) { display: none; }
+body.fullscreen-mode #fullscreenDrawingToolbar .contextual-group button[hidden] { display: none !important; }
+body.fullscreen-mode #fullscreenDrawingToolbar .contextual-group .drawing-tool-group-row { width: 100%; justify-content: center; }
+body.fullscreen-mode #fullscreenDrawingToolbar .contextual-group .drawing-tool-button {
+  width: 90px;
+  min-width: 0;
+  height: 44px;
+  min-height: 44px;
+  padding: 6px;
+  border: 1px solid #6b8196;
+  background: #2d4053;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+}
+body.fullscreen-mode #fullscreenDrawingToolbar .contextual-group .drawing-tool-button svg {
+  width: 16px; height: 16px; flex-basis: 16px;
+}
+body.fullscreen-mode #fullscreenDrawingToolbar .contextual-group .drawing-tool-button::after { font-size: 10px; line-height: 12px; }
+body.fullscreen-mode #fullscreenDrawingToolbar .contextual-group .drawing-tool-button.active { background: #426d95; border-color: #b1cee6; }
+body.fullscreen-mode #fullscreenDrawingToolbar .color-group .drawing-tool-group-row { gap: 3px; justify-content: flex-start; }
+body.fullscreen-mode #fullscreenDrawingToolbar .quick-colors { gap: 0; }
+body.fullscreen-mode #fullscreenDrawingToolbar #fullscreenBrushSizeTrigger { width: 106px; padding-inline: 7px; gap: 6px; }
+body.fullscreen-mode #fullscreenDrawingToolbar .drawing-size-trigger-line { width: 30px; }
+body.fullscreen-mode #fullscreenDrawingToolbar #fullscreenColorPicker[hidden] { display: none !important; }
+body.fullscreen-mode #fullscreenDrawingToolbar #fullscreenCustomColorBtn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 7px;
+  background: #2d4053;
+  border: 1px solid #6b8196;
+  border-radius: 11px;
+  box-shadow: none;
+  overflow: visible;
+  touch-action: manipulation;
+}
+body.fullscreen-mode #fullscreenDrawingToolbar #fullscreenCustomColorBtn[aria-expanded="true"] { border-color: #b1cee6; background: #416c94; }
+body.fullscreen-mode #fullscreenDrawingToolbar .project-color-swatch {
+  display: block;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  border: 1px solid #ffffff50;
+  background: var(--project-current-color,#000);
+}
+body.fullscreen-mode #fullscreenDrawingToolbar #fullscreenColorPanel[hidden] { display: none !important; }
+body.fullscreen-mode #fullscreenDrawingToolbar #fullscreenColorPanel {
+  position: fixed;
+  z-index: 10;
+  box-sizing: border-box;
+  left: calc(var(--app-safe-left) + var(--app-safe-width)/2);
+  top: calc(var(--app-safe-top) + var(--app-safe-height)/2);
+  translate: -50% -50%;
+  width: min(292px, calc(var(--app-safe-width) - 24px));
+  max-height: calc(var(--app-safe-height) - 24px);
+  overflow: auto;
+  padding: 12px;
+  display: grid;
+  gap: 8px;
+  border: 1px solid #678198;
+  border-radius: 16px;
+  background: #243447;
+  color: #f0f6fc;
+  box-shadow: 0 10px 35px #0a172b60;
+}
+.project-color-heading { display: flex; align-items: center; justify-content: space-between; font-size:14px; }
+body.fullscreen-mode #fullscreenDrawingToolbar #fullscreenColorClose {
+  width: 44px; height: 44px; min-width:44px; min-height:44px;
+  border: 1px solid #72879a; border-radius: 10px; background: #2d4053; color:#eef5fc;
+  font: 450 23px/1 system-ui,sans-serif; padding:0;
+}
+.project-color-surface {
+  position:relative;height:126px;min-height:92px;border:1px solid #b7c8d666;border-radius:9px;
+  background:linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,hsl(var(--project-pick-hue,0deg) 100% 50%));
+  touch-action:none;cursor:crosshair;
+}
+.project-color-surface>span {
+  position:absolute;width:15px;height:15px;box-sizing:border-box;
+  transform:translate(-50%,-50%);border:2px solid #fff;box-shadow:0 0 0 1px #172333;
+  border-radius:50%;pointer-events:none
+}
+.project-color-hue-label { font-size:11px;font-weight:600;color:#c1cfdd }
+body.fullscreen-mode #fullscreenDrawingToolbar #fullscreenColorHue {
+  appearance:none;-webkit-appearance:none;width:100%;height:28px;min-height:28px;border:0; padding:0; margin:0;
+  border-radius:8px;background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00);touch-action:pan-y
+}
+body.fullscreen-mode #fullscreenDrawingToolbar #fullscreenColorHue::-webkit-slider-thumb {
+  appearance:none;-webkit-appearance:none;box-sizing:border-box;width:23px;height:23px;border:2px solid #fff;border-radius:50%;background:transparent;box-shadow:0 0 0 1px #142131;
+}
+body.fullscreen-mode #fullscreenDrawingToolbar #fullscreenColorHue::-moz-range-thumb {
+  box-sizing:border-box;width:23px;height:23px;border:2px solid #fff;border-radius:50%;background:transparent;box-shadow:0 0 0 1px #142131;
+}
+.project-color-preview-row { display:grid;grid-template-columns:32px auto minmax(0,1fr) auto;align-items:center;gap:5px }
+#fullscreenColorPreview { display:block;width:32px;height:32px;border:1px solid #97abba;border-radius:7px;box-sizing:border-box }
+.project-color-preview-row label { font-size:10px;color:#bbcad9 }
+body.fullscreen-mode #fullscreenDrawingToolbar #fullscreenColorHex {
+  box-sizing:border-box;width:100%;min-width:0;height:44px;min-height:44px;border:1px solid #6b8196;border-radius:9px;padding:0 5px;
+  background:#1c2a3b;color:#fff;font:600 14px/1 system-ui,sans-serif;text-align:center
+}
+body.fullscreen-mode #fullscreenDrawingToolbar #fullscreenColorHex[aria-invalid="true"] { border-color:#f2a49d }
+body.fullscreen-mode #fullscreenDrawingToolbar #fullscreenApplyCustomColor {
+  height:44px;min-height:44px;padding:0 10px;border-radius:9px;border:1px solid #709dc4;background:#416c94;color:#fff;font:650 11px/1 system-ui,sans-serif
+}
+/* Selection is only a visual overlay. The ink and export always keep their original colors. */
+.project-dimension-highlight {
+  position:absolute;z-index:3;pointer-events:none;overflow:visible;
+}
+.project-dimension-highlight[hidden] { display:none !important; }
+.project-dimension-highlight path {
+  fill:none;stroke:#45a0f4;stroke-width:11;stroke-opacity:.43;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke;
+}
+.project-dimension-highlight circle {
+  fill:#eaf6ff;stroke:#246fbb;stroke-width:1.8;vector-effect:non-scaling-stroke;
+}
+.dimension-label.is-selected.is-committed .dimension-value {
+  background:#eff7ff;outline:1px solid #75a9d6;outline-offset:2px;
+}
+.dimension-label:not(.is-committed) {
+  z-index:2;box-sizing:border-box;width:min(204px,calc(100% - 10px));min-width:0;min-height:52px;gap:5px;padding:4px;
+  border-color:#81acd0;border-radius:12px;box-shadow:0 4px 14px #1a39532c;
+}
+.dimension-label:not(.is-committed) input { padding-inline:6px;min-height:44px;font-size:16px; }
+.dimension-label:not(.is-committed) .dimension-confirm { border-radius:9px; }
+@media(max-width:580px) {
+  body.fullscreen-mode #fullscreenDrawingToolbar { width:min(388px,calc(var(--app-safe-width) - 16px)); }
+  body.fullscreen-mode #fullscreenDrawingToolbar .drawing-toolbar-row,
+  body.fullscreen-mode #fullscreenDrawingToolbar .drawing-toolbar-row:not(:has(.contextual-group button:not([hidden]))) {
+    grid-template-columns: minmax(0,1fr) minmax(0,1fr) 44px;
+    grid-template-areas:"edit edit edit" "color color color" "context size actions";
+    gap:5px;
+  }
+  body.fullscreen-mode #fullscreenDrawingToolbar .drawing-toolbar-row:not(:has(.contextual-group button:not([hidden]))) { grid-template-areas:"edit edit edit" "color color color" "size size actions"; }
+  body.fullscreen-mode #fullscreenDrawingToolbar .edit-group { display:flex; flex-wrap:wrap; justify-content:center; gap:4px; }
+  body.fullscreen-mode #fullscreenDrawingToolbar .edit-group .drawing-tool-group-row { width:auto; flex:0 0 auto; padding:2px; }
+  body.fullscreen-mode #fullscreenDrawingToolbar .color-group .drawing-tool-group-row { justify-content:center; }
+  body.fullscreen-mode #fullscreenDrawingToolbar .contextual-group { justify-content:flex-start; }
+  body.fullscreen-mode #fullscreenDrawingToolbar .size-group { justify-content:center; }
+}
+
+/* The editor's more-specific normal background must not leak into the fullscreen safe area. */
+html:has(body.fullscreen-touch-layout),
+body.fullscreen-touch-layout:has(#editorView:not([hidden])) { background: #141e2b !important; }
+body.fullscreen-mode #fullscreenDrawingToolbar .drawing-tool-button::after {
+  background: transparent !important;
+  box-shadow: none !important;
+  border: 0 !important;
+}
+body.fullscreen-mode #fullscreenDrawingToolbar :is(.drawing-tool-button,.quick-color-button,#fullscreenCustomColorBtn) {
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;
 }

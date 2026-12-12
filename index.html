@@ -4328,7 +4328,8 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
               <div class="drawing-tool-group color-group">
                 <span class="tool-label">Desen</span>
                 <div class="drawing-tool-group-row">
-                  <span class="color-picker-control"><input id="fullscreenColorPicker" type="color" value="#000000" aria-label="Alege culoarea creionului" title="Culoare personalizată"><span class="color-picker-check" aria-hidden="true">✓</span></span>
+                  <button type="button" id="fullscreenCustomColorBtn" class="color-picker-control" aria-label="Culoare personalizată" title="Culoare personalizată" aria-controls="fullscreenColorPanel" aria-expanded="false"><span class="project-color-swatch" aria-hidden="true"></span></button>
+                  <input id="fullscreenColorPicker" type="color" value="#000000" hidden aria-hidden="true" tabindex="-1">
                   <div class="quick-colors" aria-label="Culori rapide">
                     <button type="button" class="quick-color-button is-selected" data-color="#000000" style="--swatch:#000000" title="Negru" aria-label="Negru"></button>
                     <button type="button" class="quick-color-button" data-color="#e53935" style="--swatch:#e53935" title="Roșu" aria-label="Roșu"></button>
@@ -4337,6 +4338,13 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
                     <button type="button" class="quick-color-button" data-color="#f9c74f" style="--swatch:#f9c74f" title="Galben" aria-label="Galben"></button>
                   </div>
                 </div>
+                <section id="fullscreenColorPanel" class="project-color-panel" aria-label="Alege culoarea" hidden>
+                  <div class="project-color-heading"><strong>Culoare</strong><button type="button" id="fullscreenColorClose" aria-label="Închide culorile">×</button></div>
+                  <div id="fullscreenColorSurface" class="project-color-surface" role="slider" tabindex="0" aria-label="Saturație și luminozitate" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span></span></div>
+                  <label class="project-color-hue-label" for="fullscreenColorHue">Nuanță</label>
+                  <input id="fullscreenColorHue" type="range" min="0" max="359" step="1" value="0" aria-label="Nuanță">
+                  <div class="project-color-preview-row"><span id="fullscreenColorPreview" aria-hidden="true"></span><label for="fullscreenColorHex">HEX</label><input id="fullscreenColorHex" type="text" value="#000000" maxlength="7" spellcheck="false" autocapitalize="characters" autocomplete="off" aria-label="Cod culoare HEX"><button id="fullscreenApplyCustomColor" type="button">Aplică</button></div>
+                </section>
               </div>
               <div class="drawing-tool-group edit-group">
                 <span id="fullscreenActiveToolDisplay" class="tool-label tool-label-active" data-tool="pencil"><span class="active-tool-symbol" aria-hidden="true"><svg class="tool-symbol-pencil" viewBox="0 0 24 24"><path d="m4 20 4.2-1 10-10a2.2 2.2 0 0 0 0-3.1l-.1-.1a2.2 2.2 0 0 0-3.1 0L5 15.7 4 20z"></path><path d="m13.4 7.4 3.2 3.2"></path></svg><svg class="tool-symbol-line" viewBox="0 0 24 24"><path d="M5 19 19 5"></path></svg><svg class="tool-symbol-dashed" viewBox="0 0 24 24"><path d="M5 19 7.5 16.5"></path><path d="m9.5 14.5 2.5-2.5"></path><path d="m14 10 2.5-2.5"></path><path d="M18 6 19 5"></path></svg><svg class="tool-symbol-eraser" viewBox="0 0 24 24"><path d="m4 15 8-10a2 2 0 0 1 3-.3l5 4.2a2 2 0 0 1 .3 2.8L14 19H7l-3-2.5A2 2 0 0 1 4 15Z"></path><path d="m10 8 7 6M7 19h14"></path></svg></span><span id="fullscreenActiveToolName" aria-live="polite">Creion</span></span>
@@ -4350,26 +4358,37 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
                   <button type="button" id="fullscreenDashedLineBtn" class="drawing-tool-button" data-tool-label="Punctată" aria-label="Linie punctată" title="Linie punctată" aria-pressed="false">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 7.5 16.5"></path><path d="m9.5 14.5 2.5-2.5"></path><path d="m14 10 2.5-2.5"></path><path d="M18 6 19 5"></path></svg>
                   </button>
-                  <button type="button" id="fullscreenDimensionBtn" class="drawing-tool-button" data-tool-label="Dimensiune" aria-label="Activează dimensiunea pentru linie" title="Dimensiune linie" aria-pressed="false" hidden>
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6"></path><path d="m5 14 1 4 4 1M14 5l4 1 1 4"></path><path d="M9 15 15 9"></path></svg>
-                  </button>
                   <button type="button" id="fullscreenEraserBtn" class="drawing-tool-button" data-tool-label="Radieră" aria-label="Radieră" title="Radieră">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 15 8-10a2 2 0 0 1 3-.3l5 4.2a2 2 0 0 1 .3 2.8L14 19H7l-3-2.5A2 2 0 0 1 4 15Z"></path><path d="m10 8 7 6M7 19h14"></path></svg>
                   </button>
-                  <button type="button" id="fullscreenSquareBtn" class="drawing-tool-button" data-tool-label="Pătrat" aria-label="Pătrat" title="Desenează un pătrat" aria-pressed="false">
+                </div>
+                <div class="drawing-tool-group-row project-palette-shapes" role="group" aria-label="Forme">
+                  <button type="button" id="fullscreenSquareBtn" class="drawing-tool-button" data-tool-label="Pătrat" aria-label="Pătrat" title="Pătrat: trage de formă pentru a o muta" aria-pressed="false">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5z"></path></svg>
                   </button>
-                  <button type="button" id="fullscreenCircleBtn" class="drawing-tool-button" data-tool-label="Cerc" aria-label="Cerc" title="Desenează un cerc" aria-pressed="false">
+                  <button type="button" id="fullscreenCircleBtn" class="drawing-tool-button" data-tool-label="Cerc" aria-label="Cerc" title="Cerc: trage de formă pentru a o muta" aria-pressed="false">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8 8 0 1 1 0 16 8 8 0 1 1 0-16z"></path></svg>
                   </button>
                   <button type="button" id="fullscreenArrowBtn" class="drawing-tool-button" data-tool-label="Săgeată" aria-label="Săgeată" title="Desenează săgeată; trage de vârful unei săgeți existente pentru a o orienta" aria-pressed="false">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 20 4M10 4h10v10"></path></svg>
                   </button>
+                </div>
+                <div class="drawing-tool-group-row project-palette-history" role="group" aria-label="Istoric">
                   <button type="button" id="fullscreenUndoBtn" class="drawing-tool-button" data-tool-label="Anul." aria-label="Anulează ultima acțiune" title="Anulează ultima acțiune">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"></path><path d="M4 9h10a6 6 0 0 1 6 6v1"></path></svg>
                   </button>
                   <button type="button" id="fullscreenRedoBtn" class="drawing-tool-button" data-tool-label="Refă" aria-label="Refă ultima acțiune" title="Refă ultima acțiune">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5"></path><path d="M20 9H10a6 6 0 0 0-6 6v1"></path></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="drawing-tool-group contextual-group">
+                <div class="drawing-tool-group-row">
+                  <button type="button" id="fullscreenDimensionBtn" class="drawing-tool-button" data-tool-label="Dimensiune" aria-label="Activează dimensiunea pentru linie" title="Dimensiune linie" aria-pressed="false" hidden>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6"></path><path d="m5 14 1 4 4 1M14 5l4 1 1 4"></path><path d="M9 15 15 9"></path></svg>
+                  </button>
+                  <button type="button" id="fullscreenNewShapeBtn" class="drawing-tool-button" data-tool-label="Nou" aria-label="Desenează o formă nouă peste alta" title="Desenează o formă nouă, inclusiv peste una existentă" aria-pressed="false" hidden>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
                   </button>
                 </div>
               </div>
@@ -4462,6 +4481,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           <div id="editorSheetSpace" class="editor-sheet-space"><div class="image-stage" id="imageStage" hidden>
              <img id="photo" alt="Fotografia încărcată">
              <canvas id="drawingCanvas" aria-label="Zonă de desen pe imagine"></canvas>
+             <svg id="projectDimensionHighlight" class="project-dimension-highlight" aria-hidden="true" hidden><path/><circle/><circle/></svg>
              <div class="dimension-layer" id="dimensionLayer" hidden></div>
              <div class="note-layer" id="noteLayer" hidden></div>
           </div>
@@ -4712,7 +4732,14 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       const isFullscreenTouchFixed = () => fullscreenMode && document.body.classList.contains('fullscreen-touch-layout');
       const fullscreenDrawingToolbar = document.getElementById('fullscreenDrawingToolbar');
       const fullscreenColorPicker = document.getElementById('fullscreenColorPicker');
-      const fullscreenColorPickerControl = document.querySelector('.color-picker-control');
+      const fullscreenColorPickerControl = document.getElementById('fullscreenCustomColorBtn');
+      const fullscreenColorPanel = document.getElementById('fullscreenColorPanel');
+      const fullscreenColorSurface = document.getElementById('fullscreenColorSurface');
+      const fullscreenColorHue = document.getElementById('fullscreenColorHue');
+      const fullscreenColorHex = document.getElementById('fullscreenColorHex');
+      const fullscreenColorPreview = document.getElementById('fullscreenColorPreview');
+      const fullscreenApplyCustomColor = document.getElementById('fullscreenApplyCustomColor');
+      let draftColorHSV = {h:0,s:0,v:0};
       const fullscreenBrushSize = document.getElementById('fullscreenBrushSize');
       const fullscreenBrushSizeValue = document.getElementById('fullscreenBrushSizeValue');
       const fullscreenBrushSizeTrigger = document.getElementById('fullscreenBrushSizeTrigger');
@@ -4724,6 +4751,8 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       const fullscreenLineBtn = document.getElementById('fullscreenLineBtn');
       const fullscreenDashedLineBtn = document.getElementById('fullscreenDashedLineBtn');
       const fullscreenDimensionBtn = document.getElementById('fullscreenDimensionBtn');
+      const projectDimensionHighlight = document.getElementById('projectDimensionHighlight');
+      const fullscreenNewShapeBtn = document.getElementById('fullscreenNewShapeBtn');
       const projectShapeTools = new Map([
         ['square', {button: document.getElementById('fullscreenSquareBtn'), label: 'Pătrat'}],
         ['circle', {button: document.getElementById('fullscreenCircleBtn'), label: 'Cerc'}],
@@ -4823,6 +4852,17 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       let selectedNoteMode = 'text';
       let activeDrawMode = 'freehand';
       let dimensionModeEnabled = false;
+      let arrowDimensionModeEnabled = false;
+      let forceNewProjectShape = false;
+      function canUseProjectDimension(mode = activeDrawMode) {
+        return activeTool === 'draw' && !isErasing && (mode === 'arrow' || (mode === 'line' && !lineDashed));
+      }
+      function isDimensionModeForTool(mode = activeDrawMode) {
+        return canUseProjectDimension(mode) && (mode === 'arrow' ? arrowDimensionModeEnabled : dimensionModeEnabled);
+      }
+      function isDimensionStroke(stroke) {
+        return Boolean(stroke && (stroke.type === 'line' || stroke.type === 'arrow') && Array.isArray(stroke.points) && stroke.points.length >= 2);
+      }
       let dimensionDragState = null;
       let dimensionEditingIndex = null;
       let selectedDimensionStrokeIndex = null;
@@ -4837,7 +4877,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       let isErasing = false;
       let redoStack = [];
       let drawingUndoStack = [];
-      let editedArrow = null;
+      let editedShape = null;
       let zoomLevel = 1;
       let editorViewFrame = null;
       let panOffset = { x: 0, y: 0 };
@@ -4932,7 +4972,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       const firebaseProjectBaseKey = id => 'firebase-project-base-v1:' + id;
       const deferredProjectConflicts = new Set();
       const projectVersion = 2;
-      const APP_VERSION = '1.29.16';
+      const APP_VERSION = '1.29.17';
       const projectMigrationMetaKey = 'project-migration-v1';
       const floatingToolbarStorageKey = 'fisa-atelier-fullscreen-palette-position';
       const manualProjectExportedAtStorageKey = 'fisa-atelier-last-manual-export-at';
@@ -8563,7 +8603,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           fullscreenDrawingToolbar.hidden = true;
           fullscreenDrawingToolbar.classList.remove('is-open');
         }
-        for (const el of [fullscreenColorPicker, fullscreenBrushSize, fullscreenBrushSizeTrigger, fullscreenPencilBtn, fullscreenLineBtn, fullscreenDashedLineBtn, fullscreenDimensionBtn, fullscreenEraserBtn, fullscreenClearBtn, ...Array.from(projectShapeTools.values(), tool => tool.button)]) el.disabled = !ready;
+        for (const el of [fullscreenColorPicker, fullscreenColorPickerControl, fullscreenBrushSize, fullscreenBrushSizeTrigger, fullscreenPencilBtn, fullscreenLineBtn, fullscreenDashedLineBtn, fullscreenDimensionBtn, fullscreenEraserBtn, fullscreenClearBtn, ...Array.from(projectShapeTools.values(), tool => tool.button)]) el.disabled = !ready;
         document.querySelectorAll('.quick-color-button').forEach(el => { el.disabled = !ready; });
         queueEditorView();
       }
@@ -8827,7 +8867,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         };
         if (dimensionModeEnabled && !lineStroke.eraser && !lineStroke.dashed) ensureLineDimension(lineStroke);
         recordDrawingAppend(lineStroke);
-        selectedDimensionStrokeIndex = strokes.length - 1;
+        selectedDimensionStrokeIndex = lineStroke.dimension ? strokes.length - 1 : null;
         lineDraftStartPoint = null;
         lineDraftCurrentPoint = null;
         activeStroke = null;
@@ -8860,11 +8900,12 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         const normalizedDrawMode = nextTool === 'draw' && !nextErasing && (drawMode === 'line' || isProjectShapeMode(drawMode)) ? drawMode : 'freehand';
         if (activeStroke && isProjectShapeMode(activeStroke.type) && (normalizedDrawMode !== activeStroke.type || nextTool !== 'draw')) commitActiveDrawing();
 
-        if (nextTool !== 'draw' || normalizedDrawMode !== 'line') {
+        if (nextTool !== activeTool || normalizedDrawMode !== activeDrawMode || nextErasing !== isErasing) {
           readPendingDimensionInputs();
           clearLineToolPreview();
           dimensionEditingIndex = null;
           selectedDimensionStrokeIndex = null;
+          forceNewProjectShape = false;
           renderDimensions();
         }
 
@@ -8934,6 +8975,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
         ctx.imageSmoothingEnabled = true;
         redraw();
+        syncProjectDimensionHighlight();
       }
 
       function restoreActiveImagePresentation(activationToken = imageActivationToken) {
@@ -9159,7 +9201,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         if (!targetContext || !Array.isArray(image?.strokes)) return;
         image.strokes.forEach((stroke) => {
           const value = typeof stroke?.dimension?.value === 'string' ? stroke.dimension.value.trim() : '';
-          if (stroke?.type !== 'line' || !value) return;
+          if (!isDimensionStroke(stroke) || !value) return;
           const point = getDimensionCanvasPoint(stroke, width, height);
           // Keep measurement text proportional to the exported image. A fixed 24 px
           // ceiling made the values practically disappear on Full HD and 4K files.
@@ -9389,8 +9431,10 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       function redraw() {
         const size = getCanvasDrawSize();
         ctx.clearRect(0, 0, size.width, size.height);
-        strokes.forEach((stroke, index) => drawStroke(index === editedArrow?.index && activeStroke ? activeStroke : stroke));
-        if (activeStroke && !editedArrow) drawStroke(activeStroke);
+        if (selectedDimensionStrokeIndex === null) projectDimensionHighlight.setAttribute('hidden','');
+        strokes.forEach((stroke, index) => drawStroke(index === editedShape?.index && activeStroke ? activeStroke : stroke));
+        if (activeStroke && !editedShape) drawStroke(activeStroke);
+        if (editedShape?.kind === 'tip' && activeStroke?.dimension) positionDimensionLabels();
       }
 
       function showSaveToast(message = 'Proiect salvat cu succes') {
@@ -9443,21 +9487,26 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           }
         }
         if (fullscreenDimensionBtn) {
-          const dimensionAvailable = Boolean(sourceImage)
-            && activeTool === 'draw'
-            && activeDrawMode === 'line'
-            && !lineDashed
-            && !isErasing;
+          const dimensionAvailable = Boolean(sourceImage) && canUseProjectDimension();
+          const dimensionActive = dimensionAvailable && isDimensionModeForTool();
           fullscreenDimensionBtn.hidden = !dimensionAvailable;
           fullscreenDimensionBtn.disabled = !dimensionAvailable;
-          fullscreenDimensionBtn.classList.toggle('active', dimensionAvailable && dimensionModeEnabled);
-          fullscreenDimensionBtn.setAttribute('aria-pressed', dimensionAvailable && dimensionModeEnabled ? 'true' : 'false');
+          fullscreenDimensionBtn.classList.toggle('active', dimensionActive);
+          fullscreenDimensionBtn.setAttribute('aria-pressed', String(dimensionActive));
+          const kind = activeDrawMode === 'arrow' ? 'săgeată' : 'linie';
+          fullscreenDimensionBtn.setAttribute('aria-label', `Activează dimensiunea pentru ${kind}`);
+          fullscreenDimensionBtn.title = `Dimensiune ${kind}`;
         }
         if (fullscreenEraserBtn) {
           const eraserActive = isErasing;
           fullscreenEraserBtn.classList.toggle('active', eraserActive);
           fullscreenEraserBtn.setAttribute('aria-pressed', eraserActive ? 'true' : 'false');
         }
+        const newShapeAvailable = Boolean(sourceImage) && activeTool === 'draw' && !isErasing && (activeDrawMode === 'square' || activeDrawMode === 'circle');
+        fullscreenNewShapeBtn.hidden = !newShapeAvailable;
+        fullscreenNewShapeBtn.disabled = !newShapeAvailable;
+        fullscreenNewShapeBtn.setAttribute('aria-pressed', String(newShapeAvailable && forceNewProjectShape));
+        fullscreenNewShapeBtn.classList.toggle('active', newShapeAvailable && forceNewProjectShape);
         for (const [mode, {button}] of projectShapeTools) {
           const selected = activeTool === 'draw' && !isErasing && activeDrawMode === mode;
           button.classList.toggle('active', selected);
@@ -9493,6 +9542,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         });
         if (fullscreenColorPickerControl) {
           fullscreenColorPickerControl.classList.toggle('is-preset-color', matchesPresetColor);
+          fullscreenColorPickerControl.style.setProperty('--project-current-color',brushColor);
         }
         if (fullscreenUndoBtn) {
           fullscreenUndoBtn.disabled = !sourceImage || strokes.length === 0;
@@ -9526,7 +9576,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       }
 
       function ensureLineDimension(stroke) {
-        if (!stroke || stroke.type !== 'line' || stroke.eraser || !Array.isArray(stroke.points) || stroke.points.length < 2) return null;
+        if (!isDimensionStroke(stroke) || stroke.eraser) return null;
         if (!stroke.dimension || typeof stroke.dimension !== 'object') {
           const firstPoint = stroke.points[0];
           const lastPoint = stroke.points[stroke.points.length - 1];
@@ -9551,7 +9601,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         let nearest = null;
         let nearestDistance = Infinity;
         strokes.forEach((stroke, index) => {
-          if (!stroke || stroke.type !== 'line' || stroke.eraser || !Array.isArray(stroke.points) || stroke.points.length < 2) return;
+          if (!isDimensionStroke(stroke) || stroke.eraser) return;
           const first = stroke.points[0];
           const last = stroke.points[stroke.points.length - 1];
           const ax = first.x * rect.width;
@@ -9844,7 +9894,8 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       function resetDrawingHistory() {
         drawingUndoStack = [];
         redoStack = [];
-        editedArrow = null;
+        editedShape = null;
+        forceNewProjectShape = false;
       }
 
       function findArrowTip(point) {
@@ -9860,13 +9911,45 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         return best;
       }
 
+      function findMovableProjectShape(point, mode) {
+        const rect = canvas.getBoundingClientRect();
+        if (!rect.width || !rect.height) return -1;
+        const px = point.x * rect.width, py = point.y * rect.height;
+        // Prefer the topmost shape containing the pointer. A little tolerance
+        // around its contour makes the Pencil grab reliable.
+        for (let i = strokes.length - 1; i >= 0; i--) {
+          const stroke = strokes[i];
+          if (!stroke || stroke.type !== mode || stroke.eraser || !Array.isArray(stroke.points) || stroke.points.length < 2) continue;
+          const [a,b] = stroke.points;
+          const minX = Math.min(a.x,b.x)*rect.width, maxX = Math.max(a.x,b.x)*rect.width;
+          const minY = Math.min(a.y,b.y)*rect.height, maxY = Math.max(a.y,b.y)*rect.height;
+          const margin = Math.max(8, Math.min(14, (Number(stroke.size)||3)*2));
+          if (mode === 'square') {
+            if (px >= minX-margin && px <= maxX+margin && py >= minY-margin && py <= maxY+margin) return i;
+          } else {
+            const rx=(maxX-minX)/2, ry=(maxY-minY)/2;
+            if (((px-(minX+maxX)/2)/(rx+margin))**2 + ((py-(minY+maxY)/2)/(ry+margin))**2 <= 1) return i;
+          }
+        }
+        return -1;
+      }
+
       function updateProjectShapeEndpoint(point) {
         if (!activeStroke || !isProjectShapeMode(activeStroke.type)) return;
+        if (editedShape?.kind === 'move') {
+          const original = editedShape.originalPoints;
+          const minX = Math.min(...original.map(p => p.x)), maxX = Math.max(...original.map(p => p.x));
+          const minY = Math.min(...original.map(p => p.y)), maxY = Math.max(...original.map(p => p.y));
+          const dx = clamp(point.x-editedShape.grab.x, -minX, 1-maxX);
+          const dy = clamp(point.y-editedShape.grab.y, -minY, 1-maxY);
+          activeStroke.points = original.map(p => ({x:clamp(p.x+dx,0,1), y:clamp(p.y+dy,0,1)}));
+          return;
+        }
         const start = activeStroke.points[0];
         if (activeStroke.type === 'arrow') {
-          activeStroke.points[1] = editedArrow ? {
-            x: clamp(point.x + editedArrow.offset.x, 0, 1),
-            y: clamp(point.y + editedArrow.offset.y, 0, 1)
+          activeStroke.points[1] = editedShape?.kind === 'tip' ? {
+            x: clamp(point.x + editedShape.offset.x, 0, 1),
+            y: clamp(point.y + editedShape.offset.y, 0, 1)
           } : point;
           return;
         }
@@ -9886,15 +9969,23 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         const [a,b] = stroke.points;
         const rect = canvas.getBoundingClientRect();
         if (!a || !b || Math.hypot((a.x-b.x)*rect.width,(a.y-b.y)*rect.height) < 3) return false;
-        if (editedArrow) {
-          const index = editedArrow.index, original = strokes[index];
-          if (!original || original.type !== 'arrow') return false;
-          const oldTip = original.points[1];
-          if (Math.hypot((oldTip.x-b.x)*rect.width,(oldTip.y-b.y)*rect.height) < .75) return false;
+        if (editedShape) {
+          const index = editedShape.index, original = strokes[index];
+          if (!original || original.type !== stroke.type) return false;
+          const moved = original.points.some((point,i) => Math.hypot((point.x-stroke.points[i].x)*rect.width,(point.y-stroke.points[i].y)*rect.height) >= .75);
+          const attachDimension = stroke.type === 'arrow' && isDimensionModeForTool('arrow') && !stroke.dimension;
+          if (!moved && !attachDimension) return false;
+          if (attachDimension) ensureLineDimension(stroke);
           drawingUndoStack.push({kind:'replace', index, before:original, after:stroke});
           strokes[index] = stroke;
           redoStack = [];
-        } else recordDrawingAppend(stroke);
+          if (stroke.dimension) selectedDimensionStrokeIndex = index;
+        } else {
+          if (stroke.type === 'arrow' && isDimensionModeForTool('arrow')) ensureLineDimension(stroke);
+          recordDrawingAppend(stroke);
+          if (stroke.dimension) selectedDimensionStrokeIndex = strokes.length - 1;
+          forceNewProjectShape = false;
+        }
         return true;
       }
 
@@ -9927,12 +10018,16 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         const startPoint = pointFromEvent(event);
         if (!startPoint) return;
         if (isProjectShapeMode(activeDrawMode)) {
-          const index = activeDrawMode === 'arrow' ? findArrowTip(startPoint) : -1;
-          editedArrow = null;
+          const index = forceNewProjectShape ? -1 : (activeDrawMode === 'arrow' ? findArrowTip(startPoint) : findMovableProjectShape(startPoint, activeDrawMode));
+          editedShape = null;
           if (index >= 0) {
-            const arrow = strokes[index], tip = arrow.points[1];
-            editedArrow = {index, offset: {x:tip.x-startPoint.x,y:tip.y-startPoint.y}};
-            activeStroke = {...arrow, points: arrow.points.map(point => ({...point}))};
+            const shape = strokes[index], tip = shape.points[1];
+            const originalPoints = shape.points.map(point => ({...point}));
+            editedShape = activeDrawMode === 'arrow'
+              ? {index, kind:'tip', offset:{x:tip.x-startPoint.x,y:tip.y-startPoint.y}}
+              : {index, kind:'move', grab:startPoint, originalPoints};
+            activeStroke = {...shape, points:originalPoints.map(point => ({...point}))};
+            if (shape.dimension) activeStroke.dimension = {...shape.dimension};
           } else {
             activeStroke = {points:[startPoint,startPoint], color:brushColor, size:brushSize, eraser:false, type:activeDrawMode};
           }
@@ -10086,7 +10181,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
             ? commitProjectShape(activeStroke)
             : (recordDrawingAppend(activeStroke), true);
           activeStroke = null;
-          editedArrow = null;
+          editedShape = null;
           pendingStrokePoints = [];
           redraw();
           if (changed) {
@@ -10254,7 +10349,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         fullscreenToolbarToggle.setAttribute('aria-expanded', String(floatingToolbarOpen));
         fullscreenToolbarToggle.setAttribute('aria-label', floatingToolbarOpen ? 'Ascunde instrumentele de desen' : 'Afișează instrumentele de desen');
         fullscreenToolbarToggle.title = floatingToolbarOpen ? 'Ascunde instrumentele de desen' : 'Instrumente desen';
-        if (!floatingToolbarOpen) closeDrawingSizePanel();
+        if (!floatingToolbarOpen) { closeDrawingSizePanel(); closeProjectColorPanel(); }
         if (floatingToolbarOpen) {
           requestAnimationFrame(() => {
             if (fullscreenDrawingToolbar && !fullscreenDrawingToolbar.hidden) {
@@ -10262,6 +10357,65 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
             }
           });
         }
+      }
+
+      function colorHexToHSV(hex) {
+        const [r,g,b] = [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);
+        const max=Math.max(r,g,b), min=Math.min(r,g,b), d=max-min;
+        let h=0;
+        if(d) {
+          if(max===r) h=(g-b)/d;
+          else if(max===g) h=(b-r)/d+2;
+          else h=(r-g)/d+4;
+          h=(h*60+360)%360;
+        }
+        return {h,s:max?d/max:0,v:max};
+      }
+
+      function colorHSVToHex({h,s,v}) {
+        const c=v*s, x=c*(1-Math.abs((h/60)%2-1)), m=v-c;
+        const rgb=h<60?[c,x,0]:h<120?[x,c,0]:h<180?[0,c,x]:h<240?[0,x,c]:h<300?[x,0,c]:[c,0,x];
+        return '#'+rgb.map(n=>Math.round((n+m)*255).toString(16).padStart(2,'0')).join('').toUpperCase();
+      }
+
+      function syncProjectColorPanel({ preserveHex = false } = {}) {
+        const {h,s,v}=draftColorHSV;
+        const hex=colorHSVToHex(draftColorHSV);
+        fullscreenColorSurface.style.setProperty('--project-pick-hue',`${h}deg`);
+        const marker=fullscreenColorSurface.firstElementChild;
+        marker.style.left=`${s*100}%`;
+        marker.style.top=`${(1-v)*100}%`;
+        fullscreenColorSurface.setAttribute('aria-valuenow',String(Math.round(s*100)));
+        fullscreenColorSurface.setAttribute('aria-valuetext',`Saturație ${Math.round(s*100)}%, luminozitate ${Math.round(v*100)}%`);
+        fullscreenColorHue.value=String(Math.round(h)%360);
+        fullscreenColorPreview.style.backgroundColor=hex;
+        if (!preserveHex) {
+          fullscreenColorHex.value=hex;
+          fullscreenColorHex.removeAttribute('aria-invalid');
+          fullscreenApplyCustomColor.disabled=false;
+        }
+      }
+
+      function closeProjectColorPanel() {
+        fullscreenColorPanel.hidden=true;
+        fullscreenColorPickerControl.setAttribute('aria-expanded','false');
+      }
+
+      function toggleProjectColorPanel() {
+        if (!fullscreenColorPanel.hidden) { closeProjectColorPanel(); return; }
+        closeDrawingSizePanel();
+        draftColorHSV=colorHexToHSV(/^#[0-9a-f]{6}$/i.test(brushColor)?brushColor:'#000000');
+        syncProjectColorPanel();
+        fullscreenColorPanel.hidden=false;
+        fullscreenColorPickerControl.setAttribute('aria-expanded','true');
+      }
+
+      function sampleProjectColorSurface(event) {
+        const rect=fullscreenColorSurface.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        draftColorHSV.s=clamp((event.clientX-rect.left)/rect.width,0,1);
+        draftColorHSV.v=1-clamp((event.clientY-rect.top)/rect.height,0,1);
+        syncProjectColorPanel();
       }
 
       function closeDrawingSizePanel() {
@@ -10273,6 +10427,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       function toggleDrawingSizePanel() {
         if (!fullscreenBrushSizePanel || !fullscreenBrushSizeTrigger || fullscreenBrushSizeTrigger.disabled) return;
         const willOpen = fullscreenBrushSizePanel.hidden;
+        if (willOpen) closeProjectColorPanel();
         fullscreenBrushSizePanel.hidden = !willOpen;
         fullscreenBrushSizeTrigger.setAttribute('aria-expanded', String(willOpen));
         if (willOpen) {
@@ -11137,8 +11292,14 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
             imageY = ay + t * dy + (dx / length) * offsetPx;
           }
         }
-        const leftPx = frame.imageOffsetX + imageX;
-        const topPx = frame.imageOffsetY + imageY;
+        let leftPx = frame.imageOffsetX + imageX;
+        let topPx = frame.imageOffsetY + imageY;
+        if (!element.classList.contains('is-committed') && element.offsetWidth && element.offsetHeight) {
+          const sx=frame.stageRect.width/Math.max(1,stage.clientWidth),sy=frame.stageRect.height/Math.max(1,stage.clientHeight);
+          const halfW=element.offsetWidth*sx/2+4,halfH=element.offsetHeight*sy/2+4;
+          leftPx=clamp(leftPx, Math.min(halfW,frame.stageRect.width/2), Math.max(frame.stageRect.width-halfW,frame.stageRect.width/2));
+          topPx=clamp(topPx, Math.min(halfH,frame.stageRect.height/2), Math.max(frame.stageRect.height-halfH,frame.stageRect.height/2));
+        }
         element.style.left = `${(leftPx / frame.stageRect.width) * 100}%`;
         element.style.top = `${(topPx / frame.stageRect.height) * 100}%`;
       }
@@ -11157,9 +11318,35 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         dimensionLayer.querySelectorAll('.dimension-label input').forEach(readDimensionInput);
       }
 
+      function syncProjectDimensionHighlight() {
+        const svg = projectDimensionHighlight;
+        const stroke = selectedDimensionStrokeIndex !== null ? strokes[selectedDimensionStrokeIndex] : null;
+        const width = canvas.clientWidth, height = canvas.clientHeight;
+        const show = Boolean(sourceImage && !stage.hidden && isDimensionStroke(stroke) && stroke.dimension && width && height);
+        svg.toggleAttribute('hidden', !show);
+        dimensionLayer.querySelectorAll('.dimension-label').forEach(label => {
+          label.classList.toggle('is-selected', Number(label.dataset.strokeIndex) === selectedDimensionStrokeIndex);
+        });
+        if (!show) return;
+        const [a,b] = stroke.points;
+        const x1=a.x*width,y1=a.y*height,x2=b.x*width,y2=b.y*height;
+        let path = `M ${x1} ${y1} L ${x2} ${y2}`;
+        if(stroke.type === 'arrow'){
+          const dx=x2-x1,dy=y2-y1,angle=Math.atan2(dy,dx);
+          const head=Math.min(Math.hypot(dx,dy)*.45,Math.max(getRenderStrokeSize(Number(stroke.size)||3)*4,Math.min(width,height)*.019));
+          path += ` M ${x2-head*Math.cos(angle-Math.PI/6)} ${y2-head*Math.sin(angle-Math.PI/6)} L ${x2} ${y2} L ${x2-head*Math.cos(angle+Math.PI/6)} ${y2-head*Math.sin(angle+Math.PI/6)}`;
+        }
+        svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+        Object.assign(svg.style,{left:`${canvas.offsetLeft}px`,top:`${canvas.offsetTop}px`,width:`${width}px`,height:`${height}px`});
+        svg.querySelector('path').setAttribute('d',path);
+        const circles=svg.querySelectorAll('circle');
+        [[x1,y1],[x2,y2]].forEach(([x,y],i)=>{circles[i].setAttribute('cx',x);circles[i].setAttribute('cy',y);circles[i].setAttribute('r',4/Math.max(1,zoomLevel));});
+      }
+
       function openDimensionEditor(index) {
         if (!strokes[index]?.dimension) return;
         readPendingDimensionInputs();
+        selectedDimensionStrokeIndex = index;
         dimensionEditingIndex = index;
         renderDimensions();
         const editor = dimensionLayer.querySelector(`.dimension-label[data-stroke-index="${index}"] input`);
@@ -11177,9 +11364,9 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         const dimensions = strokes
           .map((stroke, index) => ({ stroke, index, dimension: stroke?.dimension }))
           .filter((entry) => {
-            if (entry.stroke?.type !== 'line' || !entry.dimension || typeof entry.dimension !== 'object') return false;
+            if (!isDimensionStroke(entry.stroke) || !entry.dimension || typeof entry.dimension !== 'object') return false;
             const value = typeof entry.dimension.value === 'string' ? entry.dimension.value.trim() : '';
-            return Boolean(value) || (dimensionModeEnabled && entry.index === selectedDimensionStrokeIndex);
+            return Boolean(value) || entry.index === selectedDimensionStrokeIndex;
           });
         dimensionLayer.hidden = !dimensions.length;
         const frame = getActiveImageFrame();
@@ -11212,7 +11399,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
             input.style.color = typeof stroke.color === 'string' ? stroke.color : '#294c6d';
             input.value = typeof dimension.value === 'string' ? dimension.value : '';
             input.placeholder = 'Dimensiune';
-            input.setAttribute('aria-label', 'Dimensiunea liniei');
+            input.setAttribute('aria-label', stroke.type === 'arrow' ? 'Dimensiunea săgeții' : 'Dimensiunea liniei');
             input.autocomplete = 'off';
             input.autocapitalize = 'off';
             input.enterKeyHint = 'done';
@@ -11223,9 +11410,13 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
             input.addEventListener('click', (event) => event.stopPropagation());
             input.addEventListener('focus', () => {
               dimensionEditingIndex = index;
+              selectedDimensionStrokeIndex = index;
+              syncProjectDimensionHighlight();
             });
             input.addEventListener('input', () => {
-              if (input.value.trim() && input.value.trim() !== dimension.value) scheduleSave();
+              // Store each non-empty value in memory now, rather than relying on
+              // a later blur (which iPad can omit when the app is suspended).
+              readDimensionInput(input);
             });
             const commitDimensionValue = () => {
               if (rebuildingDimensionInput || strokes[index] !== stroke) return;
@@ -11277,9 +11468,11 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           }
           label.addEventListener('touchstart', (event) => event.stopPropagation(), { passive: true });
           label.addEventListener('pointerdown', (event) => {
-            if (event.target?.closest?.('input, button') || event.detail > 1 || (event.button !== undefined && event.button !== 0)) return;
+            if (event.target?.closest?.('input, button') || event.isPrimary === false || isDrawing || event.detail > 1 || (event.button !== undefined && event.button !== 0)) return;
             event.preventDefault();
             event.stopPropagation();
+            selectedDimensionStrokeIndex = index;
+            syncProjectDimensionHighlight();
             const dragFrame = getActiveImageFrame();
             dimensionDragState = {
               pointerId: event.pointerId,
@@ -11294,22 +11487,26 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
             };
             label.setPointerCapture(event.pointerId);
             window.addEventListener('pointermove', updateDimensionDrag, { passive: false });
-            window.addEventListener('pointerup', stopDimensionDrag, { once: true, passive: false });
-            window.addEventListener('pointercancel', stopDimensionDrag, { once: true, passive: false });
+            window.addEventListener('pointerup', stopDimensionDrag, { passive: false });
+            window.addEventListener('pointercancel', stopDimensionDrag, { passive: false });
           });
           dimensionLayer.appendChild(label);
         });
         existingLabels.forEach((label) => label.remove());
         rebuildingDimensionInput = false;
+        positionDimensionLabels(frame);
+        syncProjectDimensionHighlight();
       }
 
       function positionDimensionLabels(frame = getActiveImageFrame()) {
         if (!dimensionLayer || !frame) return;
         dimensionLayer.querySelectorAll('.dimension-label').forEach((label) => {
           const index = Number(label.dataset.strokeIndex);
-          const dimension = Number.isInteger(index) ? strokes[index]?.dimension : null;
-          if (dimension) positionDimensionElement(label, dimension, frame, strokes[index]);
+          const stroke = index === editedShape?.index && activeStroke ? activeStroke : strokes[index];
+          const dimension = Number.isInteger(index) ? stroke?.dimension : null;
+          if (dimension) positionDimensionElement(label, dimension, frame, stroke);
         });
+        syncProjectDimensionHighlight();
       }
 
       function updateDimensionDrag(event) {
@@ -12409,6 +12606,51 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         setFloatingToolbarOpen(!floatingToolbarOpen);
       });
       window.addEventListener('pointerdown', handleFloatingToolbarOutsidePointerDown);
+      fullscreenColorPickerControl.addEventListener('click',toggleProjectColorPanel);
+      document.getElementById('fullscreenColorClose').addEventListener('click',closeProjectColorPanel);
+      fullscreenColorSurface.addEventListener('pointerdown',event=>{
+        if(event.isPrimary===false || (event.pointerType==='mouse'&&event.button!==0))return;
+        event.preventDefault();
+        fullscreenColorSurface.setPointerCapture(event.pointerId);
+        sampleProjectColorSurface(event);
+      });
+      fullscreenColorSurface.addEventListener('pointermove',event=>{
+        if(!fullscreenColorSurface.hasPointerCapture(event.pointerId))return;
+        event.preventDefault();sampleProjectColorSurface(event);
+      });
+      fullscreenColorSurface.addEventListener('pointerup',event=>releasePointerCapture(fullscreenColorSurface,event.pointerId));
+      fullscreenColorSurface.addEventListener('pointercancel',event=>releasePointerCapture(fullscreenColorSurface,event.pointerId));
+      fullscreenColorSurface.addEventListener('keydown',event=>{
+        const delta=event.shiftKey?.1:.025;
+        if(event.key==='ArrowLeft')draftColorHSV.s=clamp(draftColorHSV.s-delta,0,1);
+        else if(event.key==='ArrowRight')draftColorHSV.s=clamp(draftColorHSV.s+delta,0,1);
+        else if(event.key==='ArrowUp')draftColorHSV.v=clamp(draftColorHSV.v+delta,0,1);
+        else if(event.key==='ArrowDown')draftColorHSV.v=clamp(draftColorHSV.v-delta,0,1);
+        else return;
+        event.preventDefault();syncProjectColorPanel();
+      });
+      fullscreenColorHue.addEventListener('input',()=>{draftColorHSV.h=Number(fullscreenColorHue.value);syncProjectColorPanel();});
+      fullscreenColorHex.addEventListener('input',()=>{
+        const entered=fullscreenColorHex.value.trim().replace(/^#/,'');
+        const valid=/^[0-9a-f]{6}$/i.test(entered)||/^[0-9a-f]{3}$/i.test(entered);
+        if(valid)fullscreenColorHex.removeAttribute('aria-invalid');else fullscreenColorHex.setAttribute('aria-invalid','true');
+        fullscreenApplyCustomColor.disabled=!valid;
+        if(valid){
+          const full=entered.length===3?Array.from(entered,c=>c+c).join(''):entered;
+          draftColorHSV=colorHexToHSV('#'+full);
+          syncProjectColorPanel({preserveHex:true});
+        }
+      });
+      fullscreenColorHex.addEventListener('keydown',event=>{if(event.key==='Enter'&&!fullscreenApplyCustomColor.disabled){event.preventDefault();fullscreenApplyCustomColor.click();}});
+      fullscreenApplyCustomColor.addEventListener('click',()=>{
+        if(fullscreenApplyCustomColor.disabled)return;
+        fullscreenColorPicker.value=colorHSVToHex(draftColorHSV).toLowerCase();
+        fullscreenColorPicker.dispatchEvent(new Event('input',{bubbles:true}));
+        closeProjectColorPanel();
+      });
+      window.addEventListener('pointerdown',event=>{
+        if(!fullscreenColorPanel.hidden&&!fullscreenColorPanel.contains(event.target)&&!fullscreenColorPickerControl.contains(event.target))closeProjectColorPanel();
+      });
       fullscreenColorPicker.addEventListener('input', (event) => {
         brushColor = event.target.value;
         isErasing = false;
@@ -12471,13 +12713,19 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       }
       if (fullscreenDimensionBtn) {
         fullscreenDimensionBtn.addEventListener('click', () => {
-          if (activeTool !== 'draw' || activeDrawMode !== 'line' || lineDashed || isErasing) return;
-          dimensionModeEnabled = !dimensionModeEnabled;
+          if (!canUseProjectDimension()) return;
+          if (activeDrawMode === 'arrow') arrowDimensionModeEnabled = !arrowDimensionModeEnabled;
+          else dimensionModeEnabled = !dimensionModeEnabled;
           applyCurrentBrushSettings();
           syncBrushControls();
           scheduleSave();
         });
       }
+      fullscreenNewShapeBtn.addEventListener('click', () => {
+        if (activeDrawMode !== 'square' && activeDrawMode !== 'circle') return;
+        forceNewProjectShape = !forceNewProjectShape;
+        syncBrushControls();
+      });
       for (const [mode, {button}] of projectShapeTools) {
         button.addEventListener('click', () => {
           setActiveDrawMode(mode);
@@ -12616,7 +12864,10 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           return;
         }
         if (!fullscreenMode) return;
-        if (event.key === 'Tab' && fullscreenTopBar.hidden) {
+        if (event.key === 'Escape' && !fullscreenColorPanel.hidden) {
+          event.preventDefault(); closeProjectColorPanel(); return;
+        }
+        if (event.key === 'Tab' && fullscreenTopBar.hidden && !floatingToolbarOpen) {
           event.preventDefault();
           setFullscreenControlsVisible(true);
           fullscreenToolbarToggle.focus({ preventScroll: true });
@@ -14329,7 +14580,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
 <link rel="stylesheet" href="./app-safe-area.css?v=1.26.7">
 <link rel="stylesheet" href="./notes/toolbar-layout.css?v=1.29.16">
 <link rel="stylesheet" href="./notes/text-selection.css?v=1.29.7">
-  <link rel="stylesheet" href="./fullscreen-editor.css?v=1.29.16">
+  <link rel="stylesheet" href="./fullscreen-editor.css?v=1.29.17">
 </body>
 </html>
 
