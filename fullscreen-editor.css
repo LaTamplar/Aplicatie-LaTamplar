@@ -1,6 +1,6 @@
 /* Project drawing: one restrained floating palette, without changing canvas geometry. */
 body.fullscreen-mode #fullscreenDrawingToolbar {
-  width: min(584px, calc(var(--app-safe-width) - 24px));
+  width: min(500px, calc(var(--app-safe-width) - 24px));
   max-width: calc(var(--app-safe-width) - 24px);
   transform: none;
   transition: opacity .12s ease;
@@ -12,7 +12,7 @@ body.fullscreen-mode #fullscreenDrawingToolbar .fullscreen-drawing-toolbar-shell
   width: 100%;
   min-height: 0;
   max-width: none;
-  padding: 10px;
+  padding: 8px;
   overflow: visible;
   border: 1px solid #536477;
   border-radius: 20px;
@@ -24,10 +24,10 @@ body.fullscreen-mode #fullscreenDrawingToolbar .fullscreen-drawing-toolbar-shell
 }
 body.fullscreen-mode #fullscreenDrawingToolbar .drawing-toolbar-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 154px;
-  grid-template-areas: "edit size" "shapes shapes" "color actions";
+  grid-template-columns: minmax(0, 1fr) 120px 44px;
+  grid-template-areas: "edit edit edit" "color size actions";
   width: 100%;
-  gap: 8px 12px;
+  gap: 5px 8px;
 }
 body.fullscreen-mode #fullscreenDrawingToolbar .drawing-tool-group {
   min-width: 0;
@@ -41,28 +41,13 @@ body.fullscreen-mode #fullscreenDrawingToolbar .drawing-tool-group {
   box-shadow: none;
 }
 body.fullscreen-mode #fullscreenDrawingToolbar .drawing-tool-group::before { display: none; }
-body.fullscreen-mode #fullscreenDrawingToolbar .edit-group { grid-area: edit; }
-body.fullscreen-mode #fullscreenDrawingToolbar .shape-group {
-  grid-area: shapes;
-  justify-content: flex-start;
-  align-items: center;
-  border-top: 1px solid #ffffff16;
-  padding-top: 6px;
-}
-body.fullscreen-mode #fullscreenDrawingToolbar .shape-group .drawing-tool-group-row { flex: 1; }
-body.fullscreen-mode #fullscreenDrawingToolbar .shape-group .drawing-tool-button {
-  flex: 1 1 0;
-  flex-direction: row;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  height: 44px;
-  min-height: 44px;
-  padding: 8px;
-  border: 1px solid #ffffff16;
-}
-body.fullscreen-mode #fullscreenDrawingToolbar .shape-group .drawing-tool-button.active { border-color: #7ba4ca; }
-body.fullscreen-mode #fullscreenDrawingToolbar .shape-group .drawing-tool-button::after { font-size: 11px; line-height: 14px; }
+body.fullscreen-mode #fullscreenDrawingToolbar .edit-group { grid-area: edit; justify-content: center; }
+body.fullscreen-mode #fullscreenDrawingToolbar .edit-group .drawing-tool-group-row { width: 100%; justify-content: center; flex-wrap: wrap; gap: 2px; }
+body.fullscreen-mode #fullscreenDrawingToolbar .edit-group .drawing-tool-button { flex: 1 0 44px; width: 44px; max-width: 56px; min-width: 44px; }
+/* The dimension unit is the longest label and has a slightly wider target. */
+body.fullscreen-mode #fullscreenDrawingToolbar .edit-group #fullscreenDimensionBtn { flex-basis: 58px; width: 58px; min-width: 58px; max-width: 64px; }
+body.fullscreen-mode #fullscreenDrawingToolbar .edit-group #fullscreenDimensionBtn svg { position: static; inset: auto; width: 19px; height: 19px; }
+body.fullscreen-mode #fullscreenDrawingToolbar .edit-group #fullscreenDimensionBtn::after { font-size: 9px; line-height: 12px; }
 body.fullscreen-mode .fullscreen-toolbar-toggle[data-active-drawing-tool="square"] .toolbar-toggle-preview,
 body.fullscreen-mode .fullscreen-toolbar-toggle[data-active-drawing-tool="circle"] .toolbar-toggle-preview,
 body.fullscreen-mode .fullscreen-toolbar-toggle[data-active-drawing-tool="arrow"] .toolbar-toggle-preview,
@@ -70,8 +55,8 @@ body.fullscreen-mode .fullscreen-toolbar-toggle[data-active-drawing-tool="square
 body.fullscreen-mode .fullscreen-toolbar-toggle[data-active-drawing-tool="circle"] .toolbar-toggle-preview-circle,
 body.fullscreen-mode .fullscreen-toolbar-toggle[data-active-drawing-tool="arrow"] .toolbar-toggle-preview-arrow { display: block; }
 body.fullscreen-mode #fullscreenDrawingToolbar .size-group { grid-area: size; position: static; }
-body.fullscreen-mode #fullscreenDrawingToolbar .color-group { grid-area: color; border-top: 1px solid #ffffff16; padding-top: 8px; }
-body.fullscreen-mode #fullscreenDrawingToolbar .actions-group { grid-area: actions; border-top: 1px solid #ffffff16; padding-top: 8px; }
+body.fullscreen-mode #fullscreenDrawingToolbar .color-group { grid-area: color; border-top: 1px solid #ffffff16; padding-top: 5px; }
+body.fullscreen-mode #fullscreenDrawingToolbar .actions-group { grid-area: actions; border-top: 1px solid #ffffff16; padding-top: 5px; }
 body.fullscreen-mode #fullscreenDrawingToolbar .drawing-tool-group-row { gap: 4px; min-height: 44px; }
 body.fullscreen-mode #fullscreenDrawingToolbar .edit-group > .tool-label { display: none; }
 body.fullscreen-mode #fullscreenDrawingToolbar .tool-label {
@@ -93,8 +78,8 @@ body.fullscreen-mode #fullscreenDrawingToolbar .drawing-tool-button {
   box-sizing: border-box;
   width: 48px;
   min-width: 48px;
-  height: 52px;
-  min-height: 52px;
+  height: 48px;
+  min-height: 48px;
   margin: 0;
   padding: 7px 2px 4px;
   border: 1px solid transparent;
@@ -117,9 +102,9 @@ body.fullscreen-mode #fullscreenDrawingToolbar .drawing-tool-button::after {
   border: 0;
   border-radius: 0;
   background: none;
-  font-size: 8px;
+  font-size: 10px;
   font-weight: 600;
-  line-height: 11px;
+  line-height: 12px;
   text-transform: none;
   letter-spacing: 0;
   transform: none;
@@ -180,10 +165,10 @@ body.fullscreen-mode #fullscreenDrawingToolbar #fullscreenColorPicker {
   background: transparent;
   box-shadow: none;
 }
-body.fullscreen-mode #fullscreenDrawingToolbar .size-group { flex-direction: column; align-items: stretch; justify-content: center; gap: 2px; padding-left: 10px; border-left: 1px solid #ffffff16; }
-body.fullscreen-mode #fullscreenDrawingToolbar .size-group > .tool-label { font-size: 8px; }
+body.fullscreen-mode #fullscreenDrawingToolbar .size-group { flex-direction: row; align-items: center; justify-content: center; gap: 0; padding-top: 5px; border-top: 1px solid #ffffff16; }
+body.fullscreen-mode #fullscreenDrawingToolbar .size-group > .tool-label { display: none; }
 body.fullscreen-mode #fullscreenDrawingToolbar #fullscreenBrushSizeTrigger {
-  width: 142px;
+  width: 116px;
   min-width: 0;
   height: 44px;
   min-height: 44px;
@@ -198,7 +183,7 @@ body.fullscreen-mode #fullscreenDrawingToolbar #fullscreenBrushSizeTrigger {
 body.fullscreen-mode #fullscreenDrawingToolbar #fullscreenBrushSizeValue { padding: 0; min-width: 28px; color: inherit; background: none; font-size: 11px; border: 0; }
 body.fullscreen-mode #fullscreenDrawingToolbar .drawing-size-trigger-line { width: 36px; }
 body.fullscreen-mode #fullscreenDrawingToolbar .actions-group { justify-content: flex-end; gap: 8px; }
-body.fullscreen-mode #fullscreenDrawingToolbar .actions-group > .tool-label { font-size: 9px; letter-spacing: 0; text-transform: none; }
+body.fullscreen-mode #fullscreenDrawingToolbar .actions-group > .tool-label { display: none; }
 body.fullscreen-mode #fullscreenDrawingToolbar .actions-group .drawing-tool-group-row { margin: 0; }
 body.fullscreen-mode #fullscreenDrawingToolbar .drawing-tool-button.danger {
   width: 44px;
@@ -224,22 +209,17 @@ body.fullscreen-mode #fullscreenDrawingToolbar #fullscreenBrushSizePanel {
   overflow: auto;
 }
 body.fullscreen-mode #fullscreenDrawingToolbar #fullscreenBrushSizePanel::before { display: none; }
-@media (max-width: 620px) {
-  body.fullscreen-mode #fullscreenDrawingToolbar { width: min(368px, calc(var(--app-safe-width) - 24px)); }
+@media (max-width: 580px) {
+  body.fullscreen-mode #fullscreenDrawingToolbar { width: min(388px, calc(var(--app-safe-width) - 16px)); }
   body.fullscreen-mode #fullscreenDrawingToolbar .drawing-toolbar-row {
-    grid-template-columns: minmax(0, 1fr) 48px;
-    grid-template-areas: "edit edit" "shapes shapes" "color color" "size actions";
-    gap: 8px;
+    grid-template-columns: minmax(0, 1fr) 44px;
+    grid-template-areas: "edit edit" "color color" "size actions";
+    gap: 5px;
   }
-  body.fullscreen-mode #fullscreenDrawingToolbar .edit-group { justify-content: center; }
-  body.fullscreen-mode #fullscreenDrawingToolbar .shape-group > .tool-label { display: none; }
-  body.fullscreen-mode #fullscreenDrawingToolbar .shape-group .drawing-tool-button { padding: 5px; gap: 4px; }
-  body.fullscreen-mode #fullscreenDrawingToolbar .edit-group .drawing-tool-group-row { gap: 0; }
-  body.fullscreen-mode #fullscreenDrawingToolbar .drawing-tool-button { width: 44px; min-width: 44px; }
+  body.fullscreen-mode #fullscreenDrawingToolbar .edit-group .drawing-tool-group-row { justify-content: center; }
   body.fullscreen-mode #fullscreenDrawingToolbar .color-group { justify-content: center; }
-  body.fullscreen-mode #fullscreenDrawingToolbar .size-group { flex-direction: row; align-items: center; justify-content: flex-start; padding: 0; border: 0; gap: 10px; }
+  body.fullscreen-mode #fullscreenDrawingToolbar .size-group { justify-content: flex-start; }
   body.fullscreen-mode #fullscreenDrawingToolbar .actions-group { padding: 0; border: 0; }
-  body.fullscreen-mode #fullscreenDrawingToolbar .actions-group > .tool-label { display: none; }
 }
 
 /* One workspace inside the device safe area. The backdrop covers the entire viewport. */
@@ -411,8 +391,8 @@ body.fullscreen-mode #fullscreenDrawingToolbar .fullscreen-drawing-toolbar-shell
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 27px;
-  margin: -5px 0 2px;
+  min-height: 18px;
+  margin: -4px 0 2px;
   cursor: grab;
   touch-action: none;
 }
@@ -502,4 +482,100 @@ body.fullscreen-touch-layout #fullscreenTopBar #fullscreenHideControls {
   body.fullscreen-touch-layout #fullscreenTopBar { left: 4px; right: 4px; top: 4px; padding-inline: 4px; }
   body.fullscreen-touch-layout #fullscreenTopBar #fullscreenHideControls { padding: 0; }
   body.fullscreen-touch-layout #fullscreenTopBar #fullscreenHideControls span { display: none; }
+}
+
+/* Full-size tablet paper. The system status bar remains outside the workspace. */
+:root.app-installed:has(body.fullscreen-touch-layout) {
+  --app-safe-top: max(26px, env(safe-area-inset-top, 0px));
+}
+html:has(body.fullscreen-touch-layout),
+body.fullscreen-touch-layout {
+  background: #f0f2f4;
+  overscroll-behavior: none;
+}
+body.fullscreen-touch-layout > #fullscreenOverlay {
+  inset: var(--app-safe-top) var(--app-safe-right) var(--app-safe-bottom) var(--app-safe-left);
+  width: auto;
+  height: auto;
+  padding: 0;
+  max-height: none;
+  background: #141e2b;
+}
+body.fullscreen-touch-layout #projectCanvasViewport,
+body.fullscreen-touch-layout .image-stage {
+  touch-action: none;
+  overscroll-behavior: none;
+}
+body.fullscreen-touch-layout #fullscreenOverlay .fullscreen-panel .image-stage {
+  transform: none !important;
+}
+body.fullscreen-touch-layout #fullscreenTopBar {
+  box-shadow: none;
+}
+/* A single movable drawing shortcut, independent of the collapsible navigation bar. */
+.fullscreen-draw-dock[hidden] { display: none !important; }
+body.fullscreen-touch-layout .fullscreen-draw-dock {
+  position: absolute;
+  z-index: 1705;
+  top: clamp(68px, calc((100% - 56px) * var(--draw-dock-fraction, .44)), calc(100% - 64px));
+  right: 8px;
+  width: 52px;
+  height: 56px;
+  touch-action: none;
+}
+body.fullscreen-touch-layout .fullscreen-draw-dock[data-side="left"] { right: auto; left: 8px; }
+body.fullscreen-mode .fullscreen-draw-dock #fullscreenToolbarToggle {
+  display: flex;
+  position: relative;
+  inset: auto;
+  width: 52px;
+  height: 56px;
+  min-width: 52px;
+  min-height: 56px;
+  box-sizing: border-box;
+  flex-direction: column;
+  gap: 4px;
+  border: 1px solid #6788a5;
+  border-radius: 13px;
+  margin: 0;
+  padding: 6px 2px;
+  color: #fff;
+  background: #2f5273;
+  font: 650 11px/1 system-ui, sans-serif;
+  box-shadow: 0 3px 10px #0914203b;
+  transform: none;
+  backdrop-filter: none;
+  touch-action: none;
+  cursor: grab;
+}
+body.fullscreen-mode .fullscreen-draw-dock #fullscreenToolbarToggle svg { width: 21px; height: 21px; stroke-width: 1.8; }
+body.fullscreen-mode .fullscreen-draw-dock #fullscreenToolbarToggle[aria-expanded="true"] { background: #456d94; border-color: #a4c5e4; }
+body.fullscreen-mode .fullscreen-draw-dock #fullscreenToolbarToggle:active { cursor: grabbing; }
+body.fullscreen-mode .fullscreen-draw-dock #fullscreenToolbarToggle:focus-visible { outline: 2px solid #b3d7fa; outline-offset: 2px; }
+body.fullscreen-touch-layout #fullscreenTopBar button:active,
+body.fullscreen-touch-layout #fullscreenDrawingToolbar button:active { transform: none; }
+@media (max-width: 480px) {
+  body.fullscreen-touch-layout #fullscreenTopBar #fullscreenCloseButton span { display: none; }
+}
+
+/* Keep the custom picker identifiable even when the current preset is black. */
+body.fullscreen-mode #fullscreenDrawingToolbar .color-picker-control {
+  position: relative;
+}
+body.fullscreen-mode #fullscreenDrawingToolbar .color-picker-control::after {
+  content: '+';
+  pointer-events: none;
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 15px;
+  height: 15px;
+  border: 1px solid #a6bbc9;
+  border-radius: 7px;
+  background: #2f5273;
+  color: #fff;
+  font: 700 12px/1 system-ui, sans-serif;
 }
