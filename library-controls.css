@@ -767,3 +767,58 @@ body:not(.fullscreen-mode) #editorView#editorView .image-panel > .mode-switcher 
   box-shadow: none !important;
 }
 
+
+/* A note menu must sit above every neighbouring thumbnail, not inside its
+   card's inline-size container stacking context. */
+#workspaceNotes .an-note-card.is-menu-open,
+#projectManagerView .project-card.is-menu-open {
+  position: relative;
+  z-index: 60;
+  overflow: visible !important;
+}
+#projectManagerView .card-menu-viewport[popover]:not(:popover-open) {
+  display: none !important;
+}
+#projectManagerView .card-menu-viewport:popover-open {
+  position: fixed !important;
+  right: auto !important;
+  bottom: auto !important;
+  margin: 0 !important;
+  display: grid !important;
+  box-sizing: border-box !important;
+  min-width: 0 !important;
+  overflow: auto !important;
+  overscroll-behavior: contain;
+  background: #fcfdfe !important;
+  box-shadow: 0 12px 30px #24384b36, 0 2px 5px #24384b12 !important;
+  border-color: #cbd9e6 !important;
+  border-radius: 14px !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+#projectManagerView .card-menu-fallback {
+  position: absolute !important;
+  right: auto !important;
+  bottom: auto !important;
+  min-width: 0 !important;
+  overflow: auto !important;
+  overscroll-behavior: contain;
+  background: #fcfdfe !important;
+  z-index: 75 !important;
+}
+#projectManagerView :is(.card-menu-viewport,.card-menu-fallback) button {
+  flex-shrink: 0;
+  min-width: 0;
+  touch-action: manipulation;
+}
+
+/* Stabilise the disclosure anchor while a submenu is being used. */
+#projectManagerView .project-grid .project-card.is-menu-open,
+#projectManagerView #workspaceNotes .an-note-card.is-menu-open {
+  transform: none !important;
+  transition: none !important;
+}
+#projectManagerView .project-card-menu-items:is(.card-menu-viewport,.card-menu-fallback) {
+  width: 272px !important;
+  grid-template-columns: minmax(0, 1fr);
+}

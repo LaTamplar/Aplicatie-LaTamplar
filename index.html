@@ -4932,6 +4932,8 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       let floatingToolbarDragging = false;
       let floatingToolbarPointerId = null;
       let floatingToolbarDragOffset = { x: 0, y: 0 };
+      let attachedToolbarSide = null;
+      let attachedToolbarDrag = null;
 
       let suppressPencilContextMenu = false;
       let pendingTransformFrame = null;
@@ -4977,7 +4979,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       const firebaseProjectBaseKey = id => 'firebase-project-base-v1:' + id;
       const deferredProjectConflicts = new Set();
       const projectVersion = 2;
-      const APP_VERSION = '1.29.19';
+      const APP_VERSION = '1.29.20';
       const projectMigrationMetaKey = 'project-migration-v1';
       const floatingToolbarStorageKey = 'fisa-atelier-fullscreen-palette-position';
       const fullscreenDockStorageKey = 'fisa-atelier-fullscreen-draw-position-v2';
@@ -7795,12 +7797,145 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       window.addEventListener('atelier-note-editor-open',stopProjectCovers);
       window.addEventListener('atelier-heavy-view-open',stopProjectCovers);
       document.addEventListener('visibilitychange',()=>{if(document.hidden)stopProjectCovers();else if(projectCoversVisible())renderProjectCards();});
+      // Card menus must escape the containing/stacking context of their own
+      // thumbnails. Native top-layer popovers retain the original DOM and actions.
+      let activeWorkspaceCardMenu=null;
+      let workspaceCardMenuFrame=null;
+      let projectCardRenderDeferred=false,notesCardRenderDeferred=false,cardRenderResumeTimer=null;
+      function deferWorkspaceCardRender(scope){
+        const details=activeWorkspaceCardMenu?.details;
+        if(!details||!details.open||!details.isConnected)return false;
+        if(scope==='projects'&&details.matches('.project-card-menu')){projectCardRenderDeferred=true;return true;}
+        if(scope==='notes'&&details.matches('.an-note-card-menu')){notesCardRenderDeferred=true;return true;}
+        return false;
+      }
+      function resumeWorkspaceCardRender(){
+        clearTimeout(cardRenderResumeTimer);
+        cardRenderResumeTimer=setTimeout(()=>{
+          if(activeWorkspaceCardMenu)return;
+          if(projectCardRenderDeferred){projectCardRenderDeferred=false;renderProjectCards().catch(console.warn);}
+          if(notesCardRenderDeferred){notesCardRenderDeferred=false;window.atelierNotes?.manager?.render()?.catch(console.warn);}
+        },120);
+      }
+      function closeWorkspaceCardMenu(details,restoreFocus=false){
+        const current=activeWorkspaceCardMenu;
+        if(!current||details&&current.details!==details)return;
+        activeWorkspaceCardMenu=null;
+        if(workspaceCardMenuFrame!==null){cancelAnimationFrame(workspaceCardMenuFrame);workspaceCardMenuFrame=null;}
+        current.resize?.disconnect();current.observer?.disconnect();
+        if(current.topLayer){try{current.panel.hidePopover();}catch{}}
+        current.details.open=false;
+        current.summary.setAttribute('aria-expanded','false');
+        current.card?.classList.remove('is-menu-open');
+        current.panel.style.removeProperty('left');current.panel.style.removeProperty('top');current.panel.style.removeProperty('max-height');current.panel.style.removeProperty('max-width');
+        if(restoreFocus&&current.summary.isConnected)current.summary.focus({preventScroll:true});
+        if(projectCardRenderDeferred||notesCardRenderDeferred)resumeWorkspaceCardRender();
+      }
+      function layoutWorkspaceCardMenu(){
+        workspaceCardMenuFrame=null;
+        const current=activeWorkspaceCardMenu;if(!current)return;
+        const {details,panel,summary,topLayer}=current;
+        if(!details.isConnected||!details.open||!summary.getClientRects().length){closeWorkspaceCardMenu(details);return;}
+        const anchor=summary.getBoundingClientRect(),vv=window.visualViewport;
+        const bodyStyle=getComputedStyle(document.body),px=name=>parseFloat(bodyStyle.getPropertyValue(name))||0;
+        const margin=8,gap=6;
+        const leftBound=(vv?.offsetLeft||0)+px('padding-left')+margin,topBound=(vv?.offsetTop||0)+px('padding-top')+margin;
+        const rightBound=(vv?.offsetLeft||0)+(vv?.width||innerWidth)-px('padding-right')-margin;
+        const bottomBound=(vv?.offsetTop||0)+(vv?.height||innerHeight)-px('padding-bottom')-margin;
+        if(anchor.bottom<=topBound||anchor.top>=bottomBound||anchor.right<=leftBound||anchor.left>=rightBound){closeWorkspaceCardMenu(details);return;}
+        panel.style.maxWidth=Math.max(100,rightBound-leftBound)+'px';
+        const width=panel.getBoundingClientRect().width;
+        const desired=Math.max(panel.offsetHeight,panel.scrollHeight+2);
+        const below=Math.max(0,bottomBound-anchor.bottom-gap),above=Math.max(0,anchor.top-topBound-gap);
+        const opensAbove=below<desired&&above>below;
+        const available=opensAbove?above:below;
+        const limit=Math.max(48,Math.min(bottomBound-topBound,available));
+        if(panel.style.maxHeight!==limit+'px')panel.style.maxHeight=limit+'px';
+        const height=panel.getBoundingClientRect().height;
+        const x=Math.max(leftBound,Math.min(rightBound-width,anchor.right-width));
+        const y=Math.max(topBound,Math.min(bottomBound-height,opensAbove?anchor.top-gap-height:anchor.bottom+gap));
+        const origin=topLayer?{left:0,top:0}:details.getBoundingClientRect();
+        panel.style.left=(x-origin.left)+'px';panel.style.top=(y-origin.top)+'px';
+        panel.dataset.opensAbove=String(opensAbove);
+      }
+      function scheduleWorkspaceCardMenuLayout(){
+        if(activeWorkspaceCardMenu&&workspaceCardMenuFrame===null)workspaceCardMenuFrame=requestAnimationFrame(layoutWorkspaceCardMenu);
+      }
+      function bindWorkspaceCardMenu(details,panel){
+        const summary=details.querySelector('summary');
+        if(!summary||!panel)return;
+        const card=details.closest('.project-card,.an-note-card')||null;
+        // Associate the accessible disclosure with its own action list.
+        if(!panel.id)panel.id='card-actions-'+createNoteId();
+        summary.setAttribute('aria-controls',panel.id);summary.setAttribute('aria-expanded','false');
+        const topLayer=typeof panel.showPopover==='function'&&typeof panel.hidePopover==='function';
+        if(topLayer){panel.setAttribute('popover','manual');panel.classList.add('card-menu-viewport');}
+        // A genuine touch tap should work even if a browser suppresses the
+        // compatibility click immediately after scrolling.
+        let touchTap=null,suppressTouchClick=false;
+        summary.addEventListener('pointerdown',event=>{
+          touchTap=null;suppressTouchClick=false;
+          if(event.pointerType==='touch'&&event.isPrimary!==false)touchTap={id:event.pointerId,x:event.clientX,y:event.clientY};
+        });
+        summary.addEventListener('pointercancel',event=>{if(touchTap?.id===event.pointerId)touchTap=null;});
+        summary.addEventListener('pointerup',event=>{
+          if(!touchTap||touchTap.id!==event.pointerId)return;
+          const start=touchTap;touchTap=null;
+          const r=summary.getBoundingClientRect();
+          if(Math.hypot(event.clientX-start.x,event.clientY-start.y)>10||event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)return;
+          suppressTouchClick=true;
+          event.preventDefault();
+          if(details.open&&activeWorkspaceCardMenu?.details===details)closeWorkspaceCardMenu(details);
+          else details.open=!details.open;
+        });
+        summary.addEventListener('click',event=>{if(suppressTouchClick&&event.detail!==0){suppressTouchClick=false;event.preventDefault();}});
+        details.addEventListener('toggle',()=>{
+          if(!details.open){closeWorkspaceCardMenu(details);summary.setAttribute('aria-expanded','false');details.closest('.project-card,.an-note-card')?.classList.remove('is-menu-open');return;}
+          if(activeWorkspaceCardMenu?.details===details)return;
+          closeWorkspaceCardMenu();
+          const current={details,panel,summary,card:details.closest('.project-card,.an-note-card')||card,topLayer};
+          activeWorkspaceCardMenu=current;
+          current.card?.classList.add('is-menu-open');
+          summary.setAttribute('aria-expanded','true');
+          if(current.topLayer){
+            try{panel.showPopover();}
+            catch{current.topLayer=false;panel.removeAttribute('popover');panel.classList.remove('card-menu-viewport');}
+          }
+          if(!current.topLayer)panel.classList.add('card-menu-fallback');
+          layoutWorkspaceCardMenu();
+          if(activeWorkspaceCardMenu!==current)return;
+          if(typeof ResizeObserver==='function'){current.resize=new ResizeObserver(scheduleWorkspaceCardMenuLayout);current.resize.observe(panel);}
+          if(typeof MutationObserver==='function'){
+            current.observer=new MutationObserver(scheduleWorkspaceCardMenuLayout);
+            current.observer.observe(panel,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});
+            const list=current.card?.parentElement;
+            if(list)current.observer.observe(list,{childList:true});
+          }
+        });
+      }
+      document.addEventListener('pointerdown',event=>{
+        const current=activeWorkspaceCardMenu;
+        if(current&&!current.details.contains(event.target))closeWorkspaceCardMenu(current.details);
+      },true);
+      document.addEventListener('keydown',event=>{
+        if(event.key==='Escape'&&activeWorkspaceCardMenu){event.preventDefault();event.stopPropagation();closeWorkspaceCardMenu(null,true);}
+      },true);
+      window.addEventListener('scroll',scheduleWorkspaceCardMenuLayout,true);
+      window.addEventListener('resize',scheduleWorkspaceCardMenuLayout);
+      window.visualViewport?.addEventListener('resize',scheduleWorkspaceCardMenuLayout);
+      window.visualViewport?.addEventListener('scroll',scheduleWorkspaceCardMenuLayout);
+      document.addEventListener('visibilitychange',()=>{if(document.hidden)closeWorkspaceCardMenu();});
+      window.atelierDeferCardRender=deferWorkspaceCardRender;
+      window.atelierBindCardMenu=bindWorkspaceCardMenu;
+      window.atelierCloseCardMenu=closeWorkspaceCardMenu;
+
       async function renderProjectCards() {
         if(hasOpenWorkspaceEditor()||document.hidden||document.querySelector('#projectManagerView > .project-manager-content')?.hidden){projectManagerNeedsRefresh=true;return;}
+        if(deferWorkspaceCardRender('projects'))return;
         const token = ++projectRenderToken;
         const records = await readProjectSummaries();
         const a4Notes = window.atelierNotes?.manager?.store?.db ? await window.atelierNotes.manager.store.summaries() : [];
-        if (token !== projectRenderToken) return;
+        if (token !== projectRenderToken || deferWorkspaceCardRender('projects')) return;
         const notesByProject = new Map();
         a4Notes.forEach((note) => {
           if (!note?.projectId || note.modelSticky) return;
@@ -7935,6 +8070,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
               child.hidden = true;
             });
             statusPanel.hidden = false;
+            layoutWorkspaceCardMenu();
           };
           const closeStatusMenu = () => {
             statusPanel.hidden = true;
@@ -7942,6 +8078,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
               child.hidden = child.dataset.beforeStatusHidden === 'true';
               delete child.dataset.beforeStatusHidden;
             });
+            if(activeWorkspaceCardMenu?.details===menu)layoutWorkspaceCardMenu();
           };
           const menuActions = [
             { action: 'rename', label: 'Redenumește', icon: '✏️' },
@@ -7995,13 +8132,16 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
                 });
                 itemButton.setAttribute('aria-expanded', String(!expanded));
                 label.textContent = expanded ? 'Mai multe opțiuni' : 'Mai puține opțiuni';
+                layoutWorkspaceCardMenu();
                 return;
               }
               if (item.action === 'open-linked-note') {
+                closeWorkspaceCardMenu(menu);
                 menu.open = false;
                 await window.atelierNotes?.manager?.openById(item.noteId);
                 return;
               }
+              closeWorkspaceCardMenu(menu);
               menu.open = false;
               await handleProjectCardAction(record, item.action);
             });
@@ -8017,12 +8157,13 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
             const statusButton = document.createElement('button');
             statusButton.type = 'button';
             statusButton.innerHTML = `<span class="project-menu-item-icon">${item.icon}</span><span class="project-menu-item-label">${item.label}</span>`;
-            statusButton.addEventListener('click', async (event) => { event.preventDefault(); menu.open = false; await handleProjectCardAction(record, item.action); });
+            statusButton.addEventListener('click', async (event) => { event.preventDefault(); closeWorkspaceCardMenu(menu); menu.open = false; await handleProjectCardAction(record, item.action); });
             statusPanel.appendChild(statusButton);
           });
           menuItems.appendChild(statusPanel);
           menu.addEventListener('toggle', () => { if (!menu.open && !statusPanel.hidden) closeStatusMenu(); });
           menu.appendChild(menuItems);
+          bindWorkspaceCardMenu(menu,menuItems);
 
           top.appendChild(titleColumn);
           const cardActions = document.createElement('div');cardActions.className='project-card-actions';cardActions.append(statusBadge,favorite,menu);top.appendChild(cardActions);
@@ -10437,7 +10578,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       }
 
       function beginFullscreenDockDrag(event) {
-        if (!isFullscreenTouchFixed() || fullscreenDockDrag || isDrawing || activeDrawingPointerId!==null || event.isPrimary === false || (event.pointerType === 'mouse' && event.button !== 0)) return;
+        if (!isFullscreenTouchFixed() || fullscreenDockDrag || floatingToolbarDragging || isDrawing || activeDrawingPointerId!==null || event.isPrimary === false || (event.pointerType === 'mouse' && event.button !== 0)) return;
         fullscreenDockSuppressClick = false;
         const rect=fullscreenDrawDock.getBoundingClientRect();
         fullscreenDockDrag={
@@ -10447,21 +10588,25 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         fullscreenToolbarToggle.setPointerCapture(event.pointerId);
       }
 
+      function setFullscreenDockClientPosition(clientLeft,clientTop) {
+        const frame=projectCanvasViewport.getBoundingClientRect(),dock=fullscreenDrawDock.getBoundingClientRect();
+        const margin=8,travelX=Math.max(0,frame.width-dock.width-margin*2),travelY=Math.max(0,frame.height-dock.height-margin*2);
+        const left=clamp(clientLeft-frame.left,margin,margin+travelX);
+        const top=clamp(clientTop-frame.top,Math.min(margin+travelY,getFullscreenDockTopLimit(frame)),margin+travelY);
+        fullscreenDockPosition={
+          x:travelX?clamp((left-margin)/travelX,0,1):0,
+          y:travelY?clamp((top-margin)/travelY,0,1):0
+        };
+        syncFullscreenDock();
+      }
+
       function moveFullscreenDockDrag(event) {
         const drag=fullscreenDockDrag;
         if(!drag||drag.pointerId!==event.pointerId)return;
         if(!drag.moved&&Math.hypot(event.clientX-drag.x,event.clientY-drag.y)<8)return;
         drag.moved=true;
         event.preventDefault();
-        const frame=projectCanvasViewport.getBoundingClientRect(),dock=fullscreenDrawDock.getBoundingClientRect();
-        const margin=8,travelX=Math.max(0,frame.width-dock.width-margin*2),travelY=Math.max(0,frame.height-dock.height-margin*2);
-        const left=clamp(event.clientX-frame.left-drag.offsetX,margin,margin+travelX);
-        const top=clamp(event.clientY-frame.top-drag.offsetY,Math.min(margin+travelY,getFullscreenDockTopLimit(frame)),margin+travelY);
-        fullscreenDockPosition={
-          x:travelX?clamp((left-margin)/travelX,0,1):0,
-          y:travelY?clamp((top-margin)/travelY,0,1):0
-        };
-        syncFullscreenDock();
+        setFullscreenDockClientPosition(event.clientX-drag.offsetX,event.clientY-drag.offsetY);
         positionFloatingToolbar();
       }
 
@@ -10498,24 +10643,32 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         let x = clamp(floatingToolbarPosition?.x ?? maxX, minX, maxX);
         let y = clamp(floatingToolbarPosition?.y ?? minY, minY, maxY);
         if(isFullscreenTouchFixed()){
-          const dock=fullscreenDrawDock.getBoundingClientRect();
-          const middleX=dock.left+(dock.width-toolbar.width)/2;
-          const middleY=dock.top+(dock.height-toolbar.height)/2;
-          const leftOf=[dock.left-toolbar.width-gap,middleY];
-          const rightOf=[dock.right+gap,middleY];
-          const above=[middleX,dock.top-toolbar.height-gap];
-          const below=[middleX,dock.bottom+gap];
-          const preferLeft=dock.left+dock.width/2>=frame.left+frame.width/2;
-          const desired=floatingToolbarPosition?[x,y]:(preferLeft?leftOf:rightOf);
-          const candidates=[desired,leftOf,rightOf,above,below].map(([a,b])=>[clamp(a,minX,maxX),clamp(b,minY,maxY)]);
-          // Prefer a placement adjacent to the shortcut, without covering it.
-          // On very small split-screen windows, minimize any unavoidable overlap.
-          const score=([a,b])=>{
-            const overlap=Math.max(0,Math.min(a+toolbar.width,dock.right+gap)-Math.max(a,dock.left-gap))*Math.max(0,Math.min(b+toolbar.height,dock.bottom+gap)-Math.max(b,dock.top-gap));
-            return overlap*10000+Math.hypot(a-desired[0],b-desired[1]);
-          };
-          candidates.sort((a,b)=>score(a)-score(b));
-          [x,y]=candidates[0];
+          const dock=fullscreenDrawDock.getBoundingClientRect(),join=6;
+          if(attachedToolbarDrag){
+            // When grabbing the palette's handle, move both as a rigid pair.
+            x=clamp(dock.left+attachedToolbarDrag.offsetX,minX,maxX);
+            y=clamp(dock.top+attachedToolbarDrag.offsetY,minY,maxY);
+          }else{
+            const middleX=dock.left+(dock.width-toolbar.width)/2;
+            const middleY=dock.top+(dock.height-toolbar.height)/2;
+            const preferred=dock.left+dock.width/2>=frame.left+frame.width/2?'left':'right';
+            const verticalPreferred=dock.top+dock.height/2>=frame.top+frame.height/2?'above':'below';
+            const raw=[
+              ['left',dock.left-toolbar.width-join,middleY],
+              ['right',dock.right+join,middleY],
+              ['above',middleX,dock.top-toolbar.height-join],
+              ['below',middleX,dock.bottom+join]
+            ];
+            const candidates=raw.map(([side,a,b])=>{
+              const px=clamp(a,minX,maxX),py=clamp(b,minY,maxY);
+              const overlap=Math.max(0,Math.min(px+toolbar.width,dock.right+join)-Math.max(px,dock.left-join))*Math.max(0,Math.min(py+toolbar.height,dock.bottom+join)-Math.max(py,dock.top-join));
+              const sideError=Math.abs((side==='left'||side==='right')?px-a:py-b);
+              const rank=side===attachedToolbarSide?0:side===preferred?1:side===verticalPreferred?2:3;
+              return {side,x:px,y:py,score:overlap*10000+sideError*100+rank};
+            }).sort((a,b)=>a.score-b.score);
+            const chosen=candidates[0];
+            x=chosen.x;y=chosen.y;attachedToolbarSide=chosen.side;
+          }
         }
         fullscreenDrawingToolbar.style.left = `${x}px`;
         fullscreenDrawingToolbar.style.top = `${y}px`;
@@ -10572,8 +10725,19 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         fullscreenToolbarToggle.setAttribute('aria-expanded', String(floatingToolbarOpen));
         fullscreenToolbarToggle.setAttribute('aria-label', floatingToolbarOpen ? 'Ascunde instrumentele de desen' : 'Afișează instrumentele de desen');
         fullscreenToolbarToggle.title = floatingToolbarOpen ? 'Ascunde instrumentele de desen' : 'Instrumente desen';
-        if (!floatingToolbarOpen) { closeDrawingSizePanel(); closeProjectColorPanel(); }
+        if (!floatingToolbarOpen) {
+          closeDrawingSizePanel();closeProjectColorPanel();
+          if(floatingToolbarDragging){
+            const pointerId=floatingToolbarPointerId,attached=Boolean(attachedToolbarDrag);
+            floatingToolbarDragging=false;floatingToolbarPointerId=null;attachedToolbarDrag=null;
+            releasePointerCapture(fullscreenDrawingToolbar,pointerId);
+            if(attached)saveFullscreenDockPosition();
+          }
+        }
         if (floatingToolbarOpen) {
+          // Position immediately so a fast second touch cannot hit the former
+          // location before the next animation frame.
+          positionFloatingToolbar();
           requestAnimationFrame(() => {
             if (fullscreenDrawingToolbar && !fullscreenDrawingToolbar.hidden) {
               positionFloatingToolbar();
@@ -10660,28 +10824,50 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       }
 
       function handleFloatingToolbarPointerDown(event) {
-        if (!fullscreenMode || floatingToolbarDragging || !event.target.closest('.fullscreen-palette-grip')) return;
+        if (!fullscreenMode || floatingToolbarDragging || fullscreenDockDrag || isDrawing || event.isPrimary===false || !event.target.closest('.fullscreen-palette-grip')) return;
         if (event.pointerType === 'mouse' && event.button !== 0) return;
         event.preventDefault();
         const rect = fullscreenDrawingToolbar.getBoundingClientRect();
         floatingToolbarDragging = true;
         floatingToolbarPointerId = event.pointerId;
         floatingToolbarDragOffset = { x: event.clientX - rect.left, y: event.clientY - rect.top };
+        if(isFullscreenTouchFixed()){
+          const dock=fullscreenDrawDock.getBoundingClientRect();
+          attachedToolbarDrag={pointerX:event.clientX,pointerY:event.clientY,dockLeft:dock.left,dockTop:dock.top,
+            offsetX:rect.left-dock.left,offsetY:rect.top-dock.top,
+            left:Math.min(dock.left,rect.left),top:Math.min(dock.top,rect.top),
+            right:Math.max(dock.right,rect.right),bottom:Math.max(dock.bottom,rect.bottom)};
+        }
         fullscreenDrawingToolbar.setPointerCapture(event.pointerId);
       }
 
       function handleFloatingToolbarPointerMove(event) {
         if (!floatingToolbarDragging || event.pointerId !== floatingToolbarPointerId) return;
         event.preventDefault();
-        floatingToolbarPosition = { x: event.clientX - floatingToolbarDragOffset.x, y: event.clientY - floatingToolbarDragOffset.y };
+        if(isFullscreenTouchFixed()&&attachedToolbarDrag){
+          const start=attachedToolbarDrag,frame=projectCanvasViewport.getBoundingClientRect(),header=fullscreenTopBar.getBoundingClientRect();
+          const minX=frame.left+8-start.left,maxX=frame.right-8-start.right;
+          const minY=Math.max(frame.top,header.bottom)+8-start.top,maxY=frame.bottom-8-start.bottom;
+          const dx=clamp(event.clientX-start.pointerX,Math.min(minX,maxX),Math.max(minX,maxX));
+          const dy=clamp(event.clientY-start.pointerY,Math.min(minY,maxY),Math.max(minY,maxY));
+          setFullscreenDockClientPosition(start.dockLeft+dx,start.dockTop+dy);
+        }else floatingToolbarPosition={x:event.clientX-floatingToolbarDragOffset.x,y:event.clientY-floatingToolbarDragOffset.y};
         positionFloatingToolbar();
       }
 
       function handleFloatingToolbarPointerUp(event) {
         if (event.pointerId !== floatingToolbarPointerId) return;
+        if(event.type==='pointerup')handleFloatingToolbarPointerMove(event);
+        const attached=Boolean(attachedToolbarDrag);
         floatingToolbarDragging = false;
         floatingToolbarPointerId = null;
+        attachedToolbarDrag=null;
         releasePointerCapture(fullscreenDrawingToolbar, event.pointerId);
+        if(attached){
+          saveFullscreenDockPosition();
+          positionFloatingToolbar();
+          return;
+        }
         if (!floatingToolbarPosition) return;
         const rect = fullscreenDrawingToolbar.getBoundingClientRect();
         floatingToolbarPosition = { x: rect.left, y: rect.top };
@@ -11938,7 +12124,9 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           editorView.inert = true;
           zoomLevel = 1;
           panOffset = { x: 0, y: 0 };
-          restoreFloatingToolbarPosition();
+          attachedToolbarSide=null;
+          attachedToolbarDrag=null;
+          if(!touchLayout)restoreFloatingToolbarPosition();
           syncBrushControls();
           attachFullscreenInputHandlers();
           if (touchLayout && !fullscreenTouchHintShown) {
@@ -13560,13 +13748,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       canvas.addEventListener('gesturestart', (event) => event.preventDefault(), { passive: false });
       document.addEventListener('pointerdown', () => { firebaseManagerLastInteractionAt = Date.now(); }, { capture: true, passive: true });
       document.addEventListener('keydown', () => { firebaseManagerLastInteractionAt = Date.now(); }, { capture: true });
-      document.addEventListener('click', (event) => {
-        const detailsList = document.querySelectorAll('.project-card-menu[open]');
-        detailsList.forEach((details) => {
-          if (details.contains(event.target)) return;
-          details.open = false;
-        });
-      });
+
       setActiveTool('draw');
       updateImageTransform();
       window.addEventListener('atelier-notes-ready', () => {
@@ -13660,7 +13842,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
   </script>
 
 <script src="notes/pdf-lib.min.js"></script>
-<script src="notes/notes-editor.js?v=1.29.18"></script>
+<script src="notes/notes-editor.js?v=1.29.20"></script>
 <link rel="stylesheet" href="inventory/inventory.css?v=1.24.10">
 <script src="inventory/inventory.js?v=1.29.13"></script>
 
@@ -14769,7 +14951,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
 </style>
 <link rel="stylesheet" href="./workspace-polish.css?v=1.26.7">
 <link rel="stylesheet" href="./project-editor.css?v=1.29.11">
-<link rel="stylesheet" href="./library-controls.css?v=1.29.5">
+<link rel="stylesheet" href="./library-controls.css?v=1.29.20">
 <script>
 (() => {
   const workspace = document.getElementById('projectManagerView');
@@ -14818,7 +15000,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
 <link rel="stylesheet" href="./app-safe-area.css?v=1.26.7">
 <link rel="stylesheet" href="./notes/toolbar-layout.css?v=1.29.16">
 <link rel="stylesheet" href="./notes/text-selection.css?v=1.29.7">
-  <link rel="stylesheet" href="./fullscreen-editor.css?v=1.29.19">
+  <link rel="stylesheet" href="./fullscreen-editor.css?v=1.29.20">
 </body>
 </html>
 
