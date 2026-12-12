@@ -4026,6 +4026,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         <button type="button" id="workspaceNotesNav"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l3 3v15H6Z"/><path d="M9 10h6M9 14h6M9 18h4"/></svg>Notițe</button>
         <button type="button" id="workspaceInventoryNav"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5 12 3l8 4.5v9L12 21l-8-4.5z"/><path d="m4.5 7.8 7.5 4.3 7.5-4.3M12 12v8.5M8 5.3l8 4.6"/></svg>Inventar</button>
         <button type="button" id="workspaceHandlesNav"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V4h7l3 3h8v13H3Z"/><path d="M3 9h18"/></svg>Accesorii</button>
+        <button type="button" id="workspaceEstimatesNav"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="3"/><path d="M8 7h8M8 12h.2M12 12h.2M16 12h.2M8 17h.2M12 17h.2M16 17h.2" stroke-linecap="round" stroke-width="2"/></svg>Devize mobilier</button>
       </nav>
       <button type="button" id="workspaceAboutNav" class="workspace-about-button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span>Despre aplicație</span></button>
       <div class="workspace-sidebar-footer">
@@ -4109,6 +4110,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       <div data-handles-content></div>
       <footer class="handles-attribution"><span>Imagini și date OTTO · Actualizat la 24.10.2026</span></footer>
     </section>
+    <section id="workspaceEstimates" hidden aria-label="Devize mobilier"></section>
     <section id="workspaceAbout" class="workspace-about" hidden aria-labelledby="workspaceAboutTitle">
       <header class="about-hero">
         <span class="about-hero-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 20 7.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="m4.5 7.8 7.5 4.4 7.5-4.4M12 12.2V21M8 5.4l8 4.6"/></svg></span>
@@ -4979,7 +4981,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       const firebaseProjectBaseKey = id => 'firebase-project-base-v1:' + id;
       const deferredProjectConflicts = new Set();
       const projectVersion = 2;
-      const APP_VERSION = '1.29.22';
+      const APP_VERSION = '1.30.0';
       const projectMigrationMetaKey = 'project-migration-v1';
       const floatingToolbarStorageKey = 'fisa-atelier-fullscreen-palette-position';
       const fullscreenDockStorageKey = 'fisa-atelier-fullscreen-draw-position-v2';
@@ -14997,12 +14999,14 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
 })();
 </script>
 <link rel="stylesheet" href="./handles/handles.css?v=1.29.0">
-<script src="./handles/handles.js?v=1.29.0" defer></script>
+<script src="./handles/handles.js?v=1.30.0" defer></script>
 <link rel="stylesheet" href="./app-safe-area.css?v=1.26.7">
 <link rel="stylesheet" href="./notes/toolbar-layout.css?v=1.29.21">
 <link rel="stylesheet" href="./notes/text-selection.css?v=1.29.7">
   <link rel="stylesheet" href="./fullscreen-editor.css?v=1.29.20">
   <link rel="stylesheet" href="./atelier-ui.css?v=1.29.22">
+  <link rel="stylesheet" href="./devize/devize.css?v=1.30.0">
+  <script src="./devize/devize.js?v=1.30.0"></script>
 </body>
 </html>
 

@@ -1,0 +1,116 @@
+#projectManagerView>#workspaceEstimates {
+  grid-column:2;grid-row:1;min-width:0;padding:18px 20px 32px;
+  container:deviz / inline-size;color:var(--at-ink);font:14px var(--at-ui);
+}
+#workspaceEstimates[hidden]{display:none!important}
+#workspaceEstimates {
+  --dv-cols:minmax(0,1fr) 100px 100px 116px 110px 44px;
+  --dv-gap:12px;
+}
+#workspaceEstimates *{box-sizing:border-box}
+#workspaceEstimates :is(input,select,button,a){
+  font:500 14px var(--at-ui);color:var(--at-ink);background:white;min-width:0;
+  min-height:44px;border:1px solid var(--at-line);border-radius:11px;
+  box-shadow:0 1px 2px #19395706; padding:0 11px;margin:0;
+}
+#workspaceEstimates :is(button,a){
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  font-size:13px;font-weight:650;cursor:pointer;background:var(--at-button);color:var(--at-accent);
+}
+#workspaceEstimates svg{width:18px;height:18px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+#workspaceEstimates select{appearance:auto;cursor:pointer}
+#workspaceEstimates :is(button,a):hover{background:var(--at-wash);border-color:var(--at-blue-line)}
+#workspaceEstimates :is(button,a):active{background:#dcebf8}
+#workspaceEstimates button.dv-primary{background:var(--at-primary);color:white;box-shadow:var(--at-primary-shadow);border-color:#255989}
+#workspaceEstimates button:disabled{opacity:.55;cursor:default}
+#workspaceEstimates :is(input,select):focus{outline:2px solid #3476aa;outline-offset:0}
+#workspaceEstimates :is(header,footer,.dv-actions,.dv-filter,.dv-meta){
+  display:flex;align-items:center;gap:10px;justify-content:space-between;
+}
+#workspaceEstimates .dv-top{flex-wrap:wrap;margin-bottom:18px}
+#workspaceEstimates h1{font:600 clamp(25px,3cqw,32px) Georgia,serif;letter-spacing:-.7px;margin:0 auto 0 0;color:var(--at-ink)}
+#workspaceEstimates [data-dv=list]{width:clamp(170px,24cqw,320px)}
+#workspaceEstimates .dv-sheet,#workspaceEstimates dialog{
+  background:#fff;border-radius:20px;box-shadow:var(--at-raised);border:1px solid var(--at-line);
+  padding:0 clamp(12px,2cqw,26px);color:var(--at-ink);
+}
+#workspaceEstimates .dv-meta{padding:21px 0;gap:16px}
+#workspaceEstimates .dv-meta>div:first-child{width:min(60%,550px);min-width:0}
+#workspaceEstimates .dv-meta span{display:block;color:var(--at-muted);font-size:12px;font-weight:600;margin-bottom:6px}
+#workspaceEstimates [data-dv=title]{width:100%;font-size:18px;font-weight:650;background:#f8fafc}
+#workspaceEstimates .dv-total{text-align:right}
+#workspaceEstimates .dv-total strong{font-size:clamp(20px,3cqw,30px);letter-spacing:-.5px;color:var(--at-accent);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#workspaceEstimates :is(.dv-columns,.dv-line){display:grid;grid-template-columns:var(--dv-cols);gap:var(--dv-gap);align-items:center}
+#workspaceEstimates .dv-columns{background:#eff5fa;padding:11px 0;border-radius:9px;color:#516c84;font-size:12px;font-weight:650}
+#workspaceEstimates .dv-columns span:nth-child(-n+2){padding-left:10px}
+#workspaceEstimates .dv-columns span:nth-child(n+3){text-align:right}
+#workspaceEstimates .dv-columns span:nth-child(3),#workspaceEstimates .dv-columns span:nth-child(4){padding-right:10px}
+#workspaceEstimates .dv-line{padding:9px 0;border-bottom:1px solid #e8eff5}
+#workspaceEstimates .dv-name{display:grid;grid-template-columns:minmax(0,1fr) 44px;min-width:0}
+#workspaceEstimates [data-field=name]{border-radius:10px 0 0 10px;width:100%}
+#workspaceEstimates [data-action=pick]{border-radius:0 10px 10px 0;border-left:none;background:var(--at-wash)}
+#workspaceEstimates small{display:block;color:var(--at-muted);font-size:11px;font-weight:500;grid-column:1/-1}
+#workspaceEstimates small:not(:empty){margin-top:4px}
+#workspaceEstimates :is(input[inputmode],output){text-align:right;font-variant-numeric:tabular-nums;width:100%}
+#workspaceEstimates output{font-weight:650;overflow-wrap:anywhere;font-size:14px;min-width:0}
+#workspaceEstimates :is([data-action=remove],[data-dv=delete]){background:transparent;color:#9c4a4b;border-color:transparent;box-shadow:none}
+#workspaceEstimates :is([data-action=remove],[data-dv=delete]):hover{background:#fff3f2}
+#workspaceEstimates :is(.warn,.incomplete output){color:#9e4b13;font-size:12px}
+#workspaceEstimates .dv-actions{padding:16px 0;flex-wrap:wrap;justify-content:flex-start}
+#workspaceEstimates [data-dv=hint]{margin-left:auto;max-width:48%;font-size:12px;line-height:1.5}
+#workspaceEstimates :is(footer,p,[data-dv=hint]:not(.warn)){color:var(--at-muted);font-size:13px}
+#workspaceEstimates footer{padding:8px}
+#workspaceEstimates dialog{margin:auto;padding:18px 20px;width:min(580px,94vw);max-height:85dvh;box-shadow:0 20px 60px #102f4c38}
+#workspaceEstimates dialog::backdrop{background:#142c4566}
+#workspaceEstimates dialog h2{margin:0;font:600 24px Georgia,serif}
+#workspaceEstimates dialog form{display:grid;gap:14px;margin-top:12px}
+#workspaceEstimates dialog label{display:grid;gap:6px;font-weight:600;font-size:13px}
+#workspaceEstimates dialog p{line-height:1.5;margin:10px 0 0}
+#workspaceEstimates .dv-filter{margin-top:14px}
+#workspaceEstimates .dv-filter input{flex:1}
+#workspaceEstimates [data-dv=products]{margin-top:12px;overflow:auto;max-height:45dvh;overscroll-behavior:contain}
+#workspaceEstimates [data-dv=products]>div{display:flex;align-items:center;gap:6px;border-top:1px solid #e8eff5;padding:4px 0}
+#workspaceEstimates [data-dv=products] button{flex:1;text-align:left;justify-content:space-between;min-height:56px;padding:8px;box-shadow:none;border:0;background:#f6f9fc}
+#workspaceEstimates [data-dv=products] button:hover{background:#e8f2fb}
+#workspaceEstimates [data-dv=products] b{flex-shrink:0;font-size:12px}
+@container deviz (max-width:840px){
+  #workspaceEstimates .dv-sheet{--dv-cols:minmax(0,1fr) 80px 72px 86px 78px 40px;--dv-gap:7px}
+  #workspaceEstimates .dv-line :is(input,select){padding-inline:6px}
+  #workspaceEstimates .dv-top{gap:7px}
+  #workspaceEstimates [data-dv=hint]{max-width:100%}
+}
+@container deviz (max-width:680px){
+  #workspaceEstimates .dv-top h1{width:100%}
+  #workspaceEstimates .dv-top select{flex:1}
+  #workspaceEstimates .dv-columns{display:none}
+  #workspaceEstimates .dv-meta{border-bottom:1px solid var(--at-line)}
+  #workspaceEstimates .dv-line{grid-template-columns:minmax(68px,1fr) 1fr 1.15fr 1.2fr 44px;gap:7px;padding:12px 0}
+  #workspaceEstimates .dv-name{grid-column:1/-2}
+  #workspaceEstimates .dv-line [data-action=remove]{grid-column:5;grid-row:1}
+  #workspaceEstimates .dv-line output{grid-column:4/6}
+  #workspaceEstimates .dv-line [data-field=qty]:not(:placeholder-shown){background:#f4f8fc}
+  #workspaceEstimates .dv-line [data-field=price]:not(:placeholder-shown){background:#f4f8fc}
+  #workspaceEstimates .dv-line output:not(:empty)::after{content:" lei";font-size:11px}
+  #workspaceEstimates .incomplete output::after{display:none}
+  #workspaceEstimates [data-dv=hint]{margin:0}
+}
+@container deviz (max-width:470px){
+  #workspaceEstimates .dv-top select{flex-basis:100%}
+  #workspaceEstimates .dv-top button{flex:auto}
+  #workspaceEstimates .dv-line{grid-template-columns:76px minmax(60px,1fr) 1fr 0 44px;gap:5px}
+  #workspaceEstimates .dv-line [data-field=qty]{grid-column:2/3}
+  #workspaceEstimates .dv-line output{grid-column:1/-1}
+  #workspaceEstimates .dv-line [data-field=price]{grid-column:3/6}
+  #workspaceEstimates .dv-actions button{font-size:12px;padding:0 8px;gap:4px}
+  #workspaceEstimates .dv-filter{flex-wrap:wrap}
+  #workspaceEstimates .dv-filter input{flex-basis:100%}
+  #workspaceEstimates [data-dv=products] button{align-items:flex-start;flex-direction:column}
+  #workspaceEstimates footer button{white-space:nowrap}
+}
+@media(max-width:700px){
+  #projectManagerView .workspace-sidebar{min-height:0}
+  #projectManagerView>#workspaceEstimates{grid-column:1;grid-row:2;padding:4px 0 20px}
+  #projectManagerView .workspace-nav #workspaceEstimatesNav{grid-column:1/-1}
+}
+@media(pointer:coarse){#workspaceEstimates :is(input,select){font-size:16px}}
+@media (max-width:700px){#workspaceEstimates dialog{padding:14px}#workspaceEstimates .dv-top{padding-top:12px}}

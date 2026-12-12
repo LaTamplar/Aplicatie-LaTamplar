@@ -4,7 +4,7 @@
   if(!nav||!panel)return;
   const content=panel.querySelector('[data-handles-content]'),search=panel.querySelector('input[type=search]'),status=panel.querySelector('[data-handles-status]');
   const sections=[document.querySelector('#projectManagerView>.project-manager-content'),...['workspaceNotes','workspaceInventory','workspaceAbout'].map(id=>document.getElementById(id))];
-  const otherNavs=['workspaceProjectsNav','workspaceNotesNav','workspaceInventoryNav','workspaceAboutNav'].map(id=>document.getElementById(id));
+  const otherNavs=['workspaceProjectsNav','workspaceNotesNav','workspaceInventoryNav','workspaceAboutNav','workspaceEstimatesNav'].map(id=>document.getElementById(id));
   const base=new URL('./',document.currentScript.src);
   const element=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;};
   const normalize=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
