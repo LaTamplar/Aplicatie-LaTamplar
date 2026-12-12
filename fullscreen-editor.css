@@ -49,9 +49,11 @@ body.fullscreen-mode #fullscreenDrawingToolbar .edit-group #fullscreenDimensionB
 body.fullscreen-mode #fullscreenDrawingToolbar .edit-group #fullscreenDimensionBtn svg { position: static; inset: auto; width: 19px; height: 19px; }
 body.fullscreen-mode #fullscreenDrawingToolbar .edit-group #fullscreenDimensionBtn::after { font-size: 9px; line-height: 12px; }
 body.fullscreen-mode .fullscreen-toolbar-toggle[data-active-drawing-tool="square"] .toolbar-toggle-preview,
+body.fullscreen-mode .fullscreen-toolbar-toggle[data-active-drawing-tool="rectangle"] .toolbar-toggle-preview,
 body.fullscreen-mode .fullscreen-toolbar-toggle[data-active-drawing-tool="circle"] .toolbar-toggle-preview,
 body.fullscreen-mode .fullscreen-toolbar-toggle[data-active-drawing-tool="arrow"] .toolbar-toggle-preview,
 body.fullscreen-mode .fullscreen-toolbar-toggle[data-active-drawing-tool="square"] .toolbar-toggle-preview-square,
+body.fullscreen-mode .fullscreen-toolbar-toggle[data-active-drawing-tool="rectangle"] .toolbar-toggle-preview-rectangle,
 body.fullscreen-mode .fullscreen-toolbar-toggle[data-active-drawing-tool="circle"] .toolbar-toggle-preview-circle,
 body.fullscreen-mode .fullscreen-toolbar-toggle[data-active-drawing-tool="arrow"] .toolbar-toggle-preview-arrow { display: block; }
 body.fullscreen-mode #fullscreenDrawingToolbar .size-group { grid-area: size; position: static; }
@@ -518,13 +520,15 @@ body.fullscreen-touch-layout #fullscreenTopBar {
 body.fullscreen-touch-layout .fullscreen-draw-dock {
   position: absolute;
   z-index: 1705;
-  top: clamp(68px, calc((100% - 56px) * var(--draw-dock-fraction, .44)), calc(100% - 64px));
-  right: 8px;
+  left: calc(8px + max(0px, 100% - 68px) * var(--draw-dock-x, 1));
+  top: clamp(min(var(--draw-dock-top-limit, 8px), max(8px, 100% - 64px)),
+    calc(8px + max(0px, 100% - 72px) * var(--draw-dock-y, .44)),
+    max(8px, 100% - 64px));
+  right: auto;
   width: 52px;
   height: 56px;
   touch-action: none;
 }
-body.fullscreen-touch-layout .fullscreen-draw-dock[data-side="left"] { right: auto; left: 8px; }
 body.fullscreen-mode .fullscreen-draw-dock #fullscreenToolbarToggle {
   display: flex;
   position: relative;
@@ -602,7 +606,7 @@ body.fullscreen-mode #fullscreenDrawingToolbar .drawing-toolbar-row:not(:has(.co
 body.fullscreen-mode #fullscreenDrawingToolbar .edit-group {
   width: 100%;
   display: grid;
-  grid-template-columns: minmax(0,4fr) minmax(0,3fr) minmax(0,2fr);
+  grid-template-columns: minmax(0,4fr) minmax(0,4.45fr) minmax(0,2fr);
   align-items: stretch;
   gap: 5px;
 }
@@ -816,4 +820,11 @@ body.fullscreen-touch-layout #fullscreenTopBar .fullscreen-image-title {
 }
 @media(max-width:620px){
   body.fullscreen-touch-layout #fullscreenTopBar { padding-inline:7px; gap:4px; }
+}
+
+/* The rectangle has a longer label, but keeps the same comfortable tap height. */
+body.fullscreen-mode #fullscreenDrawingToolbar .edit-group #fullscreenRectangleBtn {
+  flex-basis: 60px;
+  min-width: 60px;
+  max-width: 68px;
 }
