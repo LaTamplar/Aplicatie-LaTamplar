@@ -6,6 +6,7 @@
   const otherNavs = ['Projects','Notes','Inventory','Handles','About'].map(k => byId('workspace'+k+'Nav'));
   const templates = {
     'Bucătărie':['PAL','HDF','MDF','Cant ABS','Blat','Balamale','Glisiere','Mânere','Picioare'],
+    'Dormitor':['PAL','HDF','MDF','Cant ABS','Balamale','Glisiere','Mânere','Bară haine','Picioare'],
     'Dulap':['PAL','HDF','Cant ABS','Balamale','Mânere','Bară haine','Picioare'],
     'Sufragerie':['PAL','MDF','HDF','Cant ABS','Balamale','Glisiere','Mânere','Picioare'],
     'Masă':['Blat','Picioare','Prinderi'],
@@ -16,6 +17,7 @@
   const keywords = {'Picioare':'picior','Mânere':'mâner','Glisiere':'glisier','Balamale':'balama','Cant ABS':'cant'};
   const units = ['buc','placă','m²','m','colac','set','pereche','pachet','kg','l','oră'];
   const paths = {
+    library:'M3 5h6l2 2h10v13H3zM3 10h18',
     arrow:'m6 9 6 6 6-6',more:'M5 12h.2M12 12h.2M19 12h.2',
     copy:'M9 8h11v13H9zM15 5V3H4v13h2',pen:'M4 16 16 4l4 4L8 20H4zM14 6l4 4',
     add:'M12 5v14M5 12h14', pdf:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',
@@ -34,7 +36,7 @@
   const line = (name='') => ({name,unit:name==='Cant ABS'||name==='Bară haine'?'m':'buc',qty:'',price:''});
   function create(type,title){
     const rows = templates[type].map(name=>line(name));
-    return {id:freshId(),type,title:title.trim()||type,rows:rows.length?rows:[line()]};
+    return {id:freshId(),type,title:title.trim(),rows:rows.length?rows:[line()]};
   }
   let doc, saved, initialized=false, storageError=false, catalog=[], updating=false, selected, status='';
   const get = name => panel.querySelector('[data-dv="'+name+'"]');
@@ -63,6 +65,7 @@
       if(current!==saved && saved!=null){
         doc.id=freshId();
         doc.title+=' (copie)';
+        get('title').value=doc.title;
         saved=null;
       }
       doc.updated=Date.now();
@@ -332,10 +335,16 @@
     if(!r.name.trim()||!q||p===null)return {bad:true};
     return {sum:Number((BigInt(q)*BigInt(p)+500n)/1000n)};
   }
-  function summary(){
-    const used=doc.rows.filter(r=>!calculate(r).skip);
-    const bad=used.filter(r=>calculate(r).bad).length;
-    const total=used.reduce((n,r)=>n+(calculate(r).sum||0),0);
+  function summary(rows=doc.rows){
+    const used=[];
+    let bad=0,total=0;
+    for(const row of rows){
+      const result=calculate(row);
+      if(result.skip)continue;
+      used.push(row);
+      if(result.bad)bad++;
+      else total+=result.sum;
+    }
     return {used,bad,total,minimum:used.some(r=>r.source?.minimum)};
   }
   function totals(){
@@ -345,6 +354,7 @@
     get('hint').textContent=bad?'Completează pozițiile marcate înainte de export.':
       !used.length?'Completează doar materialele folosite.':minimum?'Include prețuri „de la”. Verifică variantele la furnizor.':used.length===1?'1 material calculat':used.length+' materiale calculate';
     get('hint').classList.toggle('warn',!!bad);
+
     if(!bad&&used.some(r=>r.front&&!r.front.vat))get('hint').textContent+=' Ușile fără TVA sunt incluse la prețul net.';
     for(const g of sections(doc.rows)){
       const el=get('rows').querySelector('[data-group="'+g.id+'"] .dv-sub');
@@ -367,10 +377,6 @@
     el.querySelector('.dv-mdf').hidden=!isMdf(r)||!!r.front;
     info.textContent=r.front?frontInfo(r.front):r.source?r.source.shop+' · '+(r.source.minimum?'de la · ':'')+availability(r.source):r.price?'Preț manual':'';
   }
-  function list(){
-    get('list').innerHTML=loadList().map(({item})=>option(item.id,item.title.trim()||item.type,item.id===doc.id)).join('');
-    if(!get('list').value||get('list').value!==doc.id)get('list').add(new Option(doc.title||doc.type,doc.id,true,true));
-  }
   function rowMarkup(r,i){
     const label=' · rândul '+(i+1);
     const input=(k,name,placeholder,attrs='')=>'<input data-field="'+k+'" aria-label="'+name+label+'" placeholder="'+placeholder+'" value="'+escape(r[k]||'')+'" '+attrs+'>';
@@ -389,9 +395,9 @@
       '<output></output><button type="button" data-action="options" aria-label="Opțiuni material'+label+'" title="Duplică sau elimină">'+icon('more')+'</button></div>';
   }
   function render(){
-    list();
     get('title').value=doc.title;
-    get('type').textContent=doc.type;
+    get('type').innerHTML=furnitureIcon(doc.type)+escape(doc.type);
+    get('title').title=displayName(doc);
     const container=get('rows');
     const closed=new Set(Array.from(container.querySelectorAll('details:not([open])'),el=>el.dataset.group));
     if(container.dataset.doc!==doc.id)closed.clear();
@@ -409,17 +415,19 @@
 
   function mount(){
     panel.innerHTML=`
-      <header class="dv-top"><h1>Devize mobilier</h1>
-        <select data-dv="list" aria-label="Devize pe acest dispozitiv"></select>
-        <button data-dv="new">${icon('add')}Deviz nou</button>
-        <button data-dv="pdf" class="dv-primary">${icon('pdf')}Salvează PDF</button>
+      <header class="dv-top">
+        <h1>Devize mobilier</h1>
+        <button data-dv="list">${icon('library')}Devizele mele</button>
+        <button data-dv="new" class="dv-primary">${icon('add')}Deviz nou</button>
       </header>
       <div class="dv-sheet">
         <div class="dv-meta">
-          <div class="dv-identity"><span data-dv="type"></span>
-            <label><input data-dv="title" maxlength="85" aria-label="Denumire deviz" placeholder="Nume deviz">${icon('pen')}</label>
+          <div class="dv-identity">
+            <label><input data-dv="title" maxlength="85" aria-label="Nume deviz" placeholder="Deviz fără nume">${icon('pen')}</label>
+            <div class="dv-secondary"><span data-dv="type"></span><span data-dv="status" role="status"></span></div>
           </div>
           <div class="dv-total"><span data-dv="label"></span><strong data-dv="total"></strong></div>
+          <button data-dv="pdf">${icon('pdf')}Salvează PDF</button>
         </div>
         <div class="dv-actions">
           <button data-dv="pal" aria-label="Adaugă model PAL">${icon('add')}PAL</button>
@@ -428,8 +436,9 @@
           <button data-dv="add">${icon('add')}Material</button>
           <button data-dv="catalog">${icon('search')}Catalog de prețuri</button>
         </div>
-        <div class="dv-info"><span data-dv="hint"></span><span data-dv="status" role="status"></span></div>
+        <div class="dv-info"><span data-dv="hint"></span></div>
       </div>
+
       <div data-dv="rows"></div>
       <footer><button data-dv="delete">${icon('remove')}Șterge deviz</button></footer>
 
@@ -444,31 +453,27 @@
       select(entries.find(e=>e.item.id===last)||entries[0]);
       get('status').textContent='Salvat pe acest dispozitiv';
     } else {
-      doc=create('Bucătărie','Bucătărie');
+      doc=create('Bucătărie','');
       get('status').textContent='Salvare locală pe acest dispozitiv';
     }
     get('new').onclick=newEstimate;
     get('close').onclick=()=>get('dialog').close();
-    get('list').onchange=e=>{
-      const entry=loadList().find(o=>o.item.id===e.target.value);
-      if(entry&&!get('status').classList.contains('warn'))select(entry);
-      render();
-    };
+    get('list').onclick=library;
     get('delete').onclick=()=>{
-      if(!confirm('Ștergi devizul „'+(doc.title||doc.type)+'” de pe acest dispozitiv?'))return;
+      if(!confirm('Ștergi devizul „'+displayName(doc)+'” de pe acest dispozitiv?'))return;
       try {
         if(localStorage.getItem(key+doc.id)!==(saved??null))return alert('Deviz modificat în altă fereastră. Redeschide-l înainte de ștergere.');
         localStorage.removeItem(key+doc.id);
       }catch{return alert('Nu am putut șterge devizul.');}
       const next=loadList()[0];
       if(next)select(next);
-      else {doc=create('Bucătărie','Bucătărie');saved=null;}
+      else {doc=create('Bucătărie','');saved=null;}
       get('status').textContent='Salvare locală pe acest dispozitiv';
       get('status').classList.remove('warn');
       render();
     };
     get('title').oninput=e=>{doc.title=e.target.value;save();};
-    get('title').onchange=list;
+    get('title').onchange=()=>{get('title').title=displayName(doc);};
     get('pal').onclick=()=>addLine('PAL');
     get('mdf').onclick=()=>addLine('MDF');
     get('add').onclick=()=>addLine('');
@@ -522,24 +527,89 @@
     get('body').innerHTML=html;
     get('dialog').showModal();get('dialog').scrollTop=0;
   }
+  const furniturePaths={
+    'Bucătărie':'M2 4h20v6H2zM9 4v6m6-6v6M2 14h20v7H2zM9 14v7m6-7v7M2 17h7m6 0h7M12 14v-2h1',
+    'Sufragerie':'M5 12V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v4M2 17v-5a2 2 0 0 1 4 0v2h12v-2a2 2 0 0 1 4 0v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zm3 2v2m14-2v2m-7-16v9',
+    'Dormitor':'M2 20v-7h20v7m0-3H2M4 13V6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v7M6 13V9h5v4m2 0V9h5v4',
+    'Dulap':'M4 3h16v17H4zM12 3v17M9 10v3m6-3v3M6 20v1m12-1v1',
+    'Masă':'M2 7h20v3H2zM5 10 4 20m15-10 1 10M5 13h14',
+    'Birou':'M2 9h20v3H2zM4 12v8m10-8v7h6v-7m-6 3.5h6M6 9V4h7v5',
+    'Comodă':'M3 6h18v13H3zM3 12.5h18M10 9h4m-4 7h4M5 19v2m14-2v2',
+    'Altele':'M4 4h6v6H4zm10 0h6v6h-6zM4 14h6v6H4zm13 0v6m-3-3h6'
+  };
+  function furnitureIcon(type){
+    return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+(furniturePaths[type]||furniturePaths.Altele)+'"/></svg>';
+  }
+  function displayName(item){
+    const name=item.title.trim()||'Deviz fără nume';
+    return name&&normalize(name)!==normalize(item.type)?name+' · '+item.type:item.type;
+  }
+  function library(){
+    if(get('status').classList.contains('warn')&&!save())return;
+    openDialog('Devizele mele',`<div class="dv-library">
+      <label>${icon('search')}<input data-dv="find" type="search" aria-label="Caută în devize" placeholder="Caută nume sau tip"></label>
+      <div data-dv="saved"></div></div>`);
+    const entries=loadList();
+    const search=get('find'),results=get('saved');
+    const items=entries.map(({item},i)=>{
+      const {bad,total,used}=summary(item.rows);
+      const stamp=item.updated?new Date(item.updated).toLocaleDateString('ro-RO'):'';
+      const amount=bad?'Incomplet':used.length?money(total)+' lei':'Fără materiale';
+      return {i,stamp,amount,item,keywords:normalize(displayName(item))};
+    });
+    function show(){
+      const term=normalize(search.value.trim());
+      results.innerHTML=items.map(({item,i,stamp,amount,keywords})=>{
+        if(!term.split(/\s+/).every(word=>keywords.includes(word)))return '';
+        return '<button type="button" data-open="'+i+'" aria-current="'+(doc.id===item.id)+'">'+
+          '<span class="dv-room-icon">'+furnitureIcon(item.type)+'</span><span class="dv-saved-title"><b>'+escape(item.title.trim()||'Deviz fără nume')+'</b>'+
+          '<small>'+escape(item.type)+(stamp?' · '+stamp:'')+'</small></span><strong>'+amount+'</strong>'+icon('arrow')+'</button>';
+      }).join('')||'<p>'+(term?'Nu am găsit devize pentru această căutare.':'Nu ai devize salvate pe acest dispozitiv.')+'</p>';
+    }
+    search.oninput=show;
+    results.onclick=e=>{
+      const button=e.target.closest('button');
+      if(!button)return;
+      const id=entries[Number(button.dataset.open)].item.id;
+      const entry=loadList().find(record=>record.item.id===id);
+      if(!entry){get('dialog').close();return library();}
+      select(entry);get('dialog').close();render();
+      get('status').textContent='Salvat pe acest dispozitiv';
+    };
+    show();
+  }
   function newEstimate(){
     if(get('status').classList.contains('warn')&&!save())return;
-    openDialog('Deviz nou',`<form><label>Tip mobilier<select data-dv="kind">${Object.keys(templates).map(t=>option(t,t,false)).join('')}</select></label>
-      <label>Denumire<input data-dv="custom" maxlength="85" placeholder="Bucătărie"></label>
-      <p data-dv="preview"></p><button class="dv-primary">Creează deviz</button></form>`);
-    const kind=get('kind'),name=get('custom');
-    kind.onchange=()=>{
-      name.required=kind.value==='Altele';
-      name.placeholder=name.required?'Ex. Dressing mansardă':kind.value;
-      get('preview').textContent=templates[kind.value].join(' · ')||'Adaugă materialele de care ai nevoie.';
-    };
-    kind.onchange();
-    kind.form.onsubmit=e=>{
+    openDialog('Deviz nou',`<form class="dv-create">
+      <label>Nume deviz<input data-dv="custom" required maxlength="85" autocomplete="off" placeholder="Ex. Apartament Timișoara" autofocus></label>
+      <fieldset><legend>Tip mobilier</legend>
+        <div class="dv-room-grid">${Object.keys(furniturePaths).map(t=>
+          '<label><input type="radio" name="room" required value="'+t+'"><span>'+furnitureIcon(t)+t+'</span></label>'
+        ).join('')}</div>
+      </fieldset>
+      <div data-dv="preview" aria-live="polite"></div>
+      <div class="dv-create-footer"><button type="button" data-dv="cancel">Renunță</button>
+        <button type="submit" class="dv-primary" disabled>${icon('add')}Creează deviz</button></div>
+    </form>`);
+    const name=get('custom'),form=name.form,submit=form.querySelector('button[type=submit]');
+    const room=()=>form.elements.room.value;
+    function update(){
+      const type=room(),title=name.value.trim();
+      submit.disabled=!title||!type;
+      get('preview').textContent=type?templates[type].join(' · ')||'Deviz liber, cu materiale la alegere.':'';
+    }
+    form.oninput=update;
+    form.onchange=update;
+    get('cancel').onclick=()=>get('dialog').close();
+    form.onsubmit=e=>{
       e.preventDefault();
-      if(name.required&&!name.value.trim())return name.focus();
-      doc=create(kind.value,name.value);saved=null;save();render();get('dialog').close();
+      if(!name.value.trim()||!room())return;
+      doc=create(room(),name.value);saved=null;save();render();get('dialog').close();
+      panel.scrollIntoView({block:'start'});
     };
+    name.focus({preventScroll:true});
   }
+
   const cacheKey='atelier:milca:verified:v1';
   async function request(url){
     const c=new AbortController(),timeout=setTimeout(()=>c.abort(),10000);
@@ -823,13 +893,13 @@
   async function download(){
     const {used,bad,total,minimum}=summary();
     if(!used.length||bad)return;
-    const snapshot=JSON.parse(JSON.stringify({title:doc.title.trim()||doc.type,type:doc.type,rows:used}));
+    const snapshot=JSON.parse(JSON.stringify({title:doc.title.trim()||'Deviz fără nume',type:doc.type,rows:used}));
     const button=get('pdf');
     button.disabled=true;
     const canvas=document.createElement('canvas');
     try{
       const pdf=await PDFLib.PDFDocument.create();
-      pdf.setTitle(snapshot.title);
+      pdf.setTitle(displayName(snapshot));
       canvas.width=1190;canvas.height=1684;
       const ctx=canvas.getContext('2d');
       ctx.scale(2,2);
@@ -858,7 +928,14 @@
         ctx.fillStyle='#183550';ctx.fillRect(0,0,595,6);
         print('LA TÂMPLAR',34,42,12,true);
         print('DEVIZ MOBILIER    /    '+stamp,561,42,10,true,true,'#526b82');
-        print(snapshot.title,34,81,22,true);
+        ctx.font='bold 22px Arial, sans-serif';
+        if(ctx.measureText(snapshot.title).width>520){
+          const half=Math.floor(snapshot.title.length/2);
+          const gap=snapshot.title.lastIndexOf(' ',half+8);
+          const cut=gap>half-9?gap:half;
+          print(snapshot.title.slice(0,cut),34,66,16,true);
+          print(snapshot.title.slice(cut).trim(),34,85,16,true);
+        }else print(snapshot.title,34,81,22,true);
         print(snapshot.type+'   ·   '+snapshot.rows.length+(snapshot.rows.length===1?' poziție':' poziții'),34,103,10,false,false,'#526b82');
         ctx.fillStyle='#203f5b';ctx.fillRect(34,119,527,29);
         print('Material',43,138,10,true,false,'#fff');
@@ -897,7 +974,7 @@
       }
       const link=document.createElement('a');
       link.href=URL.createObjectURL(new Blob([await pdf.save()],{type:'application/pdf'}));
-      link.download='Deviz - '+snapshot.title.replace(/[\\/:*?"<>|]/g,'-')+'.pdf';
+      link.download='Deviz - '+displayName(snapshot).replace(/[\\/:*?"<>|]/g,'-')+'.pdf';
       document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),60000);
     }catch(error){console.error(error);alert('Exportul PDF a eșuat. Verifică dacă aplicația s-a încărcat complet.');}
     finally{canvas.width=canvas.height=1;totals();}
