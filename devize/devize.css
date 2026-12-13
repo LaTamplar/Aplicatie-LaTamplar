@@ -114,3 +114,34 @@
 }
 @media(pointer:coarse){#workspaceEstimates :is(input,select){font-size:16px}}
 @media (max-width:700px){#workspaceEstimates dialog{padding:14px}#workspaceEstimates .dv-top{padding-top:12px}}
+
+
+/* Panel and door choices stay within the material column. */
+#workspaceEstimates :is(.dv-pal,.dv-mdf,.nf-custom)[hidden]{display:none!important}
+#workspaceEstimates :is(.dv-pal,.dv-mdf){
+  grid-column:1/-1;display:flex;align-items:center;gap:6px;flex-wrap:wrap;
+  margin:6px 0 0;font:600 12px var(--at-ui);color:var(--at-muted);
+}
+#workspaceEstimates .dv-pal input{flex:1 1 98px;font-size:14px;min-height:40px}
+#workspaceEstimates .dv-mdf button{flex:auto;min-height:40px;padding:4px 7px;font-size:12px}
+#workspaceEstimates .dv-mdf button[data-action=front],#workspaceEstimates button[data-dv=front]{background:#eaf3fb;border-color:var(--at-blue-line)}
+#workspaceEstimates .nf-edit{justify-content:flex-start;text-align:left;border-radius:10px 0 0 10px;padding-block:9px;overflow-wrap:anywhere;line-height:1.45}
+#workspaceEstimates .dv-name small{line-height:1.5}
+#workspaceEstimates :is(input[readonly],select:disabled){background:#f3f7fa;color:var(--at-ink);opacity:1}
+#workspaceEstimates .nf-form{gap:12px}
+#workspaceEstimates .nf-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#workspaceEstimates .nf-form label{min-width:0;color:var(--at-muted)}
+#workspaceEstimates .nf-form :is(input,select){width:100%;text-overflow:ellipsis}
+#workspaceEstimates .nf-form small{font-size:12px;line-height:1.5;margin:0}
+#workspaceEstimates .nf-quote{background:#edf5fc;border:1px solid #d5e6f4;border-radius:12px;padding:12px;display:grid;gap:5px;font-size:13px;color:var(--at-muted);font-variant-numeric:tabular-nums}
+#workspaceEstimates .nf-quote strong{font-size:18px;color:var(--at-ink)}
+#workspaceEstimates dialog:has(.nf-form){max-height:calc(100dvh - 60px);overscroll-behavior:contain}
+@media(max-height:800px){
+ #workspaceEstimates dialog:has(.nf-form){padding-block:12px}
+ #workspaceEstimates .nf-form,#workspaceEstimates .nf-pair{gap:8px}
+}
+@media(max-width:500px){
+ #workspaceEstimates .nf-pair{gap:8px}
+ #workspaceEstimates .nf-form label{font-size:12px}
+ #workspaceEstimates .nf-pair select{padding-inline:6px}
+}
