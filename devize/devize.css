@@ -3,10 +3,6 @@
   container:deviz / inline-size;color:var(--at-ink);font:14px var(--at-ui);
 }
 #workspaceEstimates[hidden]{display:none!important}
-#workspaceEstimates {
-  --dv-cols:minmax(0,1fr) 100px 100px 116px 110px 44px;
-  --dv-gap:12px;
-}
 #workspaceEstimates *{box-sizing:border-box}
 #workspaceEstimates :is(input,textarea,select,button,a){
   font:500 14px var(--at-ui);color:var(--at-ink);background:white;min-width:0;
@@ -33,19 +29,7 @@
   background:#fff;border-radius:20px;box-shadow:var(--at-raised);border:1px solid var(--at-line);
   padding:0 clamp(12px,2cqw,26px);color:var(--at-ink);
 }
-#workspaceEstimates :is(.dv-columns,.dv-line){display:grid;grid-template-columns:var(--dv-cols);gap:var(--dv-gap);align-items:center}
-#workspaceEstimates .dv-columns{background:#eff5fa;padding:11px 0;border-radius:9px;color:#516c84;font-size:12px;font-weight:650}
-#workspaceEstimates .dv-columns span:nth-child(-n+2){padding-left:10px}
-#workspaceEstimates .dv-columns span:nth-child(n+3){text-align:right}
-#workspaceEstimates .dv-columns span:nth-child(3),#workspaceEstimates .dv-columns span:nth-child(4){padding-right:10px}
-#workspaceEstimates .dv-line{padding:9px 0;border-bottom:1px solid #e8eff5}
-#workspaceEstimates .dv-name{display:grid;grid-template-columns:minmax(0,1fr) 44px;min-width:0}
-#workspaceEstimates [data-field=name]{border-radius:10px 0 0 10px;width:100%}
-#workspaceEstimates [data-action=pick]{border-radius:0 10px 10px 0;border-left:none;background:var(--at-wash)}
 #workspaceEstimates small{display:block;color:var(--at-muted);font-size:11px;font-weight:500;grid-column:1/-1}
-#workspaceEstimates small:not(:empty){margin-top:4px}
-#workspaceEstimates :is(input[inputmode],output){text-align:right;font-variant-numeric:tabular-nums;width:100%}
-#workspaceEstimates output{font-weight:650;overflow-wrap:anywhere;font-size:14px;min-width:0}
 #workspaceEstimates :is([data-action=remove],[data-dv=delete]){background:transparent;color:#9c4a4b;border-color:transparent;box-shadow:none}
 #workspaceEstimates :is([data-action=remove],[data-dv=delete]):hover{background:#fff3f2}
 #workspaceEstimates :is(.warn,.incomplete output){color:#9e4b13;font-size:12px}
@@ -58,32 +42,6 @@
 #workspaceEstimates dialog form{display:grid;gap:14px;margin-top:12px}
 #workspaceEstimates dialog label{display:grid;gap:6px;font-weight:600;font-size:13px}
 #workspaceEstimates dialog p{line-height:1.5;margin:10px 0 0}
-#workspaceEstimates .dv-filter{margin-top:14px}
-#workspaceEstimates .dv-filter input{flex:1}
-#workspaceEstimates [data-dv=products]{margin-top:12px;overflow:auto;max-height:45dvh;overscroll-behavior:contain}
-#workspaceEstimates [data-dv=products]>div{display:flex;align-items:center;gap:6px;border-top:1px solid #e8eff5;padding:4px 0}
-#workspaceEstimates [data-dv=products] button{flex:1;text-align:left;justify-content:space-between;min-height:56px;padding:8px;box-shadow:none;border:0;background:#f6f9fc}
-#workspaceEstimates [data-dv=products] button:hover{background:#e8f2fb}
-#workspaceEstimates [data-dv=products] b{flex-shrink:0;font-size:12px}
-@container deviz (max-width:840px){
-  #workspaceEstimates .dv-line :is(input,select){padding-inline:6px}
-  #workspaceEstimates .dv-top{gap:7px}
-  #workspaceEstimates [data-dv=hint]{max-width:100%}
-}
-@container deviz (max-width:680px){
-  #workspaceEstimates .dv-top h1{width:100%}
-  #workspaceEstimates .dv-columns{display:none}
-  #workspaceEstimates .dv-name{grid-column:1/-2}
-  #workspaceEstimates .incomplete output::after{display:none}
-  #workspaceEstimates [data-dv=hint]{margin:0}
-}
-@container deviz (max-width:470px){
-  #workspaceEstimates .dv-top button{flex:auto}
-  #workspaceEstimates .dv-filter{flex-wrap:wrap}
-  #workspaceEstimates .dv-filter input{flex-basis:100%}
-  #workspaceEstimates [data-dv=products] button{align-items:flex-start;flex-direction:column}
-  #workspaceEstimates footer button{white-space:nowrap}
-}
 @media(max-width:700px){
   #projectManagerView .workspace-sidebar{min-height:0}
   #projectManagerView>#workspaceEstimates{grid-column:1;grid-row:2;padding:4px 0 20px}
@@ -92,19 +50,6 @@
 @media(pointer:coarse){#workspaceEstimates :is(input,select){font-size:16px}}
 @media (max-width:700px){#workspaceEstimates dialog{padding:14px}#workspaceEstimates .dv-top{padding-top:12px}}
 
-
-/* Panel and door choices stay within the material column. */
-#workspaceEstimates :is(.dv-pal,.dv-mdf,.nf-custom)[hidden]{display:none!important}
-#workspaceEstimates :is(.dv-pal,.dv-mdf){
-  grid-column:1/-1;display:flex;align-items:center;gap:6px;flex-wrap:wrap;
-  margin:6px 0 0;font:600 12px var(--at-ui);color:var(--at-muted);
-}
-#workspaceEstimates .dv-pal input{flex:1 1 98px;font-size:14px;min-height:40px}
-#workspaceEstimates .dv-mdf button{flex:auto;min-height:40px;padding:4px 7px;font-size:12px}
-#workspaceEstimates .dv-mdf button[data-action=front],#workspaceEstimates button[data-dv=front]{background:#eaf3fb;border-color:var(--at-blue-line)}
-#workspaceEstimates .nf-edit{justify-content:flex-start;text-align:left;border-radius:10px 0 0 10px;padding-block:9px;overflow-wrap:anywhere;line-height:1.45}
-#workspaceEstimates .dv-name small{line-height:1.5}
-#workspaceEstimates :is(input[readonly],select:disabled){background:#f3f7fa;color:var(--at-ink);opacity:1}
 #workspaceEstimates .nf-form{gap:12px}
 #workspaceEstimates .nf-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 #workspaceEstimates .nf-form label{min-width:0;color:var(--at-muted)}
@@ -122,11 +67,6 @@
  #workspaceEstimates .nf-form label{font-size:12px}
  #workspaceEstimates .nf-pair select{padding-inline:6px}
 }
-#workspaceEstimates .dv-actions button{background:#f4f8fc;box-shadow:none;font-size:13px;border:1px solid #dce7f1;border-radius:10px}
-#workspaceEstimates .dv-actions button:hover{background:#e8f3fc;border-color:#accbe6}
-#workspaceEstimates .dv-actions button[data-dv=catalog]{margin-left:auto;background:#fff}
-#workspaceEstimates .dv-actions button[data-dv=pal]{background:#e6f1fc;border-color:#bcd5ec;color:#174e7f}
-#workspaceEstimates .dv-info [data-dv=hint]{max-width:none;margin:0;font-size:12px}
 #workspaceEstimates .dv-group{margin:14px 0 0;background:white;box-shadow:var(--at-raised);border:1px solid var(--at-line);border-radius:16px;padding:0 clamp(12px,2cqw,22px)}
 #workspaceEstimates .dv-group summary{padding:0;list-style:none;display:flex;gap:9px;align-items:center;min-height:56px;font-size:16px;color:#1b3a56;letter-spacing:-.25px;font-weight:650;cursor:pointer}
 #workspaceEstimates .dv-group summary::-webkit-details-marker{display:none}
@@ -137,96 +77,6 @@
 #workspaceEstimates .dv-group[open] summary svg:last-child{transform:rotate(180deg)}
 #workspaceEstimates .dv-count{font-size:12px;border-radius:7px;padding:2px 6px;background:#f0f4f9;color:#53708b}
 #workspaceEstimates .dv-sub{margin-left:auto;font-size:15px;font-variant-numeric:tabular-nums;text-align:right;overflow-wrap:anywhere;letter-spacing:0}
-#workspaceEstimates .dv-columns{background:#f5f8fb;padding:8px 0;font-size:11px;letter-spacing:.1px}
-#workspaceEstimates .dv-line:last-child{border-bottom:0}
-#workspaceEstimates .dv-line{align-items:start;padding:12px 0}
-#workspaceEstimates .dv-line output{line-height:20px;padding:12px 0}
-#workspaceEstimates .dv-num{min-width:0}
-#workspaceEstimates .dv-num span{display:none}
-#workspaceEstimates .dv-num select{width:100%}
-#workspaceEstimates button[data-action=options]{border-color:transparent;background:transparent;box-shadow:none;padding:0;color:#446887}
-#workspaceEstimates button[data-action=options] svg{stroke-width:3.5;width:22px;height:22px}
-#workspaceEstimates button[data-action=options]:hover{background:#eff5fa}
-#workspaceEstimates .dv-line [aria-invalid=true]{border-color:#dda565;background:#fffbf6}
-#workspaceEstimates .dv-pal{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
-#workspaceEstimates .dv-pal label{display:grid;gap:4px;min-width:0;font-size:11px}
-#workspaceEstimates .dv-pal input{width:100%;font-size:13px;min-width:0;background:#f8fafc;padding:0 9px}
-#workspaceEstimates .dv-options{display:grid;gap:10px}
-#workspaceEstimates .dv-options p{font-size:15px;margin-bottom:6px}
-#workspaceEstimates .dv-options button{justify-content:flex-start}
-#workspaceEstimates .dv-options [data-dv=remove]{color:#a5363e;background:#fff7f7;border-color:#f5d6d6}
-#workspaceEstimates footer{justify-content:flex-end}
-@container deviz (max-width:840px){
-  #workspaceEstimates .dv-group{--dv-cols:minmax(0,1fr) 80px 75px 88px 82px 40px;--dv-gap:6px}
-  #workspaceEstimates .dv-actions button{padding-inline:9px;gap:5px}
-}
-@container deviz (max-width:680px){
-  #workspaceEstimates .dv-line{grid-template-columns:1fr 1fr 1.15fr 1fr 44px;align-items:end;column-gap:8px;row-gap:9px}
-  #workspaceEstimates .dv-line [data-action=options]{grid-column:5;grid-row:1;align-self:start}
-  #workspaceEstimates .dv-num span{display:block;color:#587186;font-size:11px;font-weight:600;margin-bottom:4px}
-  #workspaceEstimates .dv-actions{display:grid;grid-template-columns:1fr 1fr 1.35fr}
-  #workspaceEstimates .dv-actions button[data-dv=catalog]{grid-column:2/4;margin:0}
-  #workspaceEstimates .dv-line output{grid-column:4/6}
-  #workspaceEstimates .dv-line:not(.incomplete) output::after{content:" lei"}
-}
-@container deviz (max-width:470px){
-  #workspaceEstimates .dv-line{grid-template-columns:1fr 1fr 1fr 44px}
-  #workspaceEstimates .dv-line [data-action=options]{grid-column:4}
-  #workspaceEstimates .dv-line .dv-num:nth-of-type(3){grid-column:3/5}
-  #workspaceEstimates .dv-line output{grid-column:1/-1;padding:0}
-  #workspaceEstimates .dv-actions{grid-template-columns:.85fr .95fr 1.45fr;gap:5px}
-  #workspaceEstimates .dv-actions button{padding-inline:3px;gap:3px;font-size:12px}
-  #workspaceEstimates .dv-actions button svg{width:15px}
-  #workspaceEstimates .dv-group summary{font-size:14px;gap:5px;line-height:1.25}
-  #workspaceEstimates .dv-count{display:none}
-  #workspaceEstimates .dv-sub{font-size:13px}
-}
-
-#workspaceEstimates textarea[data-field=name]{
-  field-sizing:content;resize:none;min-height:44px;min-width:0;width:100%;margin:0;
-  border:1px solid var(--at-line);padding:11px 10px;line-height:20px;overflow-wrap:anywhere;
-  font:500 14px/20px var(--at-ui);background:#fff;color:var(--at-ink);box-shadow:none;
-}
-#workspaceEstimates textarea[data-field=name][aria-invalid=true]{border-color:#dda565;background:#fffbf6}
-#workspaceEstimates textarea[data-field=name]:focus{outline:2px solid #3476aa;outline-offset:0}
-@media(pointer:coarse){
- #workspaceEstimates textarea[data-field=name],#workspaceEstimates .dv-pal input{font-size:16px}
-}
-@supports not (field-sizing:content){
- #workspaceEstimates textarea[data-field=name]{height:64px}
-}
-
-#workspaceEstimates dialog:has(.dv-catalog){width:min(720px,94vw);max-height:calc(100dvh - 60px);overscroll-behavior:contain}
-#workspaceEstimates .dv-catalog [hidden]{display:none!important}
-#workspaceEstimates .dv-catalog :is(.dv-tabs,.dv-criteria,[data-dv=doors]){
-  display:flex;gap:6px;align-items:center;margin-top:10px
-}
-#workspaceEstimates .dv-tabs{padding:4px;background:#eef4f9;border-radius:13px}
-#workspaceEstimates .dv-tabs button{flex:1;background:none;color:var(--at-muted);box-shadow:none;border:0}
-#workspaceEstimates .dv-tabs button[aria-pressed=true]{background:var(--at-primary);color:white;box-shadow:var(--at-primary-shadow)}
-#workspaceEstimates .dv-criteria select{flex:1;font-size:14px}
-#workspaceEstimates [data-dv=doors] span{font-weight:650;margin-right:auto}
-#workspaceEstimates [data-dv=doors] button{background:#edf5fc}
-#workspaceEstimates .dv-catalog .dv-filter{margin-top:10px}
-#workspaceEstimates .dv-catalog :is(input,select){min-width:0}
-#workspaceEstimates .dv-catalog [data-dv=check]{font-size:12px}
-#workspaceEstimates .dv-catalog [data-dv=products]{margin-top:8px;max-height:clamp(170px,calc(100dvh - 450px),480px);padding-right:3px}
-#workspaceEstimates [data-dv=products] button span{line-height:1.45;overflow-wrap:anywhere}
-#workspaceEstimates [data-dv=products] button b{font-size:13px}
-#workspaceEstimates [data-dv=products] [data-next]{width:100%;margin-block:8px}
-#workspaceEstimates [data-dv=notice]{line-height:1.5;margin-top:8px}
-@media(max-width:600px){
-  #workspaceEstimates .dv-catalog .dv-filter{flex-wrap:wrap}
-  #workspaceEstimates .dv-catalog .dv-filter input{flex-basis:100%}
-  #workspaceEstimates .dv-catalog select{padding:0 4px;flex:1}
-  #workspaceEstimates .dv-catalog [data-dv=doors]{flex-wrap:wrap}
-  #workspaceEstimates [data-dv=doors] span{flex-basis:100%}
-  #workspaceEstimates [data-dv=doors] button,#workspaceEstimates .dv-tabs button{font-size:12px;flex:auto;padding-inline:5px}
-  #workspaceEstimates [data-dv=products] button{align-items:flex-start;flex-direction:column}
-  #workspaceEstimates .dv-catalog .dv-criteria select{font-size:12px}
-  #workspaceEstimates .nf-form select{font-size:14px}
-}
-
 /* Deviz: title and room, followed by the price and the material controls. */
 #workspaceEstimates .dv-sheet{padding:0;overflow:hidden;border-radius:18px}
 #workspaceEstimates .dv-top{margin-bottom:14px}
@@ -249,9 +99,6 @@
 #workspaceEstimates .dv-total strong{font-size:clamp(21px,2.8cqw,30px);color:white;letter-spacing:-.6px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;line-height:1.15}
 #workspaceEstimates [data-dv=pdf]{border:1px solid #ffffff50;background:#ffffff16;color:white;box-shadow:none}
 #workspaceEstimates [data-dv=pdf]:hover:not(:disabled){background:#ffffff30}
-#workspaceEstimates .dv-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-start;padding:13px clamp(12px,2cqw,22px)}
-#workspaceEstimates .dv-info{padding:0 clamp(12px,2cqw,22px) 12px}
-#workspaceEstimates .dv-info{line-height:18px}
 #workspaceEstimates dialog:has(.dv-create),#workspaceEstimates dialog:has(.dv-library){width:min(610px,94vw);padding:20px 24px;overscroll-behavior:contain}
 #workspaceEstimates dialog .dv-create{gap:20px;margin-top:18px}
 #workspaceEstimates .dv-create>label,#workspaceEstimates .dv-create legend{font-size:14px;font-weight:650;color:var(--at-ink);padding:0}
@@ -286,14 +133,10 @@
  #workspaceEstimates .dv-meta{grid-template-columns:minmax(0,1fr) minmax(110px,auto);gap:10px 12px}
  #workspaceEstimates .dv-identity{grid-column:1/-1}
  #workspaceEstimates .dv-total{text-align:left}
- #workspaceEstimates .dv-actions{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:6px}
- #workspaceEstimates .dv-actions [data-dv=catalog]{grid-column:2/4;margin:0}
 }
 @container deviz (max-width:470px){
  #workspaceEstimates .dv-top button{flex:1;padding-inline:5px;white-space:nowrap}
  #workspaceEstimates .dv-meta{padding:13px}
- #workspaceEstimates .dv-actions{grid-template-columns:.9fr 1fr 1.4fr}
- #workspaceEstimates .dv-actions button{padding:0 3px}
  #workspaceEstimates button[data-dv=pdf]{font-size:12px;padding:0 7px;gap:4px}
 }
 @media(max-width:540px){
@@ -320,3 +163,90 @@
 @media(max-width:420px){
  #workspaceEstimates .nf-range{grid-template-columns:1fr 1fr}
 }
+#workspaceEstimates [hidden]{display:none!important}
+#workspaceEstimates .dv-actions{display:flex;padding:12px clamp(12px,2cqw,22px);justify-content:flex-start;gap:8px;flex-wrap:wrap}
+#workspaceEstimates .dv-actions [data-dv=front]{background:#edf5fc;border-color:#cfe0ee}
+#workspaceEstimates .dv-group{padding:0 14px;overflow:hidden}
+#workspaceEstimates .dv-group summary{padding:0 5px}
+#workspaceEstimates [data-group=boards] summary svg:first-child{color:#955c24;background:#fbefde}
+#workspaceEstimates [data-group=edges] summary svg:first-child{color:#645292;background:#f1eef9}
+#workspaceEstimates .dv-entry{display:flex;align-items:center;padding:5px 0;gap:8px;border-top:1px solid #e8eef5;font-variant-numeric:tabular-nums}
+#workspaceEstimates .dv-item{flex:1;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(100px,auto) 18px;gap:6px 16px;justify-content:stretch;align-items:center;padding:10px 6px;border:0;background:transparent;box-shadow:none;text-align:left;color:#1b3a56;line-height:1.45;overflow-wrap:anywhere;white-space:normal}
+#workspaceEstimates .dv-item:hover{background:#f2f7fc}
+#workspaceEstimates .dv-item-title{grid-column:1;min-width:0;font-size:14px}
+#workspaceEstimates .dv-item-title b{font-weight:620}
+#workspaceEstimates .dv-item-title small{font-size:12px;margin-top:3px;line-height:1.5}
+#workspaceEstimates .dv-math{grid-column:2;font-weight:500;color:#526b82;font-size:13px}
+#workspaceEstimates .dv-item strong{grid-column:3;text-align:right;font-size:14px}
+#workspaceEstimates .dv-item>svg{width:15px;color:#597b9b}
+#workspaceEstimates .dv-unused strong{font-weight:500;color:#4d7193;font-size:12px}
+#workspaceEstimates .needs strong{color:#a2450d}
+#workspaceEstimates .dv-entry [data-action=another]{background:#f4f8fc;width:44px;border-color:#dee9f4;box-shadow:none}
+#workspaceEstimates .dv-entry [data-action=another]:hover{background:#e2eefb;border-color:#9bbfdf}
+#workspaceEstimates .dv-choose h3{margin:18px 0 8px;font-size:14px;color:#214361}
+#workspaceEstimates .dv-choose section>div{display:flex;flex-wrap:wrap;gap:7px}
+#workspaceEstimates .dv-choose button{background:#f4f8fc}
+#workspaceEstimates .dv-choose button:hover{background:#e6f0fb}
+#workspaceEstimates dialog:has(.dv-edit,.dv-choose){width:min(600px,95vw);max-height:92dvh;overscroll-behavior:contain}
+#workspaceEstimates .dv-edit{grid-template-columns:minmax(0,1fr)}
+#workspaceEstimates .dv-edit :is(input,select){width:100%;font-size:16px}
+#workspaceEstimates .dv-edit label{color:#405e78;min-width:0;gap:6px}
+#workspaceEstimates .dv-specs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+#workspaceEstimates .dv-numeric{display:grid;grid-template-columns:1fr .9fr 1.1fr;gap:10px;background:#f1f6fb;padding:12px;border-radius:12px}
+#workspaceEstimates .dv-numeric input{font-variant-numeric:tabular-nums}
+#workspaceEstimates .dv-field{min-width:0}
+#workspaceEstimates .dv-suggest{display:flex;margin-top:5px;flex-wrap:wrap;gap:4px}
+#workspaceEstimates .dv-suggest button{min-height:36px;font-size:12px;flex:auto;padding:0 5px;background:#f6f9fc;box-shadow:none;border-radius:9px}
+#workspaceEstimates .dv-suggest [aria-pressed=true]{color:white;background:#2c608f}
+#workspaceEstimates .dv-edit-total{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#51697e;font-size:13px}
+#workspaceEstimates .dv-edit-total strong{font-size:20px;text-align:right;color:#1b3a56;overflow-wrap:anywhere}
+#workspaceEstimates .dv-edit-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-top:12px;border-top:1px solid #e3ebf2}
+#workspaceEstimates .dv-edit-foot button[type=submit]{margin-left:auto;min-width:104px}
+#workspaceEstimates .dv-edit-foot [data-dv=remove]{color:#a83d42;box-shadow:none;background:white;border-color:transparent}
+#workspaceEstimates .nf-settings{font-size:13px;border-radius:11px;background:#f4f8fc;padding:0 12px}
+#workspaceEstimates .nf-settings summary{cursor:pointer;line-height:1.55;padding-block:12px;color:#29587e;font-weight:600}
+#workspaceEstimates .nf-tax::before{content:' · '}
+#workspaceEstimates .nf-settings [data-rate-reset]{margin-block:8px}
+#workspaceEstimates .nf-settings small{padding-bottom:10px}
+#workspaceEstimates .nf-form{grid-template-columns:minmax(0,1fr)}
+@container deviz (max-width:740px){
+ #workspaceEstimates .dv-item{grid-template-columns:minmax(0,1fr) minmax(76px,34%) 16px;gap:2px 6px}
+ #workspaceEstimates .dv-item strong{grid-column:2;grid-row:1}
+ #workspaceEstimates .dv-item>svg{grid-column:3;grid-row:1}
+ #workspaceEstimates .dv-math{grid-row:2;grid-column:1/-1;font-size:12px}
+ #workspaceEstimates .dv-entry{gap:4px}
+ #workspaceEstimates .dv-group{padding-inline:10px}
+ #workspaceEstimates .dv-group summary{font-size:14px;gap:6px}
+ #workspaceEstimates .dv-sub{font-size:13px}
+}
+@container deviz (max-width:520px){
+ #workspaceEstimates .dv-top h1{width:100%}
+ #workspaceEstimates .dv-actions button{flex:auto;gap:5px;padding-inline:5px;font-size:12px}
+ #workspaceEstimates [data-dv=hint]{width:100%;max-width:none}
+ #workspaceEstimates .dv-group summary{padding:0}
+ #workspaceEstimates .dv-sub{max-width:35%}
+ #workspaceEstimates .dv-item{padding-inline:2px;grid-template-columns:minmax(0,1fr) minmax(78px,40%)}
+ #workspaceEstimates .dv-item>svg{display:none}
+ #workspaceEstimates .dv-item strong{font-size:12px}
+}
+@media(max-width:540px){
+ #workspaceEstimates .dv-edit-foot button{padding-inline:5px;gap:4px;font-size:12px;min-width:0!important;flex:auto}
+ #workspaceEstimates .dv-numeric{gap:5px;padding:8px}
+ #workspaceEstimates .dv-edit label{font-size:12px}
+ #workspaceEstimates .dv-edit :is(input,select){padding-inline:6px}
+ #workspaceEstimates .dv-specs{gap:9px}
+ #workspaceEstimates .nf-pair:has([name=model]){grid-template-columns:1fr}
+}
+
+#workspaceEstimates .dv-shortcuts{display:flex;flex-wrap:wrap;gap:8px;padding:0 4px 14px}
+#workspaceEstimates .dv-entry+.dv-shortcuts{padding-top:8px}
+#workspaceEstimates .dv-quick{padding:0;border:0}
+#workspaceEstimates .dv-quick button{gap:6px;border-color:#dbe7f2;background:#f6f9fc;box-shadow:none;padding-inline:14px}
+#workspaceEstimates .dv-quick button:hover{background:#e8f3fc;border-color:#b2cfe7}
+#workspaceEstimates .dv-quick svg{width:16px;color:#497ba6}
+#workspaceEstimates .dv-entry:not(.dv-quick){width:100%}
+@container deviz (max-width:520px){
+ #workspaceEstimates .dv-shortcuts{padding:0 0 10px;gap:6px}
+ #workspaceEstimates .dv-quick button{padding-inline:9px}
+}
+
