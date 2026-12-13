@@ -250,3 +250,76 @@
  #workspaceEstimates .dv-quick button{padding-inline:9px}
 }
 
+
+#workspaceEstimates .dv-bill{margin-top:16px;background:white;border-radius:16px;border:1px solid var(--at-line);overflow:hidden;box-shadow:var(--at-raised);font-variant-numeric:tabular-nums}
+#workspaceEstimates .dv-bill>div{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px clamp(14px,2cqw,22px);font-size:14px;color:#405d77}
+#workspaceEstimates .dv-bill strong{margin-left:auto;text-align:right;font-size:16px;overflow-wrap:anywhere;color:#1b3a56}
+#workspaceEstimates .dv-bill .dv-labor{border-top:1px solid #e8eef5;font-weight:650;color:#1b3a56}
+#workspaceEstimates .dv-bill .dv-labor strong{color:#246554}
+#workspaceEstimates .dv-bill .dv-percent{display:flex;align-items:center;position:relative}
+#workspaceEstimates .dv-percent input{width:110px;text-align:right;padding-right:32px;font-size:16px;background:#f5f9fd;font-weight:650;border-color:#bad2e7}
+#workspaceEstimates .dv-percent span{position:absolute;right:11px;color:#547290;pointer-events:none}
+#workspaceEstimates .dv-percent [aria-invalid=true]{border-color:#b65424}
+#workspaceEstimates #dv-labor-error{padding:0 16px 14px}
+#workspaceEstimates .dv-bill .dv-final{background:#1c3e5e;color:white;font-size:16px;font-weight:650}
+#workspaceEstimates .dv-final strong{font-size:clamp(20px,2.4cqw,26px);color:white;letter-spacing:-.4px}
+@container deviz (max-width:470px){
+ #workspaceEstimates .dv-bill>div{padding:12px;gap:8px;font-size:13px}
+ #workspaceEstimates .dv-percent input{width:82px;padding-left:4px;padding-right:24px}
+ #workspaceEstimates .dv-percent span{right:7px}
+ #workspaceEstimates .dv-bill .dv-labor strong{font-size:14px}
+}
+
+#workspaceEstimates .dv-exports{display:flex;gap:8px;align-items:stretch}
+#workspaceEstimates [data-dv=offer]{background:#fff;color:#194469;border:1px solid #fff;box-shadow:none}
+#workspaceEstimates [data-dv=offer]:hover:not(:disabled){background:#e8f4ff}
+#workspaceEstimates dialog:has(.dv-offer){width:min(980px,96vw);max-height:93dvh;padding:18px 22px 22px;overscroll-behavior:contain}
+#workspaceEstimates .dv-offer{display:grid;grid-template-columns:1fr .95fr;gap:22px;margin-top:12px;align-items:start}
+#workspaceEstimates .dv-brief{min-width:0;display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+#workspaceEstimates .dv-offer-sum{background:#1e4263;display:flex;justify-content:space-between;align-items:center;gap:12px;color:#c9dfef;padding:14px 16px;border-radius:13px;font-size:12px;line-height:1.55}
+#workspaceEstimates .dv-offer-sum :is(strong,b){display:block;font-variant-numeric:tabular-nums;color:#fff}
+#workspaceEstimates .dv-offer-sum strong{font-size:21px;overflow-wrap:anywhere}
+#workspaceEstimates .dv-offer-sum b{font-size:15px}
+#workspaceEstimates .dv-offer-sum span:last-child{text-align:right}
+#workspaceEstimates [data-dv=descriptions]{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;overflow:auto;max-height:46dvh;padding:2px 6px 2px 2px;scroll-padding:5px}
+#workspaceEstimates [data-dv=descriptions] section+section{border-top:1px solid #dfe9f3;padding-top:6px}
+#workspaceEstimates .dv-offer-caption{display:flex;align-items:center;justify-content:space-between;min-height:32px}
+#workspaceEstimates .dv-offer-caption label{font-size:14px}
+#workspaceEstimates button[data-drop]{border:none;box-shadow:none;background:transparent;color:#9e4449}
+#workspaceEstimates button[data-drop]:hover{background:#fff5f5}
+#workspaceEstimates .dv-offer textarea{display:block;width:100%;padding:10px 12px;font-size:16px;line-height:1.45;resize:vertical;min-height:88px;margin-top:4px}
+#workspaceEstimates [data-dv=descriptions] section:only-child textarea{min-height:150px}
+#workspaceEstimates .dv-offer .dv-offer-price{display:flex;gap:12px;align-items:center;justify-content:flex-end;color:#486780;margin-top:8px}
+#workspaceEstimates .dv-offer-price input{width:46%;text-align:right;font-size:16px}
+#workspaceEstimates .dv-offer-price [readonly]{background:#f2f7fb}
+#workspaceEstimates .dv-offer small{font-size:13px;line-height:1.5}
+#workspaceEstimates [data-dv=feedback]:empty{display:none}
+#workspaceEstimates .dv-proof{background:#edf3f8;border-radius:14px;padding:14px;display:grid;justify-items:center;gap:8px}
+#workspaceEstimates .dv-proof canvas{width:100%;height:auto;max-width:min(100%,48dvh);border:1px solid #d6e0ea;box-shadow:0 3px 12px #20364e14;background:white}
+#workspaceEstimates [data-dv=pageBar]{display:flex;align-items:center;gap:12px;font-weight:600}
+#workspaceEstimates [data-dv=pageBar] button{font-size:23px;width:44px;background:white}
+@container deviz (max-width:870px){
+ #workspaceEstimates .dv-meta{grid-template-columns:minmax(0,1fr) auto;gap:14px}
+ #workspaceEstimates .dv-meta .dv-identity{grid-column:1}
+ #workspaceEstimates .dv-meta .dv-total{text-align:right;max-width:38cqw}
+ #workspaceEstimates .dv-exports{grid-column:1/-1}
+ #workspaceEstimates .dv-exports button{flex:auto}
+}
+@container deviz (max-width:500px){
+ #workspaceEstimates .dv-meta{gap:10px 8px}
+ #workspaceEstimates .dv-meta .dv-total strong{font-size:18px}
+ #workspaceEstimates .dv-meta .dv-secondary{font-size:11px}
+ #workspaceEstimates .dv-exports{gap:6px}
+ #workspaceEstimates .dv-exports :is(button[data-dv=pdf],button[data-dv=offer]){padding-inline:6px;font-size:12px;gap:5px}
+}
+@container deviz (max-width:345px){
+ #workspaceEstimates .dv-exports button svg{display:none}
+}
+@media(max-width:740px){
+ #workspaceEstimates dialog:has(.dv-offer){padding:12px}
+ #workspaceEstimates .dv-offer{grid-template-columns:minmax(0,1fr);gap:14px}
+ #workspaceEstimates [data-dv=descriptions]{max-height:40dvh}
+ #workspaceEstimates .dv-offer-sum{padding:10px 12px}
+ #workspaceEstimates .dv-offer-sum strong{font-size:18px}
+}
+

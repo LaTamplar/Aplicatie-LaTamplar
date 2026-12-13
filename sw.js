@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fisa-atelier-v389';
+const CACHE_NAME = 'fisa-atelier-v391';
 const AUTH_SCRIPTS=['firebase-app-compat.js','firebase-auth-compat.js','firebase-firestore-compat.js'].map(name=>'https://www.gstatic.com/firebasejs/10.14.1/'+name);
 const APP_FILES = [
   './',
@@ -11,9 +11,9 @@ const APP_FILES = [
   './handles/handles.js?v=1.30.0',
   './handles/catalog.json?v=1.28.0',
   './handles/legs.json?v=1.29.0',
-  './sw.js?v=1.34.0',
-  './devize/devize.css?v=1.34.0',
-  './devize/devize.js?v=1.34.0',
+  './sw.js?v=1.35.0',
+  './devize/devize.css?v=1.35.0',
+  './devize/devize.js?v=1.35.0',
   './atelier-ui.css?v=1.29.22',
   './notes/notes-editor.css?v=1.26.13',
   './notes/toolbar-layout.css?v=1.29.21',
