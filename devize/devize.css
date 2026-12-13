@@ -155,14 +155,12 @@
 #workspaceEstimates [data-group=boards] summary svg:first-child{color:#955c24;background:#fbefde}
 #workspaceEstimates [data-group=edges] summary svg:first-child{color:#645292;background:#f1eef9}
 #workspaceEstimates .dv-entry{display:flex;align-items:center;padding:5px 0;gap:8px;border-top:1px solid #e8eef5;font-variant-numeric:tabular-nums}
-#workspaceEstimates .dv-item{flex:1;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(100px,auto) 18px;gap:6px 16px;justify-content:stretch;align-items:center;padding:10px 6px;border:0;background:transparent;box-shadow:none;text-align:left;color:#1b3a56;line-height:1.45;overflow-wrap:anywhere;white-space:normal}
+#workspaceEstimates .dv-item{flex:1;display:grid;justify-content:stretch;align-items:center;padding:10px 6px;border:0;background:transparent;box-shadow:none;text-align:left;color:#1b3a56;line-height:1.45;overflow-wrap:anywhere;white-space:normal}
 #workspaceEstimates .dv-item:hover{background:#f2f7fc}
 #workspaceEstimates .dv-item-title{grid-column:1;min-width:0;font-size:14px}
 #workspaceEstimates .dv-item-title b{font-weight:620}
 #workspaceEstimates .dv-item-title small{font-size:12px;margin-top:3px;line-height:1.5}
 #workspaceEstimates .dv-math{grid-column:2;font-weight:500;color:#526b82;font-size:13px}
-#workspaceEstimates .dv-item strong{grid-column:3;text-align:right;font-size:14px}
-#workspaceEstimates .dv-item>svg{width:15px;color:#597b9b}
 #workspaceEstimates .dv-unused strong{font-weight:500;color:#4d7193;font-size:12px}
 #workspaceEstimates .needs strong{color:#a2450d}
 #workspaceEstimates .dv-entry [data-action=another]{background:#f4f8fc;width:44px;border-color:#dee9f4;box-shadow:none}
@@ -189,25 +187,12 @@
 #workspaceEstimates .nf-settings [data-rate-reset]{margin-block:8px}
 #workspaceEstimates .nf-settings small{padding-bottom:10px}
 #workspaceEstimates .nf-form{grid-template-columns:minmax(0,1fr)}
-@container deviz (max-width:740px){
- #workspaceEstimates .dv-item{grid-template-columns:minmax(0,1fr) minmax(76px,34%) 16px;gap:2px 6px}
- #workspaceEstimates .dv-item strong{grid-column:2;grid-row:1}
- #workspaceEstimates .dv-item>svg{grid-column:3;grid-row:1}
- #workspaceEstimates .dv-math{grid-row:2;grid-column:1/-1;font-size:12px}
- #workspaceEstimates .dv-entry{gap:4px}
- #workspaceEstimates .dv-group{padding-inline:10px}
- #workspaceEstimates .dv-group summary{font-size:14px;gap:6px}
- #workspaceEstimates .dv-sub{font-size:13px}
-}
 @container deviz (max-width:520px){
  #workspaceEstimates .dv-top h1{width:100%}
  #workspaceEstimates .dv-actions button{flex:auto;gap:5px;padding-inline:5px;font-size:12px}
  #workspaceEstimates [data-dv=hint]{width:100%;max-width:none}
  #workspaceEstimates .dv-group summary{padding:0}
  #workspaceEstimates .dv-sub{max-width:35%}
- #workspaceEstimates .dv-item{padding-inline:2px;grid-template-columns:minmax(0,1fr) minmax(78px,40%)}
- #workspaceEstimates .dv-item>svg{display:none}
- #workspaceEstimates .dv-item strong{font-size:12px}
 }
 @media(max-width:540px){
  #workspaceEstimates .dv-edit-foot button{padding-inline:5px;gap:4px;font-size:12px;min-width:0!important;flex:auto}
@@ -363,16 +348,8 @@
 #workspaceEstimates dialog:has(.dv-beside){width:min(1090px,97vw);max-height:94dvh}
 #workspaceEstimates .dv-beside{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px;align-items:start}
 #workspaceEstimates .dv-beside button.dv-look{position:sticky;top:10px;margin-top:14px;aspect-ratio:1.05}
-@container costs (max-width:740px){
- #workspaceEstimates .dv-item{grid-template-columns:minmax(0,1fr) minmax(76px,34%) 16px;gap:2px 6px}
- #workspaceEstimates .dv-item strong{grid-column:2;grid-row:1}
- #workspaceEstimates .dv-item>svg{grid-column:3;grid-row:1}
- #workspaceEstimates .dv-math{grid-row:2;grid-column:1/-1;font-size:12px}
-}
 @container costs (max-width:486px){
  #workspaceEstimates .dv-costs [data-dv=hint]:not(.dv-count){order:3;flex-basis:100%}
- #workspaceEstimates .dv-item{grid-template-columns:minmax(0,1fr) minmax(80px,40%)}
- #workspaceEstimates .dv-item>svg{display:none}
  #workspaceEstimates .dv-bill>div{padding:12px;gap:8px;font-size:13px}
 }
 @container deviz (max-width:759px){
@@ -428,7 +405,7 @@
 
 
 /* Devize – poziții, propunere și captură */
-#workspaceEstimates .dv-lines:has(+[data-dv=rows]:empty){display:none}
+
 #workspaceEstimates .dv-lines [data-dv=hint]{margin-left:auto}
 #workspaceEstimates .dv-lookup input{font-weight:500}
 #workspaceEstimates .dv-groups button{min-height:48px}
@@ -473,3 +450,89 @@
 #workspaceEstimates .dv-format option{font-size:15px}
 .dv-send-capture .dv-targets [aria-pressed=true]{background:#e2eef9;border-color:#76a9d8;color:#184d79}
 
+
+/* Devize · calcul și prețuri folosite anterior */
+#workspaceEstimates .dv-ledger{
+  margin-top:20px;overflow:hidden;border:1px solid #cadbe9;border-radius:18px;
+  background:#fff;box-shadow:0 6px 20px #163a5d08;font-variant-numeric:tabular-nums;
+}
+#workspaceEstimates .dv-lines{
+  padding:15px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  background:#1d405f;color:white;
+}
+#workspaceEstimates .dv-lines>svg{width:24px;height:24px;color:#c6e4ff}
+#workspaceEstimates .dv-lines h2{color:white;letter-spacing:-.3px}
+#workspaceEstimates .dv-lines [data-dv=hint]:not(:empty){
+  margin-left:auto;border-radius:8px;color:#e5f2ff;background:#ffffff16;padding:4px 9px;
+  font:600 12px/1.5 var(--at-ui);overflow-wrap:anywhere;
+}
+#workspaceEstimates .dv-lines [data-dv=hint].warn:not(:empty){background:#ffefd6;color:#894111}
+#workspaceEstimates .dv-ledger [data-dv=rows]:empty::before{
+  content:"Alege o poziție de mai sus pentru a calcula prețul.";display:block;
+  color:#4f6c84;padding:18px 16px;font-size:13px;
+}
+#workspaceEstimates .dv-ledger .dv-group,#workspaceEstimates .dv-ledger .dv-bill{
+  border:none;border-radius:0;box-shadow:none;padding:0;margin:0;
+}
+#workspaceEstimates .dv-ledger .dv-group summary{
+  padding:8px 14px;min-height:48px;line-height:1.35;
+  color:#234763;background:#edf4fa;font:650 14px/1.35 var(--at-ui);letter-spacing:0;
+}
+#workspaceEstimates .dv-ledger summary svg:first-child{padding:0;width:19px;height:19px;background:none;border-radius:0}
+#workspaceEstimates .dv-ledger .dv-sub{color:#244966;font-size:14px;flex-shrink:0;max-width:42%}
+#workspaceEstimates .dv-ledger .dv-entry{padding:5px 12px 5px 6px;gap:4px}
+#workspaceEstimates .dv-ledger .dv-item{
+  grid-template-columns:minmax(0,1fr) fit-content(36%);gap:7px 12px;
+  padding:9px 10px;min-width:0;text-align:left;
+}
+#workspaceEstimates .dv-ledger .dv-item-title{grid-column:1;grid-row:1;line-height:1.4}
+#workspaceEstimates .dv-ledger .dv-item-title svg{width:14px;height:14px;margin-left:7px;vertical-align:-2px;color:#6888a5}
+#workspaceEstimates .dv-ledger .dv-item-title small{color:#617489;margin-top:3px;grid-column:auto}
+#workspaceEstimates .dv-ledger .dv-math{
+  grid-column:1;grid-row:2;display:flex;flex-wrap:wrap;align-items:center;gap:3px 7px;
+  color:#476581;font-size:13px;
+}
+#workspaceEstimates .dv-math span:first-child{color:#235482;font-weight:650}
+#workspaceEstimates .dv-math span:nth-child(2){color:#819ab1}
+#workspaceEstimates .dv-ledger .dv-item strong{
+  grid-column:2;grid-row:1/3;min-width:0;font:700 16px/1.35 var(--at-ui);
+  color:#106455;letter-spacing:-.25px;text-align:right;
+}
+#workspaceEstimates .dv-ledger .needs strong{padding:4px 8px;background:#ffefd9;border-radius:7px;font-size:12px;color:#91470e}
+#workspaceEstimates .dv-ledger .dv-entry [data-action=another]{flex:none;color:#376895}
+#workspaceEstimates .dv-ledger .dv-bill{border-top:1px solid #cadbe9;background:#f9fbfd}
+#workspaceEstimates .dv-ledger .dv-bill>div{padding-inline:16px}
+#workspaceEstimates .dv-ledger .dv-percent input{background:#fff}
+#workspaceEstimates .dv-history{border-radius:11px;background:#eff6fc;border:1px solid #d6e5f3;min-width:0}
+#workspaceEstimates .dv-history summary{
+  display:flex;align-items:center;gap:8px;padding:8px 12px;min-height:44px;list-style:none;
+  color:#22527f;font-size:14px;font-weight:650;cursor:pointer;
+}
+#workspaceEstimates .dv-history summary::-webkit-details-marker{display:none}
+#workspaceEstimates .dv-history summary span{background:white;border-radius:7px;padding:2px 6px;font-size:12px}
+#workspaceEstimates .dv-history summary svg:last-child{margin-left:auto}
+#workspaceEstimates .dv-history [open] summary svg:last-child{transform:rotate(180deg)}
+#workspaceEstimates .dv-history input{width:calc(100% - 16px);margin:0 8px 6px}
+#workspaceEstimates .dv-recent{display:grid;grid-template-columns:minmax(0,1fr);max-height:min(235px,32dvh);overflow-y:auto;gap:5px;padding:0 7px 7px}
+#workspaceEstimates .dv-recent button{background:white;border-color:#dae6ef;padding:8px 10px;gap:10px;text-align:left;overflow-wrap:anywhere;white-space:normal;line-height:1.4;color:#24425e}
+#workspaceEstimates .dv-recent button:hover{border-color:#9bbbd8;background:#fbfdff}
+#workspaceEstimates .dv-recent small{font-size:12px;color:#56718a}
+#workspaceEstimates .dv-recent .dv-old-price{margin-left:auto;max-width:43%;flex:none;text-align:right;color:#116557;font-variant-numeric:tabular-nums}
+#workspaceEstimates .dv-edit .dv-price-origin{margin-top:-7px;color:#176557;font-size:12px}
+#workspaceEstimates .dv-numeric{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,1.25fr);align-items:end}
+@container costs (max-width:440px){
+  #workspaceEstimates .dv-ledger .dv-group summary{padding-inline:10px;gap:7px;font-size:13px}
+  #workspaceEstimates .dv-ledger .dv-item{padding-inline:6px;gap:6px}
+  #workspaceEstimates .dv-ledger .dv-item-title{grid-column:1/-1}
+  #workspaceEstimates .dv-ledger .dv-item strong{grid-row:2;font-size:14px}
+  #workspaceEstimates .dv-ledger .dv-math{gap:3px;font-size:12px}
+  #workspaceEstimates .dv-ledger .dv-entry{padding-right:8px}
+  #workspaceEstimates .dv-ledger .dv-sub{font-size:13px}
+  #workspaceEstimates .dv-lines{padding:12px 10px;gap:7px}
+  #workspaceEstimates .dv-lines h2{font-size:19px}
+  #workspaceEstimates .dv-ledger .dv-bill>div{padding-inline:12px}
+}
+@media(max-width:500px){
+  #workspaceEstimates .dv-numeric{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  #workspaceEstimates .dv-numeric>.dv-field:last-child{grid-column:1/-1}
+}

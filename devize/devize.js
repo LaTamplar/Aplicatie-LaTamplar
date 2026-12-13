@@ -5,7 +5,7 @@
 
   const otherNavs = ['Projects','Notes','Inventory','Handles','About'].map(k => byId('workspace'+k+'Nav'));
   const templates = {
-    'Bucătărie':['PAL','HDF','MDF','Cant ABS','Blat','Balamale','Glisiere','Mânere','Picioare'],
+    'Bucătărie':['PAL','HDF','MDF','Cant ABS','Blat','Panou antistropi','Balamale','Glisiere','Mânere','Picioare'],
     'Dormitor':['PAL','HDF','MDF','Cant ABS','Balamale','Glisiere','Mânere','Bară haine','Picioare'],
     'Dulap':['PAL','HDF','Cant ABS','Balamale','Mânere','Bară haine','Picioare'],
     'Sufragerie':['PAL','MDF','HDF','Cant ABS','Balamale','Glisiere','Mânere','Picioare'],
@@ -14,7 +14,7 @@
     'Comodă':['PAL','HDF','Cant ABS','Glisiere','Mânere','Picioare'],
     'Altele':[]
   };
-  const units = ['buc','placă','m²','m','colac','set','pereche','pachet','kg','l','oră','zi','lucrare','m³','rolă'];
+  const units = ['buc','placă','m²','m','colac','set','pereche','pachet','kg','l','oră','zi','lucrare','m³','rolă','cursă','km'];
   const paths = {
     library:'M3 5h6l2 2h10v13H3zM3 10h18',
     arrow:'m6 9 6 6 6-6',more:'M5 12h.2M12 12h.2M19 12h.2',
@@ -72,6 +72,8 @@
         get('title').value=doc.title;
         saved=null;
       }
+      // Stamp legacy prices before changing a title or a different line in an older quote.
+      for(const row of doc.rows)if(!row.front&&row.price&&row.priceUpdated==null)row.priceUpdated=doc.updated||0;
       doc.updated=Date.now();
       const raw=JSON.stringify(doc);
       localStorage.setItem(key+doc.id,raw);
@@ -402,6 +404,7 @@
     'Sticlă / oglindă':['boards','m²','Tip / finisaj','thickness','size','use'],
     'Cant ABS':['edges','m','Model / decor','edge','width','pal','use'],
     'Blat':['edges','buc','Model / decor','pal','thickness','size','cutout'],
+    'Panou antistropi':['edges','buc','Model / decor','pal','thickness','size','cutout'],
     'Plintă':['edges','m','Model / finisaj','height','pal','use'],
     'Profil':['edges','m','Model / finisaj','length','pal','use'],
     'Glisiere':['hardware','pereche','Marcă și model','length','extension','closing','load'],
@@ -420,8 +423,8 @@
     'Aplicare cant':['service','m','Operațiune','edge','use'],
     'Frezare / găurire':['service','buc','Operațiune','use'],
     'Manoperă':['service','oră','Operațiune','use'],
-    'Transport':['service','buc','Deplasare','use'],
-    'Montaj':['service','buc','Operațiune','use'],
+    'Transport':['service','cursă','Deplasare','use'],
+    'Montaj':['service','lucrare','Operațiune','use'],
     'Altele':['extra','buc','Denumire','size','use']
   };
   const fields={
@@ -434,7 +437,7 @@
   };
   const categories=[
     ['boards','Plăci și fronturi','M3 8l9-5 9 5-9 5zM3 12l9 5 9-5M3 16l9 5 9-5'],
-    ['edges','Canturi și blaturi','M3 6h18v12H3zM3 14h18M7 6v8'],
+    ['edges','Canturi, blaturi și panouri','M3 6h18v12H3zM3 14h18M7 6v8'],
     ['hardware','Feronerie și accesorii','M4 9h16v4H4zM6 13v4m12-4v4M3 17h18'],
     ['service','Lucrări și servicii','M4 5h16M4 12h16M4 19h16'],
     ['extra','Alte poziții','M4 12h16m-8-8v16']
@@ -511,6 +514,7 @@
     'Sticlă / oglindă':'Finisaj și dimensiuni pe m²',
     'Cant ABS':'Material pe metru, grosime și decor',
     'Blat':'Format EGGER sau personalizat, la bucată',
+    'Panou antistropi':'Panou de spate EGGER sau personalizat, la bucată',
     'Plintă':'Înălțime, finisaj și lungime',
     'Profil':'Model, decor și lungime',
     'Glisiere':'Șine pentru sertare, lungime și sarcină',
@@ -540,7 +544,7 @@
     const choices=[...new Set([...suggestions,...Object.keys(guide)])].map(t=>{
       const key=t==='Nett Front'?'boards':t==='Altele'?'service':specs[t][0];
       const name=t==='Nett Front'?'Uși Nett Front':t==='Altele'?'Poziție personalizată':typeLabel(t);
-      return {key,t,name,terms:normalize([t,name,guide[t],...(specs[t]?.slice(3)||[]).map(k=>fields[k][0])].join(' '))};
+      return {key,t,name,terms:normalize([t,name,guide[t],t==='Panou antistropi'?'panouri antistropire contrablat splashback':'',...(specs[t]?.slice(3)||[]).map(k=>fields[k][0])].join(' '))};
     });
     host.innerHTML='<label class="dv-lookup">'+icon('search')+'<input type="search" placeholder="Caută o poziție" aria-label="Caută o poziție"></label><div class="dv-groups"></div>';
     const list=host.lastElementChild;
@@ -580,21 +584,95 @@
     doc.rows.splice(i+1,0,copy);
     save();render();get('dialog').close();focusRow(i+1);
   }
+  // Primary sales unit comes from specs. A legacy unit remains selectable on its own row.
+  const alternatives={
+    'PAL':['buc'],'MDF':['buc'],'HDF':['buc'],'Placaj':['buc','m²'],'Sticlă / oglindă':['buc'],
+    'Cant ABS':['rolă','colac'],'Plintă':['buc'],'Profil':['buc'],'Bară haine':['buc'],
+    'Glisiere':['set','buc'],'Balamale':['set','pereche','pachet'],'Mânere':['set','pereche'],'Picioare':['set','pereche'],
+    'Sistem de ridicare':['pereche','buc'],'Uși glisante':['buc','m²'],'Prinderi':['pachet','set','kg'],
+    'Accesorii':['set','pereche','pachet','m','rolă','kg','l'],'Iluminat LED':['rolă','set','buc'],'Debitare':['placă','buc','m²','lucrare'],
+    'Frezare / găurire':['m','oră','lucrare'],'Transport':['km','lucrare'],'Montaj':['oră','m','zi','buc'],
+    'Altele':units
+  };
+  const perUnit=u=>u==='buc'?'bucată':u;
+  const unitNames={'buc':'bucăți','placă':'plăci','pereche':'perechi','set':'seturi','colac':'colaci','pachet':'pachete','oră':'ore','zi':'zile','lucrare':'lucrări','rolă':'role','cursă':'curse'};
+  const whole=u=>['buc','pereche','set','colac','pachet','rolă','cursă','lucrare'].includes(u);
+  function splitItem(r){
+    if(!r.countWhole||!whole(r.unit))return false;
+    const q=decimal(r.qty,3);
+    return q!==null&&q%1000!==0;
+  }
+  const itemKey=s=>normalize(String(s??'')).trim().replace(/\s+/g,' ');
+  // Never reuse quantities, job-specific instructions, notes, or a historical exchange rate.
+  function priceHistory(type,keys,allowed){
+    const identify=r=>JSON.stringify([r.unit,itemKey(r.name),...keys.map(k=>itemKey(r[k]))]);
+    const known=new Map();
+    for(const {item} of loadList()){
+      for(const r of item.rows){
+        if(r.front||r.source?.minimum||typeOf(r)!==type||!allowed.includes(r.unit)||!r.name.trim()||calculate(r).sum==null)continue;
+        const product={name:r.name,unit:r.unit,price:r.price};
+        for(const k of keys)product[k]=String(k==='pal'?palCode(r):r[k]??'');
+        const id=identify(product), stamp=Number(r.priceUpdated??item.updated)||0;
+        const prior=known.get(id);
+        if(!prior||prior.stamp<=stamp)known.set(id,{product,id,stamp});
+      }
+    }
+    const items=[...known.values()].sort((a,b)=>b.stamp-a.stamp);
+    return {identify,items,known};
+  }
+  function historyPanel(host,items,choose){
+    if(!items.length)return;
+    const hint=items.map(({product:p,stamp},i)=>{
+      const desc=detailsOf({...p,itemType:host.dataset.kind});
+      const time=stamp?new Date(stamp).toLocaleDateString('ro-RO'):'';
+      const text=[desc,time].filter(Boolean).join(' · ');
+      return {terms:itemKey([p.name,text,p.unit,perUnit(p.unit)].join(' ')),html:
+        '<button type="button" data-reuse="'+i+'"><span><b>'+escape(p.name)+'</b><small>'+escape(text)+'</small></span>'+
+        '<span class="dv-old-price">'+money(decimal(p.price,2))+' lei<small>/ '+escape(perUnit(p.unit))+'</small></span>'+icon('add')+'</button>'};
+    });
+    host.innerHTML='<details><summary>'+glyph('M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2')+
+      'Istoric prețuri <span>'+items.length+'</span>'+icon('arrow')+'</summary>'+
+      (items.length>3?'<input type="search" placeholder="Caută model, cod sau dimensiuni" aria-label="Caută în istoricul de prețuri">':'')+
+      '<div class="dv-recent"></div></details>';
+    const drawer=host.querySelector('details'),search=host.querySelector('input'),list=host.querySelector('.dv-recent');
+    const show=query=>{
+      const terms=itemKey(query).split(' ');
+      list.innerHTML=hint.filter(h=>terms.every(t=>h.terms.includes(t))).map(h=>h.html).join('')||'<small>Niciun model găsit</small>';
+      list.scrollTop=0;
+    };
+    drawer.ontoggle=()=>{if(drawer.open&&!list.children.length)show('');};
+    if(search){
+      search.oninput=()=>show(search.value);
+      search.onkeydown=e=>{if(e.key==='Enter')e.preventDefault();};
+    }
+    list.onclick=e=>{
+      const btn=e.target.closest('[data-reuse]');
+      if(!btn)return;
+      choose(items[Number(btn.dataset.reuse)]);
+      drawer.open=false;
+    };
+  }
+
+
   function editItem(type,index=-1,after=-1){
     const row=index<0?line(type):doc.rows[index];
     if(row.front)return frontDialog(index);
     const [,defaultUnit,label,...allFields]=specs[type];
     const keys=allFields.filter(k=>k!=='use'||row.use||['PAL','MDF'].includes(type));
-    const top=type==='Blat';
-    const important=['PAL','MDF','Glisiere','Uși glisante','Sticlă / oglindă','Altele','Blat'].includes(type);
+    const panelBack=type==='Panou antistropi',top=type==='Blat'||panelBack;
+    const important=['PAL','MDF','Glisiere','Uși glisante','Sticlă / oglindă','Altele','Blat','Panou antistropi'].includes(type);
     const board=['PAL','MDF','HDF'].includes(type);
     const fresh=untouched(row)&&!row.entered;
     const saleUnit=top&&fresh?'buc':board&&fresh?'placă':row.unit||defaultUnit;
-    const choices=top?[...new Set(['buc',saleUnit])]:board?[...new Set(['placă','buc',saleUnit])]:units;
-    const unitLabel=u=>u==='buc'?'bucată':u;
+    const choices=[...new Set([defaultUnit,...(alternatives[type]||[]),saleUnit])];
+    const identity=keys.filter(k=>!['use','cutout'].includes(k));
+    const canReuse=!row.source&&(fresh||!row.price);
+    const history=(canReuse||row.priceFromHistory)?priceHistory(type,identity,choices):null;
+    let manual=!!row.price&&!row.priceFromHistory,unitChanged=false;
+    const defaultThickness=panelBack?'8':'38';
     const back=type==='HDF'&&fresh;
     // EGGER Romania 26+ worktop brochure, pp. 17, 21, 25, 29, 35, 39 and 59.
-    const formats=[[600,38,'Postformat'],[920,38,'Postformat / cant drept'],[650,38,'Cant drept'],[650,20,'Cant drept'],[920,20,'Cant drept'],[650,12,'Compact'],[920,12,'Compact']];
+    const formats=panelBack?[[640,8,'Panou de spate']]:[[600,38,'Postformat'],[920,38,'Postformat / cant drept'],[650,38,'Cant drept'],[650,20,'Cant drept'],[920,20,'Cant drept'],[650,12,'Compact'],[920,12,'Compact']];
     const sizes=()=>'<div class="dv-field dv-format"><label>Format EGGER (mm)<select data-format>'+
       formats.map(([width,mm,style],i)=>option(i,'4100 × '+width+' × '+mm+' · '+style,false)).join('')+
       '<option value="custom">Dimensiuni proprii</option></select></label>'+
@@ -603,8 +681,9 @@
       if(type==='HDF'&&key==='thickness'){
         presets=['2,5','3'];placeholder='3';
       }
+      if(panelBack&&key==='cutout')placeholder='Prize, întrerupătoare';
       if(top&&key==='size')return sizes();
-      const value=top&&fresh&&key==='thickness'?'38':back&&key==='thickness'?'3':key==='pal'?palCode(row):key==='name'&&row.name===type?'':row[key]||'';
+      const value=top&&fresh&&key==='thickness'?defaultThickness:back&&key==='thickness'?'3':key==='pal'?palCode(row):key==='name'&&row.name===type?'':row[key]||'';
       const numbers=['edge','width','height','length','spacing','thickness','angle','load','qty','price'].includes(key);
       if(key==='length'&&['Glisiere','Sertare'].includes(type))presets=['350','400','450','500','550'];
       return '<div class="dv-field"><label>'+title+
@@ -613,11 +692,13 @@
         (presets.length?'<div class="dv-suggest">'+presets.map(v=>'<button type="button" data-value="'+v+'">'+v+'</button>').join('')+'</div>':'')+'</div>';
     };
     openDialog(typeLabel(type),'<form class="dv-edit">'+
+      (canReuse&&history.items.length?'<div class="dv-history" data-kind="'+escape(type)+'"></div>':'')+
       '<div class="dv-main-field">'+input('name',label,type==='Glisiere'?'Ex. Blum Tandem':type==='Cant ABS'?'Ex. Stejar natural':type==='Altele'?'Ex. Consumabile':type)+'</div>'+
       (keys.length?'<div class="dv-specs">'+keys.map(k=>input(k,...fields[k])).join('')+'</div>':'')+
       '<div class="dv-numeric">'+input('qty','Cantitate','0')+
-        '<label>Unitate<select data-field="unit" '+(top&&choices.length===1?'disabled':'')+'>'+choices.map(u=>option(u,board||top?unitLabel(u):u,u===saleUnit)).join('')+'</select></label>'+
+        '<label>Unitate<select data-field="unit" '+(choices.length===1?'disabled':'')+'>'+choices.map(u=>option(u,perUnit(u),u===saleUnit)).join('')+'</select></label>'+
         input('price','Lei / unitate','0,00')+'</div>'+
+      '<small class="dv-price-origin" role="status" hidden></small>'+
       (important||row.note?input('note',...fields.note):'')+
       '<div class="dv-edit-total" role="status"><span></span><strong></strong></div>'+
       '<div class="dv-edit-foot"><button type="button" data-dv="remove">'+icon('remove')+'Elimină</button>'+
@@ -627,14 +708,19 @@
     get('dialog').addEventListener('close',()=>{if(doc&&!inGallery)render();},{once:true});
     function previewItem(){
       const result=calculate(row);
-      if(board||top)form.querySelector('[data-field=price]').parentElement.firstChild.textContent=
-        'Lei / '+unitLabel(form.querySelector('[data-field=unit]').value);
+      const unit=field('unit').value;
+      field('qty').inputMode=whole(unit)?'numeric':'decimal';
+      field('price').parentElement.firstChild.textContent='Lei / '+perUnit(unit);
+      const origin=form.querySelector('.dv-price-origin');
+      origin.hidden=!(row.priceFromHistory||unitChanged);
+      origin.textContent=unitChanged?'Unitate schimbată. Introdu prețul pe '+perUnit(unit)+'.':
+        'Preț din istoric'+(row.priceUpdated?' · '+new Date(row.priceUpdated).toLocaleDateString('ro-RO'):'')+' · Poți modifica prețul';
       const problem=get('status').classList.contains('warn');
       const info=form.querySelector('.dv-edit-total span');
-      info.textContent=problem?get('status').textContent:result.bad?'Completează cantitatea și prețul.':
+      info.textContent=problem?get('status').textContent:splitItem(row)?'Introdu o cantitate întreagă.':result.bad?'Completează cantitatea și prețul.':
         result.skip?'Total poziție':'Salvat local';
       info.classList.toggle('warn',problem||!!result.bad);
-      form.querySelector('strong').textContent=result.sum!=null?money(result.sum)+' lei':'—';
+      form.querySelector('.dv-edit-total strong').textContent=result.sum!=null?money(result.sum)+' lei':'—';
       get('remove').hidden=index<0||untouched(row);
       get('duplicate').hidden=index<0||untouched(row);
       for(const b of form.querySelectorAll('[data-value]')){
@@ -642,39 +728,81 @@
         b.setAttribute('aria-pressed',String(value===b.dataset.value));
       }
     }
-    function change(target){
-      const k=target.dataset.field;
-      if(!k)return;
+    const field=k=>form.querySelector('[data-field="'+k+'"]');
+    let restoreFormat=()=>{};
+    function startRow(){
       if(index<0){
         index=after<0?doc.rows.length:after+1;
         doc.rows.splice(index,0,row);
       }
       if(!row.entered&&fresh){
         row.unit=saleUnit;
-        if(back)row.thickness='3';
-        if(top){
-          row.thickness=form.querySelector('[data-field=thickness]').value;
-          row.size=form.querySelector('[data-field=size]').value;
-        }
+        if(back||top)row.thickness=field('thickness').value;
+        if(top)row.size=field('size').value;
       }
       row.itemType=type;
       if(row.pal==null&&isPal(row))row.pal=palCode(row);
-      if(k==='unit'&&row.source&&row.unit!==target.value){
-        row.price='';form.querySelector('[data-field=price]').value='';
+      row.entered=true;
+    }
+    function setPrice(entry){
+      row.price=field('price').value=entry?.product.price||'';
+      if(entry){
+        row.priceUpdated=entry.stamp;
+        row.priceFromHistory=true;
+        unitChanged=manual=false;
+      }else{
+        delete row.priceUpdated;
+        delete row.priceFromHistory;
+      }
+    }
+    if(canReuse&&history.items.length)historyPanel(form.querySelector('.dv-history'),history.items,entry=>{
+      startRow();
+      const p=entry.product;
+      for(const k of ['name','unit',...identity]){
+        row[k]=p[k];
+        field(k).value=k==='name'&&p.name===type?'':p[k];
+      }
+      row.countWhole=true;
+      restoreFormat();setPrice(entry);
+      save();previewItem();
+      field('qty').focus();field('qty').select();
+    });
+    function change(target){
+      const k=target.dataset.field;
+      if(!k)return;
+      startRow();
+      if(k==='unit'&&row.unit!==target.value){
+        unitChanged=!!row.price;
+        setPrice(null);manual=manual||unitChanged;
       }
       if(['unit','price','name','pal'].includes(k))delete row.source;
       row[k]=k==='name'?target.value.trim()||type:target.value;
-      row.entered=true;
+      if(fresh||k==='qty'||k==='unit')row.countWhole=true;
+      if(k==='price'){
+        manual=true;unitChanged=false;
+        delete row.priceFromHistory;
+        row.priceUpdated=Date.now();
+      }else if(k==='name'||identity.includes(k)){
+        // A generic category alone is never enough to infer a model or its price.
+        if(!manual&&(canReuse||row.priceFromHistory)){
+          const exact=history.known.get(history.identify(row));
+          const specific=itemKey(row.name)!==itemKey(type)||itemKey(row.pal);
+          if(exact&&specific)setPrice(exact);
+          else if(row.priceFromHistory)setPrice(null);
+        }
+        if(row.price&&!row.priceFromHistory)row.priceUpdated=Date.now();
+      }
       save();previewItem();
     }
     if(top){
       const size=form.querySelector('[data-field=size]'),thickness=form.querySelector('[data-field=thickness]');
       const menu=form.querySelector('[data-format]'),custom=form.querySelector('[data-custom-size]');
-      if(fresh)size.value='4100 × 600';
+      if(fresh)size.value=panelBack?'4100 × 640':'4100 × 600';
       function syncFormat(){
         const picked=formats.findIndex(([w,mm])=>size.value.replace(/\s+/g,'').replace(/x/i,'×')==='4100×'+w&&thickness.value===String(mm));
         menu.value=picked<0?'custom':String(picked);custom.hidden=picked>=0;
       }
+      restoreFormat=syncFormat;
       syncFormat();
       menu.onchange=()=>{
         custom.hidden=menu.value!=='custom';
@@ -715,7 +843,7 @@
     if(r.front)return q?{sum:frontBani(r.front,q)}:{bad:true};
     if(r.source?.manualRequired&&!r.price.trim())return {bad:true};
     if(!r.qty.trim()&&!r.price.trim())return detailsOf(r)||r.entered&&r.name!==typeOf(r)?{bad:true}:{skip:true};
-    if(!r.name.trim()||!q||p===null)return {bad:true};
+    if(!r.name.trim()||!q||p===null||splitItem(r))return {bad:true};
     return {sum:Number((BigInt(q)*BigInt(p)+500n)/1000n)};
   }
   function summary(item=doc){
@@ -753,7 +881,7 @@
       minimum?'Include prețuri orientative':used.length===1?'1 poziție':used.length+' poziții';
     const countOnly=!bad&&!invalid&&!minimum&&!used.some(r=>r.front&&!r.front.vat);
     get('hint').classList.toggle('dv-count',countOnly);
-    if(countOnly)get('hint').textContent=used.length||'';
+    if(countOnly&&!used.length)get('hint').textContent='';
     get('hint').classList.toggle('warn',!!bad||invalid);
     if(!bad&&used.some(r=>r.front&&!r.front.vat))get('hint').textContent+=' · Fronturi fără TVA';
     get('pdf').disabled=get('offer').disabled=invalid||!!bad||!used.length||!!savingPhoto;
@@ -765,15 +893,16 @@
     const product=rowTitle(r);
     const info=r.front?frontInfo(r):desc;
     const cost=empty?'Completează':result.bad?'Incomplet':money(result.sum)+' lei';
-    const unitPrice=decimal(r.price,2);
-    const plural={'placă':'plăci','pereche':'perechi','set':'seturi','colac':'colaci','pachet':'pachete','oră':'ore','zi':'zile','lucrare':'lucrări','rolă':'role'};
-    const unit=decimal(r.qty,3)===1000?r.unit:plural[r.unit]||r.unit;
-    const priceText=!empty&&!result.bad?r.qty.replace('.',',')+' '+unit+' × '+(r.front?r.front.euro+' €':money(unitPrice)+' lei'):'';
+    const unitPrice=r.front?frontBani(r.front,1000):decimal(r.price,2);
+    const unit=decimal(r.qty,3)===1000?perUnit(r.unit):unitNames[r.unit]||r.unit;
+    const qty=decimal(r.qty,3)?r.qty.replace('.',',')+' '+unit:'Cantitate';
+    const rate=(unitPrice==null?'Preț':money(unitPrice)+' lei')+' / '+perUnit(r.unit);
+    const reason=splitItem(r)?'Cantitate întreagă':cost;
     return '<div class="dv-entry'+(result.bad?' needs':'')+(empty?' dv-unused':'')+'" data-index="'+i+'">'+
-      '<button class="dv-item" data-action="edit"><span class="dv-item-title"><b>'+escape(product)+'</b>'+
+      '<button class="dv-item" data-action="edit"><span class="dv-item-title"><b>'+escape(product)+'</b>'+icon('pen')+
         (info?'<small>'+escape(info)+'</small>':'')+'</span>'+
-        (priceText?'<span class="dv-math">'+escape(priceText)+'</span>':'')+
-        '<strong>'+cost+'</strong>'+icon('pen')+'</button>'+
+        '<span class="dv-math"><span>'+escape(qty)+'</span><span>×</span><span>'+escape(rate)+'</span></span>'+
+        '<strong>'+reason+'</strong></button>'+
       (type==='Sertare'?'':'<button data-action="another" title="Adaugă încă o poziție" aria-label="Adaugă încă o poziție · '+escape(type)+'">'+icon('add')+'</button>')+'</div>';
   }
   function render(){
@@ -843,7 +972,11 @@
 
         </div>
         <div id="dv-picker" data-dv="picker"></div>
-        <div class="dv-actions dv-lines"><h2>Poziții</h2><span data-dv="hint"></span></div>
+        <section class="dv-ledger" aria-label="Calculul devizului">
+        <div class="dv-lines">
+          ${glyph('M6 3h12q2 0 2 2v14q0 2-2 2H6q-2 0-2-2V5q0-2 2-2M8 7h8M8 12h.2M12 12h.2M16 12h.2M8 16h.2M12 16h.2M16 16h.2')}
+          <h2>Calcul deviz</h2><span data-dv="hint"></span>
+        </div>
         <div data-dv="rows"></div>
 
       <section class="dv-bill" aria-label="Calcul manoperă și total">
@@ -856,6 +989,7 @@
         </div>
         <small id="dv-labor-error" data-dv="laborError" class="warn" hidden>Introdu un procent pozitiv sau zero, cu cel mult două zecimale.</small>
         <div class="dv-final"><span data-dv="finalLabel"></span><strong data-dv="final"></strong></div>
+      </section>
       </section>
       <footer><button data-dv="delete">${icon('remove')}Șterge deviz</button></footer>
 
@@ -1530,6 +1664,11 @@
       const cuts=unique(tops.map(r=>r.cutout));
       result.push((models.length>1?'Blaturi de lucru':'Blat de lucru')+(models.length?' '+join(models):'')+(cuts.length?', cu decupaje pentru '+join(cuts):'')+'.');
     }
+    const panels=of('Panou antistropi');
+    if(panels.length){
+      const models=unique(panels.map(finish));
+      result.push((panels.length>1?'Panouri antistropi':'Panou antistropi')+(models.length?' '+join(models):'')+'.');
+    }
     const fronts=unique(of('Nett Front').map(r=>r.name.replace(/^MDF Nett Front /,'')));
     if(fronts.length)result.push('Fronturi MDF Nett Front – '+join(fronts)+'.');
     const included=[];
@@ -1806,7 +1945,7 @@
             const start=y+(height-12*(title.length+desc.length))/2+10;
             title.forEach((v,n)=>print(v,43,start+n*12,10,true,false,'#193550',242));
             desc.forEach((v,n)=>print(v,43,start+(title.length+n)*12,9,false,false,'#466582',242));
-            for(const [v,x,w] of [[r.qty.replace('.',','),344,55],[r.unit,389,41],[money(decimal(r.price,2)),469,76],[money(calculate(r).sum),552,80]])print(v,x,y+height/2+4,10,x===552,true,'#193550',w);
+            for(const [v,x,w] of [[r.qty.replace('.',','),344,55],[r.unit,389,41],[money(r.front?frontBani(r.front,1000):decimal(r.price,2)),469,76],[money(calculate(r).sum),552,80]])print(v,x,y+height/2+4,10,x===552,true,'#193550',w);
             y+=height;ctx.fillStyle='#d3e0eb';ctx.fillRect(34,y-1,527,0.6);
           }
         }
