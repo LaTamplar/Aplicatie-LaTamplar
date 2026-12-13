@@ -6,8 +6,8 @@
   const otherNavs = ['Projects','Notes','Inventory','Handles','About'].map(k => byId('workspace'+k+'Nav'));
   const templates = {
     'Bucătărie':['PAL','HDF','MDF','Cant ABS','Blat','Panou antistropi','Balamale','Glisiere','Mânere','Picioare'],
-    'Dormitor':['PAL','HDF','MDF','Cant ABS','Balamale','Glisiere','Mânere','Bară haine','Picioare'],
-    'Dulap':['PAL','HDF','Cant ABS','Balamale','Mânere','Bară haine','Picioare'],
+    'Dormitor':['PAL','HDF','MDF','Cant ABS','Balamale','Glisiere','Mânere','Cuiere','Bară haine','Picioare'],
+    'Dulap':['PAL','HDF','Cant ABS','Balamale','Mânere','Cuiere','Bară haine','Picioare'],
     'Sufragerie':['PAL','MDF','HDF','Cant ABS','Balamale','Glisiere','Mânere','Picioare'],
     'Masă':['Blat','Picioare','Prinderi'],
     'Birou':['Blat','PAL','Cant ABS','Picioare','Glisiere','Mânere'],
@@ -410,6 +410,7 @@
     'Glisiere':['hardware','pereche','Marcă și model','length','extension','closing','load'],
     'Balamale':['hardware','buc','Marcă și model','angle','mount','closing','use'],
     'Mânere':['hardware','buc','Model / cod','spacing','length','color','use'],
+    'Cuiere':['hardware','buc','Model / cod','color','size'],
     'Picioare':['hardware','buc','Model','height','color','use'],
     // Retain original costs and fields on previously saved drawer sets.
     'Sertare':['hardware','set','Sistem / model','length','height','closing','load'],
@@ -520,6 +521,7 @@
     'Glisiere':'Șine pentru sertare, lungime și sarcină',
     'Balamale':'Unghi, montaj și amortizare',
     'Mânere':'Model, interax și finisaj',
+    'Cuiere':'Model, finisaj și dimensiuni',
     'Picioare':'Model, înălțime și culoare',
     'Bară haine':'Lungime și finisaj',
     'Sistem de ridicare':'Model, forță și montaj',
@@ -544,7 +546,7 @@
     const choices=[...new Set([...suggestions,...Object.keys(guide)])].map(t=>{
       const key=t==='Nett Front'?'boards':t==='Altele'?'service':specs[t][0];
       const name=t==='Nett Front'?'Uși Nett Front':t==='Altele'?'Poziție personalizată':typeLabel(t);
-      return {key,t,name,terms:normalize([t,name,guide[t],t==='Panou antistropi'?'panouri antistropire contrablat splashback':'',...(specs[t]?.slice(3)||[]).map(k=>fields[k][0])].join(' '))};
+      return {key,t,name,terms:normalize([t,name,guide[t],t==='Cuiere'?'carlig carlige agatatoare haine hol':t==='Panou antistropi'?'panouri antistropire contrablat splashback':'',...(specs[t]?.slice(3)||[]).map(k=>fields[k][0])].join(' '))};
     });
     host.innerHTML='<label class="dv-lookup">'+icon('search')+'<input type="search" placeholder="Caută o poziție" aria-label="Caută o poziție"></label><div class="dv-groups"></div>';
     const list=host.lastElementChild;
@@ -588,7 +590,7 @@
   const alternatives={
     'PAL':['buc'],'MDF':['buc'],'HDF':['buc'],'Placaj':['buc','m²'],'Sticlă / oglindă':['buc'],
     'Cant ABS':['rolă','colac'],'Plintă':['buc'],'Profil':['buc'],'Bară haine':['buc'],
-    'Glisiere':['set','buc'],'Balamale':['set','pereche','pachet'],'Mânere':['set','pereche'],'Picioare':['set','pereche'],
+    'Glisiere':['set','buc'],'Balamale':['set','pereche','pachet'],'Mânere':['set','pereche'],'Cuiere':['set'],'Picioare':['set','pereche'],
     'Sistem de ridicare':['pereche','buc'],'Uși glisante':['buc','m²'],'Prinderi':['pachet','set','kg'],
     'Accesorii':['set','pereche','pachet','m','rolă','kg','l'],'Iluminat LED':['rolă','set','buc'],'Debitare':['placă','buc','m²','lucrare'],
     'Frezare / găurire':['m','oră','lucrare'],'Transport':['km','lucrare'],'Montaj':['oră','m','zi','buc'],
@@ -1672,7 +1674,7 @@
     const fronts=unique(of('Nett Front').map(r=>r.name.replace(/^MDF Nett Front /,'')));
     if(fronts.length)result.push('Fronturi MDF Nett Front – '+join(fronts)+'.');
     const included=[];
-    for(const t of ['Glisiere','Balamale','Mânere','Uși glisante','Sistem de ridicare','Bară haine','Iluminat LED','Sticlă / oglindă']){
+    for(const t of ['Glisiere','Balamale','Mânere','Cuiere','Uși glisante','Sistem de ridicare','Bară haine','Iluminat LED','Sticlă / oglindă']){
       const group=of(t);if(!group.length)continue;
       const models=unique(group.map(r=>[name(r),r.closing,r.color].filter(Boolean).join(' ')));
       included.push(t[0].toLowerCase()+t.slice(1)+(models.length?' '+join(models):''));
