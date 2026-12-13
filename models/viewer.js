@@ -39,7 +39,7 @@ function dispose(root){
   root.traverse(o=>{if(o.geometry)geometry.add(o.geometry);for(const m of (Array.isArray(o.material)?o.material:[o.material]))if(m){materials.add(m);for(const value of Object.values(m))if(value?.isTexture)textures.add(value);}});
   geometry.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());textures.forEach(x=>{x.source?.data?.close?.();x.dispose();});
 }
-export function openModels({models,onChange,getNotes,onNote,onCapture,estimate=false,initialFile,needPreview=false}){
+export function openModels({models,onChange,getNotes,onNote,onCapture,chooseCapture,estimate=false,initialFile,needPreview=false}){
   const previous=document.getElementById('atelierModels');if(previous)return;
   const opener=document.activeElement;
   const dialog=document.createElement('dialog');dialog.id='atelierModels';dialog.className='atelier-models';
@@ -48,6 +48,7 @@ export function openModels({models,onChange,getNotes,onNote,onCapture,estimate=f
   <div class="model-body"><aside class="model-side"><section><h3>În acest proiect</h3><div data-model-list></div></section><section data-note-section><h3>Notițe pe model</h3><div data-model-notes></div></section><section><h3>Tag-uri SketchUp</h3><p data-tag-help class="model-muted">Tag-urile apar după deschiderea unui model.</p><div data-tags></div></section><section class="model-source-info"><p class="model-muted">Copie pentru vizualizare · modelul original nu este editat</p><div data-dimension-help></div></section></aside>
   <section class="model-workspace" aria-label="Vizualizare model 3D"><div class="model-tools"><div class="model-tool-actions"><div class="model-view-tools" role="group" aria-label="Vizualizare și măsurare"><button type="button" data-fit disabled>Încadrează</button><button type="button" data-measure aria-pressed="false" disabled>Măsoară</button><button type="button" data-clear disabled>Șterge măsura</button></div><div class="model-visibility" role="group" aria-label="Piese ascunse"><button type="button" data-hide-part aria-label="Ascunde piesa selectată" disabled>Ascunde piesa</button><button type="button" data-unhide-last disabled>Arată ultima</button><button type="button" data-unhide-all disabled>Arată toate</button></div></div><section class="model-part" aria-live="polite" aria-label="Piesă și material"><div class="model-part-info"><h3>Piesă și material</h3><p data-part>Atinge o piesă cu degetul sau Apple Pencil pentru material și dimensiuni.</p><span data-result aria-live="polite"></span></div><div data-dimensions hidden></div></section></div><div class="model-canvas"><div class="model-empty"><strong>Modelul proiectului, mereu la îndemână</strong><p>Alege un fișier SketchUp .skp sau un model .glb. Conversia SketchUp se face automat pe acest dispozitiv.</p><p>Rotire · Zoom · Tag-uri · Materiale · Măsurare</p></div><span data-distance class="model-distance" hidden></span></div></section></div>
   <footer class="model-footer"><p class="model-status" data-status role="status">Pe tabletă: un deget rotește; două degete mută și apropie modelul.</p><button type="button" data-remove disabled>Elimină modelul din proiect</button></footer><input type="file" accept=".skp,.glb" data-file hidden>`;
+  if(chooseCapture)$(dialog,'[data-capture]').textContent='Captură';
   if(estimate){
     $(dialog,'.model-eyebrow').textContent='DEVIZ · VIZUALIZARE';
     $(dialog,'.model-side h3').textContent='În acest deviz';
@@ -85,7 +86,13 @@ export function openModels({models,onChange,getNotes,onNote,onCapture,estimate=f
       if(selection)selection.visible=false;if(markerGroup)markerGroup.visible=false;scene.background=new THREE.Color('#f4f7fa');render();
       const blob=await new Promise((resolve,reject)=>renderer.domElement.toBlob(b=>b?resolve(b):reject(Error('Captura nu a putut fi creată.')),'image/png'));
       scene.background=background;if(selection)selection.visible=selectedVisible;if(markerGroup)markerGroup.visible=markersVisible;render();
-      if(closed)return;const note=await onCapture({blob,model:{id:model.id,name:model.name}});if(estimate&&!closed)message('Imaginea este acum lângă pozițiile devizului.');else if(note&&!closed)message('Captură adăugată în notița „'+note.title+'”, pe o pagină nouă.');
+      if(closed)return;
+      if(chooseCapture){
+        const result=await chooseCapture({blob,model});
+        if(!result||closed)return;
+        if(result.saved){message('Captură salvată în devizul „'+result.saved+'”.');return;}
+      }
+      const note=await onCapture({blob,model:{id:model.id,name:model.name}});if(estimate&&!closed)message('Imaginea este acum lângă pozițiile devizului.');else if(note&&!closed)message('Captură adăugată în notița „'+note.title+'”, pe o pagină nouă.');
     }catch(error){if(!closed)message('Captura nu a fost adăugată: '+error.message);}
     finally{if(!closed){scene.background=background;if(selection)selection.visible=selectedVisible;if(markerGroup)markerGroup.visible=markersVisible;render();}capturing=false;if(!closed)list();}
   };

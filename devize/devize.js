@@ -235,7 +235,7 @@
   }
   function frontDialog(i,range=''){
     const current=doc.rows[i], prior=current?.front;
-    const previous=prior||doc.rows.findLast(r=>r.front)?.front;
+
     const labels={wrap:'Înfoliat',paint:'Vopsit',powder:'Electrostatic'};
     const permitted=n=>!range||(range==='wrap'?n<4:range==='paint'?n>=4&&n<7:n===7);
     function rateLabel(values){
@@ -285,7 +285,7 @@
     }
     area.value=prior||current?.unit==='m²'?current.qty:'';
 
-    vat.value=previous?.vat?String(previous.vat/100).replace('.',','):'';
+    vat.value=prior?String((prior.vat||0)/100).replace('.',','):'21';
     code.value=prior?.custom||'';
     form.elements.frontNote.value=current?.note||'';
     const availability=form.querySelector('#nf-availability');
@@ -401,13 +401,14 @@
     'Placaj':['boards','placă','Esență / model','thickness','size','use'],
     'Sticlă / oglindă':['boards','m²','Tip / finisaj','thickness','size','use'],
     'Cant ABS':['edges','m','Model / decor','edge','width','pal','use'],
-    'Blat':['edges','m','Model / decor','pal','thickness','size','cutout'],
+    'Blat':['edges','buc','Model / decor','pal','thickness','size','cutout'],
     'Plintă':['edges','m','Model / finisaj','height','pal','use'],
     'Profil':['edges','m','Model / finisaj','length','pal','use'],
     'Glisiere':['hardware','pereche','Marcă și model','length','extension','closing','load'],
     'Balamale':['hardware','buc','Marcă și model','angle','mount','closing','use'],
     'Mânere':['hardware','buc','Model / cod','spacing','length','color','use'],
     'Picioare':['hardware','buc','Model','height','color','use'],
+    // Retain original costs and fields on previously saved drawer sets.
     'Sertare':['hardware','set','Sistem / model','length','height','closing','load'],
     'Bară haine':['hardware','m','Model','length','color','use'],
     'Sistem de ridicare':['hardware','set','Model','power','mount','use'],
@@ -499,7 +500,7 @@
     const row=get('rows').querySelector('[data-index="'+index+'"]');
     if(!row)return;
     row.closest('details').open=true;
-    row.scrollIntoView({block:'nearest'});
+    if(!get('picker').contains(document.activeElement))row.scrollIntoView({block:'nearest'});
   }
   const guide={
     'PAL':'Decor, grosime și formatul plăcii',
@@ -509,14 +510,13 @@
     'Placaj':'Esență, format și grosime',
     'Sticlă / oglindă':'Finisaj și dimensiuni pe m²',
     'Cant ABS':'Material pe metru, grosime și decor',
-    'Blat':'Decor, lungime și decupaje',
+    'Blat':'Format EGGER sau personalizat, la bucată',
     'Plintă':'Înălțime, finisaj și lungime',
     'Profil':'Model, decor și lungime',
-    'Glisiere':'Pereche de șine, lungime și sarcină',
+    'Glisiere':'Șine pentru sertare, lungime și sarcină',
     'Balamale':'Unghi, montaj și amortizare',
     'Mânere':'Model, interax și finisaj',
     'Picioare':'Model, înălțime și culoare',
-    'Sertare':'Set complet, înălțime și sarcină',
     'Bară haine':'Lungime și finisaj',
     'Sistem de ridicare':'Model, forță și montaj',
     'Uși glisante':'Sistem de culisare și cote',
@@ -533,10 +533,10 @@
   };
   function chooseItem(){
     const host=get('picker');
-    host.hidden=false;
     const suggestions=templates[doc.type];
     const priority=specs[suggestions[0]]?.[0]||'boards';
     const groups=categories.filter(([id])=>id!=='extra').sort(([a],[b])=>Number(b===priority)-Number(a===priority));
+    const concise=['Picioare','Bară haine','Prinderi','Accesorii','Plintă','Profil','Debitare','Aplicare cant','Frezare / găurire','Transport','Montaj','Altele'];
     const choices=[...new Set([...suggestions,...Object.keys(guide)])].map(t=>{
       const key=t==='Nett Front'?'boards':t==='Altele'?'service':specs[t][0];
       const name=t==='Nett Front'?'Uși Nett Front':t==='Altele'?'Poziție personalizată':typeLabel(t);
@@ -550,7 +550,7 @@
         const matches=choices.filter(x=>x.key===id&&term.split(/\s+/).every(word=>x.terms.includes(word)));
         if(!matches.length)return '';
         return '<details '+(term||id===priority?'open':'')+' data-choose-group="'+id+'"><summary>'+glyph(path)+(id==='service'?'Lucrări și alte poziții':label)+icon('arrow')+'</summary><div>'+
-          matches.map(({t,name})=>'<button type="button" data-item="'+t+'"><span><b>'+name+'</b><small>'+guide[t]+'</small></span>'+icon('add')+'</button>').join('')+'</div></details>';
+          matches.map(({t,name})=>'<button type="button" data-item="'+t+'"><span><b>'+name+'</b>'+(concise.includes(t)?'':'<small>'+guide[t]+'</small>')+'</span>'+icon('add')+'</button>').join('')+'</div></details>';
       }).join('')||'<p>Nu am găsit poziția. Încearcă alt termen.</p>';
       if(!term)for(const d of list.children)d.ontoggle=()=>{
         if(!d.open||!d.isConnected)return;
@@ -561,13 +561,6 @@
     host.onclick=e=>{
       const type=e.target.closest('[data-item]')?.dataset.item;
       if(!type)return;
-      const id=doc.id,before=doc.rows.filter(r=>!untouched(r)).length;
-      get('dialog').addEventListener('close',()=>{
-        if(doc?.id===id&&!inGallery&&doc.rows.filter(r=>!untouched(r)).length>before){
-          host.hidden=true;
-          if(type==='Nett Front')render();
-        }
-      },{once:true});
       if(type==='Nett Front')return frontDialog(-1);
       const blank=doc.rows.findIndex(r=>typeOf(r)===type&&untouched(r));
       editItem(type,blank);
@@ -590,18 +583,28 @@
   function editItem(type,index=-1,after=-1){
     const row=index<0?line(type):doc.rows[index];
     if(row.front)return frontDialog(index);
-    const [,defaultUnit,label,...keys]=specs[type];
+    const [,defaultUnit,label,...allFields]=specs[type];
+    const keys=allFields.filter(k=>k!=='use'||row.use||['PAL','MDF'].includes(type));
+    const top=type==='Blat';
+    const important=['PAL','MDF','Glisiere','Uși glisante','Sticlă / oglindă','Altele','Blat'].includes(type);
     const board=['PAL','MDF','HDF'].includes(type);
     const fresh=untouched(row)&&!row.entered;
-    const saleUnit=board&&fresh?'placă':row.unit||defaultUnit;
-    const choices=board?[...new Set(['placă','buc',saleUnit])]:units;
+    const saleUnit=top&&fresh?'buc':board&&fresh?'placă':row.unit||defaultUnit;
+    const choices=top?[...new Set(['buc',saleUnit])]:board?[...new Set(['placă','buc',saleUnit])]:units;
     const unitLabel=u=>u==='buc'?'bucată':u;
     const back=type==='HDF'&&fresh;
+    // EGGER Romania 26+ worktop brochure, pp. 17, 21, 25, 29, 35, 39 and 59.
+    const formats=[[600,38,'Postformat'],[920,38,'Postformat / cant drept'],[650,38,'Cant drept'],[650,20,'Cant drept'],[920,20,'Cant drept'],[650,12,'Compact'],[920,12,'Compact']];
+    const sizes=()=>'<div class="dv-field dv-format"><label>Format EGGER (mm)<select data-format>'+
+      formats.map(([width,mm,style],i)=>option(i,'4100 × '+width+' × '+mm+' · '+style,false)).join('')+
+      '<option value="custom">Dimensiuni proprii</option></select></label>'+
+      '<label data-custom-size hidden>Lungime × lățime (mm)<input data-field="size" maxlength="65" value="'+escape(row.size||'')+'" placeholder="Ex. 3600 × 600"></label></div>';
     const input=(key,title,placeholder='',presets=[])=>{
       if(type==='HDF'&&key==='thickness'){
         presets=['2,5','3'];placeholder='3';
       }
-      const value=back&&key==='thickness'?'3':key==='pal'?palCode(row):key==='name'&&row.name===type?'':row[key]||'';
+      if(top&&key==='size')return sizes();
+      const value=top&&fresh&&key==='thickness'?'38':back&&key==='thickness'?'3':key==='pal'?palCode(row):key==='name'&&row.name===type?'':row[key]||'';
       const numbers=['edge','width','height','length','spacing','thickness','angle','load','qty','price'].includes(key);
       if(key==='length'&&['Glisiere','Sertare'].includes(type))presets=['350','400','450','500','550'];
       return '<div class="dv-field"><label>'+title+
@@ -611,11 +614,11 @@
     };
     openDialog(typeLabel(type),'<form class="dv-edit">'+
       '<div class="dv-main-field">'+input('name',label,type==='Glisiere'?'Ex. Blum Tandem':type==='Cant ABS'?'Ex. Stejar natural':type==='Altele'?'Ex. Consumabile':type)+'</div>'+
-      '<div class="dv-specs">'+keys.map(k=>input(k,...fields[k])).join('')+'</div>'+
+      (keys.length?'<div class="dv-specs">'+keys.map(k=>input(k,...fields[k])).join('')+'</div>':'')+
       '<div class="dv-numeric">'+input('qty','Cantitate','0')+
-        '<label>Unitate<select data-field="unit">'+choices.map(u=>option(u,board?unitLabel(u):u,u===saleUnit)).join('')+'</select></label>'+
+        '<label>Unitate<select data-field="unit" '+(top&&choices.length===1?'disabled':'')+'>'+choices.map(u=>option(u,board||top?unitLabel(u):u,u===saleUnit)).join('')+'</select></label>'+
         input('price','Lei / unitate','0,00')+'</div>'+
-      input('note',...fields.note)+
+      (important||row.note?input('note',...fields.note):'')+
       '<div class="dv-edit-total" role="status"><span></span><strong></strong></div>'+
       '<div class="dv-edit-foot"><button type="button" data-dv="remove">'+icon('remove')+'Elimină</button>'+
         '<button type="button" data-dv="duplicate">'+icon('copy')+'Duplică</button>'+
@@ -624,7 +627,7 @@
     get('dialog').addEventListener('close',()=>{if(doc&&!inGallery)render();},{once:true});
     function previewItem(){
       const result=calculate(row);
-      if(board)form.querySelector('[data-field=price]').parentElement.firstChild.textContent=
+      if(board||top)form.querySelector('[data-field=price]').parentElement.firstChild.textContent=
         'Lei / '+unitLabel(form.querySelector('[data-field=unit]').value);
       const problem=get('status').classList.contains('warn');
       const info=form.querySelector('.dv-edit-total span');
@@ -649,6 +652,10 @@
       if(!row.entered&&fresh){
         row.unit=saleUnit;
         if(back)row.thickness='3';
+        if(top){
+          row.thickness=form.querySelector('[data-field=thickness]').value;
+          row.size=form.querySelector('[data-field=size]').value;
+        }
       }
       row.itemType=type;
       if(row.pal==null&&isPal(row))row.pal=palCode(row);
@@ -659,6 +666,26 @@
       row[k]=k==='name'?target.value.trim()||type:target.value;
       row.entered=true;
       save();previewItem();
+    }
+    if(top){
+      const size=form.querySelector('[data-field=size]'),thickness=form.querySelector('[data-field=thickness]');
+      const menu=form.querySelector('[data-format]'),custom=form.querySelector('[data-custom-size]');
+      if(fresh)size.value='4100 × 600';
+      function syncFormat(){
+        const picked=formats.findIndex(([w,mm])=>size.value.replace(/\s+/g,'').replace(/x/i,'×')==='4100×'+w&&thickness.value===String(mm));
+        menu.value=picked<0?'custom':String(picked);custom.hidden=picked>=0;
+      }
+      syncFormat();
+      menu.onchange=()=>{
+        custom.hidden=menu.value!=='custom';
+        if(!custom.hidden){size.focus();size.select();return;}
+        const [width,mm]=formats[Number(menu.value)];
+        size.value='4100 × '+width;thickness.value=String(mm);
+        row.thickness=thickness.value;
+        change(size);
+      };
+      thickness.addEventListener('change',syncFormat);
+      size.addEventListener('change',syncFormat);
     }
     form.oninput=e=>change(e.target);
     form.onclick=e=>{
@@ -729,7 +756,7 @@
     if(countOnly)get('hint').textContent=used.length||'';
     get('hint').classList.toggle('warn',!!bad||invalid);
     if(!bad&&used.some(r=>r.front&&!r.front.vat))get('hint').textContent+=' · Fronturi fără TVA';
-    get('pdf').disabled=get('offer').disabled=invalid||!!bad||!used.length;
+    get('pdf').disabled=get('offer').disabled=invalid||!!bad||!used.length||!!savingPhoto;
   }
   function rowMarkup(r,i){
     const type=typeOf(r),result=calculate(r);
@@ -747,7 +774,7 @@
         (info?'<small>'+escape(info)+'</small>':'')+'</span>'+
         (priceText?'<span class="dv-math">'+escape(priceText)+'</span>':'')+
         '<strong>'+cost+'</strong>'+icon('pen')+'</button>'+
-      '<button data-action="another" title="Adaugă încă o poziție" aria-label="Adaugă încă o poziție · '+escape(type)+'">'+icon('add')+'</button></div>';
+      (type==='Sertare'?'':'<button data-action="another" title="Adaugă încă o poziție" aria-label="Adaugă încă o poziție · '+escape(type)+'">'+icon('add')+'</button>')+'</div>';
   }
   function render(){
     get('title').value=doc.title;
@@ -768,12 +795,6 @@
         active.map(i=>rowMarkup(doc.rows[i],i)).join('')+
         '</details>';
     }).join('');
-    const empty=!container.children.length;
-    if(empty&&get('picker').hidden)chooseItem();
-    get('add').hidden=empty;
-    get('heading').textContent=empty?'Adaugă poziție':'Poziții';
-    get('add').setAttribute('aria-expanded',String(!get('picker').hidden));
-    get('add').innerHTML=get('picker').hidden?icon('add')+'Adaugă poziție':icon('close')+'Închide';
     totals();
   }
 
@@ -818,10 +839,11 @@
         </aside>
         <div class="dv-costs">
         <div class="dv-actions">
-          <h2 data-dv="heading">Poziții</h2><span data-dv="hint"></span>
-          <button data-dv="add" class="dv-primary" aria-controls="dv-picker">${icon('add')}Adaugă poziție</button>
+          <h2>Adaugă poziție</h2>
+
         </div>
-        <div id="dv-picker" data-dv="picker" hidden></div>
+        <div id="dv-picker" data-dv="picker"></div>
+        <div class="dv-actions dv-lines"><h2>Poziții</h2><span data-dv="hint"></span></div>
         <div data-dv="rows"></div>
 
       <section class="dv-bill" aria-label="Calcul manoperă și total">
@@ -867,11 +889,6 @@
     };
     get('title').oninput=e=>{doc.title=e.target.value;save();};
     get('title').onchange=()=>{get('title').title=displayName(doc);};
-    get('add').onclick=()=>{
-      if(get('picker').hidden)chooseItem();
-      else get('picker').hidden=true;
-      render();
-    };
     get('rows').onclick=e=>{
       const b=e.target.closest('button');
       if(!b)return;
@@ -923,6 +940,7 @@
     return name&&normalize(name)!==normalize(item.type)?name+' · '+item.type:item.type;
   }
   // Keep the gallery light. Opening a card reads its reference, never its 3D geometry.
+  let savingPhoto=false;
   let dbPromise,mediaRevision=0,displayUrl='',inGallery=true;
   const imagePath='M3 4h18v16H3zM3 16l5-5 5 5 3-3 5 5M16 8a1 1 0 1 0 0 .1';
   const cubePath='M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5M12 12v10M8 5l9 5';
@@ -1061,7 +1079,7 @@
     button.disabled=true;
     try{
       window.dispatchEvent(new CustomEvent('atelier-heavy-view-open'));
-      const [viewer,{models=[],card}]=await Promise.all([import('../models/viewer.js?v=1.36.0'),mediaStore(id,['models','card'])]);
+      const [viewer,{models=[],card}]=await Promise.all([import('../models/viewer.js?v=1.37.0'),mediaStore(id,['models','card'])]);
       if(doc?.id!==id||inGallery||panel.hidden)return;
       let ids=models.map(m=>m.id);
       async function snapshot({blob,model},auto){
@@ -1092,12 +1110,14 @@
     if(!file)return;
     const id=doc.id;
     if(/\.(skp|glb)$/i.test(file.name))return open3d(id,file);
+    savingPhoto=true;totals();
     get('upload').disabled=true;
     get('upload').setAttribute('aria-busy','true');
     get('removePhoto').disabled=true;
     get('imageLabel').textContent='Se încarcă…';
     try{await setPhoto(id,file);}catch(err){if(doc?.id===id)reportMedia(err);}
     finally{
+      savingPhoto=false;if(doc&&!inGallery)totals();
       get('upload').disabled=get('removePhoto').disabled=false;
       get('upload').removeAttribute('aria-busy');
       get('imageLabel').textContent=get('removePhoto').hidden?'Imagine':'Schimbă poza';
@@ -1120,12 +1140,72 @@
     };
   }
 
+  // Project snapshots are an independent photograph. A linked model and its view stay intact.
+  window.atelierEstimateCapture=({blob,model})=>new Promise(resolve=>{
+    const dlg=document.createElement('dialog'),url=URL.createObjectURL(blob);
+    dlg.className='dv-send-capture';dlg.setAttribute('aria-label','Salvează captura');
+    const list=loadList();
+    dlg.innerHTML='<header><h2>Salvează captura</h2><button type="button" aria-label="Închide">×</button></header>'+
+      '<img alt="Captură model 3D"><div class="dv-targets">'+
+      '<button type="button" data-to-note>În notiță</button><button type="button" data-to-estimate>În deviz</button></div>'+
+      '<form hidden><label>Deviz<select name="destination">'+option('','Deviz nou',!list.length)+
+      list.map(({item},i)=>option(item.id,displayName(item)+(item.updated?' · '+new Date(item.updated).toLocaleDateString('ro-RO'):''),i===0)).join('')+
+      '</select></label><div data-create><label>Nume deviz<input name="title" maxlength="85"></label>'+
+      '<label>Tip mobilier<select name="room">'+Object.keys(furniturePaths).map(t=>option(t,t,false)).join('')+
+      '</select></label></div><small role="status"></small><button type="submit">Salvează în deviz</button></form>';
+    const form=dlg.querySelector('form'),{destination,title,room}=form.elements;
+    let saving=false,answer=null;
+    const status=form.querySelector('small');
+    dlg.querySelector('img').src=url;title.value=model.name.slice(0,85);
+    function choose(){
+      form.querySelector('[data-create]').hidden=!!destination.value;
+      title.required=!destination.value;status.textContent='';
+    }
+    destination.onchange=choose;choose();
+    dlg.querySelector('header button').onclick=()=>dlg.close();
+    dlg.querySelector('[data-to-note]').onclick=()=>{answer={note:true};dlg.close();};
+    dlg.querySelector('[data-to-estimate]').onclick=()=>{
+      form.hidden=false;dlg.querySelector('[data-to-estimate]').setAttribute('aria-pressed','true');
+      if(!destination.value)title.focus();
+    };
+    dlg.oncancel=e=>{if(saving)e.preventDefault();};
+    dlg.onclose=()=>{URL.revokeObjectURL(url);dlg.remove();resolve(answer);};
+    form.onsubmit=async e=>{
+      e.preventDefault();if(saving)return;
+      const isNew=!destination.value;
+      if(isNew&&!title.value.trim()){title.focus();return;}
+      const target=isNew?create(room.value,title.value):loadList().find(o=>o.item.id===destination.value)?.item;
+      if(!target){status.textContent='Devizul nu mai există. Reia captura.';return;}
+      saving=true;dlg.inert=true;status.textContent='Se salvează…';
+      try{
+        const {photo:old}=await mediaStore(target.id,['photo']);
+        if(old&&!confirm('Înlocuiești fotografia din „'+displayName(target)+'” cu această captură?')){
+          status.textContent='Fotografia a rămas neschimbată.';return;
+        }
+        const photo=await picture(blob);
+        await mediaStore(target.id,['photo','card','view'],({photo:actual,view,card})=>{
+          if(!isNew&&!localStorage.getItem(key+target.id))throw Error('Devizul a fost șters.');
+          if(actual?.thumb!==old?.thumb)throw Error('Fotografia a fost schimbată între timp. Reîncearcă.');
+          return {photo,card:makeCard(photo,view,card?.count||0,false,card?.ids)};
+        });
+        if(isNew){
+          try{target.updated=Date.now();localStorage.setItem(key+target.id,JSON.stringify(target));}
+          catch(error){await mediaStore(target.id,[],()=>({photo:null,card:null}));throw error;}
+        }
+        if(initialized)await showReference(target.id);
+        answer={saved:displayName(target)};dlg.close();
+      }catch(error){status.textContent='Captura nu a fost salvată. '+(error.name==='QuotaExceededError'?'Verifică spațiul disponibil.':error.message);}
+      finally{saving=false;dlg.inert=false;}
+    };
+    document.body.append(dlg);dlg.showModal();
+  });
+
   function enterEstimate(){
     inGallery=false;
     get('saved').replaceChildren();
     get('gallery').hidden=true;get('work').hidden=false;
     releaseReference();
-    get('picker').hidden=true;
+    chooseItem();
     render();
     showReference(doc.id);
     panel.scrollIntoView({block:'start'});
@@ -1360,14 +1440,135 @@
     document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),60000);
   }
 
-  function offerDialog(){
+  // Local style recognition, trained on synthetic elevations with perspective,
+  // contrast and texture variation. The network predicts line layout only.
+  // Never infer quantities, dimensions, materials or fittings from pixels.
+  function visualStyle(image){
+    const sample=document.createElement('canvas');
+    sample.width=sample.height=48;
+    const c=sample.getContext('2d',{willReadFrequently:true});
+    c.drawImage(image,0,0,48,48);
+    const pixels=c.getImageData(0,0,48,48).data;
+    sample.width=sample.height=1;
+    const gray=[],points=[],features=new Float32Array(72);
+    const rgb=i=>[pixels[4*i],pixels[4*i+1],pixels[4*i+2]];
+    const d2=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2;
+    const corners=[0,47,2256,2303].map(rgb);
+    const uniform=corners.every(x=>d2(x,corners[0])<800);
+    for(let i=0;i<2304;i++){
+      const p=rgb(i),x=i%48,y=Math.floor(i/48),bin=Math.floor(y/8)*6+Math.floor(x/8);
+      gray[i]=p[0]*.299+p[1]*.587+p[2]*.114;
+      if(x)features[bin]+=Math.min(120,Math.max(0,Math.abs(gray[i]-gray[i-1])-12))/64;
+      if(y)features[36+bin]+=Math.min(120,Math.max(0,Math.abs(gray[i]-gray[i-48])-12))/64;
+      if(x>4&&x<43&&y>4&&y<43&&(!uniform||d2(p,corners[0])>460))points.push(p);
+    }
+    const mean=features.reduce((sum,n)=>sum+n,0)/72;
+    const [a,b,u,v]=[[-0.1119,0.1023,0.757,0.1587,-0.1826,-0.1546,-0.0004,-0.14,-0.0006,0.3004,-0.1135,0.3559,-0.0646,0.2896,0.0903,0.5404,0.1756,0.1383,0.4962,-0.221,-0.1117,-0.2223,-0.2204,0.2266,-0.0847,0.28,0.6675,0.3095,-0.0742,0.2335,-0.2888,0.1244,0.1416,-0.0981,0.1469,-0.1979,-0.0042,0.1146,-0.0427,0.1564,0.0997,-0.1351,0.2424,0.1798,-0.3524,-0.1902,-0.149,0.2566,-0.0907,0.0541,0.6141,-0.0788,0.099,0.0619,-0.3093,0.1068,-0.3853,0.2322,0.0423,-0.5519,-0.0171,-0.2002,0.1281,0.2901,0.9308,0.0523,0.2368,-0.0006,0.2672,0.0794,0.0277,0.4521,-0.096,0.2812,0.6543,0.0432,-0.1392,-0.0112,-0.269,0.2748,-0.2172,0.0446,-0.119,-0.2423,0.2588,-0.1337,-0.0182,0.0544,0.569,-0.1033,-0.1954,0.1373,-0.2251,-0.1961,-0.179,0.5352,-0.0387,0.1683,0.419,0.128,-0.3534,0.2554,0.0471,-0.0406,0.148,-0.1616,-0.4229,-0.1597,0.2295,-0.3206,0.1769,0.0551,0.0089,-0.1925,-0.2483,0.0335,0.0742,0.206,0.0162,0.4893,0.1538,0.0357,0.5527,0.2624,-0.2715,-0.3165,-0.0316,0.1534,0.0254,0.1549,0.0656,0.2081,-0.0274,-0.1492,0.1072,0.1057,0.1237,0.1116,0.2852,0.1438,0.1257,-0.0684,-0.3197,0.2328,-0.2359,-0.0646,-0.1212,-0.0572,0.0414,-0.1859,0.1144,0.4486,-0.5625,0.4378,-0.1024,0.0502,-0.0188,-0.1392,0.1543,0.0949,-0.0792,-0.0264,0.5031,0.1669,-0.0517,0.1083,0.285,0.3743,0.1669,-0.174,-0.1003,-0.2191,0.3198,0.1116,0.0755,0.4127,-0.5252,0.4858,-0.1802,-0.2007,0.0783,0.4612,0.158,-1.1528,-0.1348,-0.1938,0.4177,0.021,0.0345,0.1813,0.1879,0.0475,-0.6701,-0.4935,-0.3459,-0.1269,0.6569,0.1994,0.2416,0.1445,-0.407,1.338,-0.0713,-0.9457,0.4026,0.3814,0.2569,0.0764,0.1284,0.0984,-0.0789,-0.0422,-0.3766,0.2552,0.0968,0.4042,-0.795,-0.2606,-0.4792,-0.2662,0.7919,0.1635,0.3621,0.453,-0.401,0.3452,-0.1331,-0.849,0.3014,0.5839,0.5547,-0.2238,0.1159,0.0291,0.3547,0.1437,-0.0469,0.0543,0.2643,-0.0141,-0.4161,-0.6626,-0.3712,-0.1764,0.3657,0.0791,0.1949,0.0424,0.0912,-0.2253,-0.7135,-0.3971,0.0498,0.4148,0.8198,-0.3298,-0.3811,-0.1194,0.3559,0.049,-0.0751,-0.0193,0.173,0.3188,-0.1901,-0.4896,-0.1004,-0.0216,-0.0241,-0.1882,0.0956,0.2901,-0.4873,0.0915,-0.5946,0.3229,-0.0811,0.0616,1.0746,-0.0743,-0.3277,-0.1295,0.4674,0.2857,-0.0767,-0.3,0.3115,0.3994,0.1865,-0.3441,-0.2345,0.2502,-0.155,-0.1906,0.0843,-0.0215,0.5464,-0.1889,0.287,-0.0647,-0.0316,-0.6806,-0.056,-0.7091,-0.1806,-0.1234,-0.1653,0.0168,-0.1452,0.1797,0.0425,0.2109,0.2531,-0.385,-0.3195,-0.0164,0.4127,-0.0048,0.0901,-0.5859,0.1978,-0.1267,0.3998,-0.1733,0.2808,0.019,-0.2116,-0.2128,0.1458,-0.0306,0.1728,-0.1397,-0.2166,-0.0835,0.2675,0.1555,-1.2964,-0.0276,-0.5848,0.2658,1.1529,-0.2494,1.2199,-0.6847,-0.4274,0.4924,0.3606,-1.0484,-0.2382,0.0627,-0.0531,-0.3163,0.2144,0.5685,-0.167,-0.8602,-0.0552,-0.4629,0.4942,0.175,-0.8152,0.2567,-0.5818,0.0156,1.0333,-0.2307,1.1722,-0.7106,0.3449,0.2541,0.1753,-0.6178,-0.097,-0.4331,-0.1565,-0.214,0.2546,0.3716,-0.1492,-1.1878,0.0843,-0.2807,0.4389,-0.0722,0.225,-0.0572,-0.4068,0.4573,0.1868,-0.3475,-0.228,-0.7324,0.0838,-0.2901,-0.0775,-0.2017,0.0221,-0.4073,-0.2765,-0.1363,-0.1101,0.1383,-0.0051,-1.1739,0.1836,-0.4213,0.3042,0.1377,0.143,0.0623,-0.4512,0.4874,0.2144,-0.472,0.0568,-0.4922,-0.0025,-0.3833,0.0717,-0.0311,-0.2223,-0.2096,-0.1217,0.1928,0.0989,0.171,0.2592,-0.9211,0.3524,-0.3648,0.5072,-0.0376,0.4297,0.2414,-0.2624,-0.0727,0.0165,-0.3385,-0.0722,-0.2275,0.2432,-0.1864,0.1348,-0.0626,0.1025,-0.2668,-0.394,-0.1243,0.2037,-0.1021,-0.0921,0.2351,-0.3166,-0.009,-0.0396,0.2034,0.0451,-0.0633,-0.272,0.0223,-0.0712,-0.1403,-0.0593,-0.2496,0.1466,-0.1605,0.1848,-0.0274,-0.0023,-0.3258,-0.1702,0.2507,0.1093,0.2221,0.2818,0.019,-0.088,-0.4736,0.1572,0.2964,-0.4149,1.3908,-0.1016,0.2046,0.6475,-0.1888,0.7328,-0.0575,-0.452,0.0329,0.2584,-0.4517,0.4742,-0.0196,-0.2402,0.1444,0.6398,-0.1491,-0.2702,0.1332,-0.6264,-0.3181,-0.2641,-0.0143,-0.7308,1.4863,-0.0166,-0.2621,0.8769,-0.3284,0.7475,-0.4688,0.365,0.0402,0.2106,-0.6845,0.7611,0.1383,-0.1438,0.2635,1.1023,0.3419,-0.145,0.2083,-0.4953,-0.3897,-0.8058,0.2038,0.2171,0.8504,0.0635,0.441,0.2696,-0.1546,0.0189,-0.3847,0.116,0.0361,0.0693,-0.1927,0.5749,-0.4704,-0.2837,-0.0517,0.5102,0.3852,0.2134,0.18,-0.219,-0.1511,-0.6844,0.1438,0.0701,1.0932,0.0766,0.7085,-0.4497,-0.5891,-0.1856,-0.2943,-0.0272,-0.0215,0.3177,0.0732,0.4924,-0.4048,-0.2045,0.1206,0.3451,0.1724,0.2406,0.0232,-0.0201,-0.3409,-0.8703,0.1536,0.2188,0.158,0.0242,-0.433,0.1537,-0.0547,-0.1073,0.2646,-0.4686,-0.0999,-0.2484,0.0158,-0.0334,0.3612,0.2139,0.2253,-0.166,-0.1786,0.4398,0.0241,-0.1154,-0.015,0.026,0.166,0.0477,0.0201,0.1149,-0.2029,0.1022,0.0454,0.0036,0.2818,-0.7804,0.0565,-0.2669,-0.1812,0.045,-0.0754,-0.0328,0.2347,-0.1396,0.202,0.7114,0.206,0.0425,0.1463,0.1651,0.1306,-0.6639,0.2368,-0.1282,-0.76,0.949,0.1714,0.9635,0.5311,-0.5967,0.2669,-0.0936,-0.7496,0.1032,0.2116,0.0823,0.2282,0.6244,-0.5539,0.1184,0.6148,-0.2678,0.1327,0.1375,0.2668,-0.9712,0.0474,-0.1455,-0.7623,0.7885,0.2081,1.0694,0.3791,-0.3934,0.1628,-0.3499,-0.566,0.1459,0.4681,0.0266,0.1723,0.5317,-0.2125,-0.1433,0.33,-0.1241,0.3079,0.23,0.2394,0.0166,-0.0546,-0.1561,-0.0902,0.2028,-0.0883,0.074,0.3662,0.0535,-0.0896,-0.5886,-0.2399,0.1381,0.317,-0.1423,-0.0697,-0.2126,-0.4044,0.2782,0.514,-0.1766,-0.0752,0.1798,0.306,-0.3524,-0.208,0.1543,-0.1052,-0.2529,-0.1631,0.2923,0.248,0.1657,0.1936,-0.384,0.0537,0.1148,0.4412,-0.2231,-0.1022,-0.177,-0.7781,0.3455,0.3634,-0.2506,-0.1469,0.1969,0.4329,0.2104,-0.0493,-0.0742,0.3035,-0.4432,-0.3544,-0.1265,0.1269,-0.3517,0.0134,0.0056,0.4964,-0.0963,0.4326,0.1086,-0.1033,-0.7971,0.1989,-0.2303,0.1178,0.3381,-0.377,0.2711,0.1892,-0.1374,-0.0539,-0.5984,-0.0129,-0.1016,-0.161,-0.3597,-0.1407,-0.5227,0.0259,-0.2099,0.058,-0.3716,-0.1137,0.0809,-0.2021,-0.2799,0.1504,0.2956,-0.3722,0.2746,0.0946,0.0818,-0.1313,-0.5301,-0.1797,-0.4494,-0.0246,0.1332,0.3529,0.1508,-0.1083,0.0931,-0.3202,0.1828,0.1637,-0.3683,0.2116,0.0406,0.0933,-0.2225,-0.2044,-0.1377,-0.4607,0.2101,0.1252,0.1643,0.1034,-0.6755,-0.0269,-0.2893,-0.3326,0.6149,-0.0006,0.4206,0.1457,-0.0805,-0.036,0.2987,0.0805,-0.359,0.0523,-0.2215,0.2048,-0.1842,0.2994,-0.0378,-0.3065,0.1919,-0.0947,0.0919,-0.1889,-0.0408,-0.0689,-0.528,0.0818,0.0929,0.1628,-0.2973,-0.0972,0.3508,-0.0279,-0.0231,0.0781,-0.3044,-0.1673,0.1418,0.0181,-0.6385,0.0156,-0.0032,0.0592,0.1402,0.0258,0.2116,-0.0379,-0.0738,-0.1899,-0.1978,-0.1043,-0.353,-0.17,-0.114,0.2106,0.5718,0.0315,-0.0619,0.2245,-0.1153,0.1148,0.0945,-0.2687,-0.7252,-0.3587,-0.0371,-0.2294,0.0981,-0.1412,0.2643,-0.1188,0.017,-0.1685,0.4407,0.0439,-0.2004,-0.0717,0.0672,0.0541,0.0199,0.5917,-0.5088,0.6824,0.0497,-0.1178,0.1231,0.6103,0.0019,0.2301,0.0708,0.1861,-0.53,-0.2702,0.4249,-0.3082,0.1167,-0.0798,0.2219,0.3269,0.1866,0.1276,0.0882,0.0983,-0.3512,0.8011,0.266,0.2431,-0.1107,-0.5754,-0.1658,-0.624,0.0189,-0.3724,0.75,-0.0634,-0.2315,-0.1798,-0.0534,-0.3131,-0.057,0.277,-0.0805,-0.0286,-0.0646,-0.3682,0.1141,0.1439,-0.0193,0.1005,0.1682,0.0664,-0.0563,-0.165,-0.2391,-0.4773,0.0566,0.2204,0.0871,-0.111,0.0927,-0.1557,-0.1299,-0.5778,0.0602,0.0158,0.1223,0.3243,-0.0486,-0.3096,-0.0307,-0.1255,0.1883,-0.346,0.1287,0.1749,0.062,0.4565,0.1395,-0.0218,-0.03,0.0354,-0.4109,0.015,-0.1473,-0.0433,-0.0203,-0.3659,0.2199,-0.0281,0.0983,0.2594,-0.0879,-0.4535,-0.2889,-0.3989,0.0049,-0.2183,-0.442,0.1529,0.1054,-0.1056,0.5564,0.38,-0.09,0.2015,-0.3688,-0.1629,-0.2525,-0.06,-0.3834,-0.3718,-0.1148,-0.177,-0.0142,-0.0161,-0.0904,-0.6659,0.155,-0.0591,-0.0509,-0.1375,0.0298,-0.0504,0.0531,-0.3686,0.1766,0.0401,0.1167,0.1975,0.104,0.2107,-0.0553,0.1015,-0.0739,-0.1531,0.1584,0.0701,-0.0575,0.23,-0.1393,-0.3861,0.1912,-0.0162,-0.456,0.319,0.2137,0.1734,-0.0489,-0.3911,-0.0625,-0.0884,-0.0073,-0.118,0.501,-0.2046,-0.0758,-0.3275,-0.0493,0.0415,0.1412,-0.1589,0.2266,0.428,-0.2063,0.1061,-0.013,0.0862,-0.3979,0.1976,0.0503,0.4551,0.032,-0.227,-0.0727,-1.47,0.0199,0.1466,0.1315,-0.0469,-0.1954,0.1959,-0.0653,-0.2426,-0.016,-0.2606,0.293,-0.1387,-0.1852,0.1962,-0.0826,-0.1751,0.1378,0.4846,0.1798,0.4699,-0.1546,-0.2368,-0.3023,0.105,-0.0604,0.1322,-0.0686,-0.0015,0.1795,0.3866,-0.1271,-0.1943,0.0076,0.2244,0.2341,-0.0848,0.0044,0.1198,-0.0879,0.1112,0.1291,0.1163,0.2403,0.2462,-0.2411,-0.1483,0.243,0.2083,0.1598,-0.0563,-0.1117,-0.1805,0.0818,0.264,-0.1457,-0.1964,0.0919,0.136,0.271,0.219,-0.1596,0.2605,-0.1873,-0.184,0.3701,-0.296,-0.5523,0.4749,0.2246,-0.0445,0.9983,0.3205,0.0697,0.3515,-0.0428,-0.119,-0.1593,0.1739,0.0295,-0.1379,0.0634,0.0227,-0.2528,0.0362,-0.107,0.2403,-0.0083,-0.0237,-0.2298,-0.0856,-0.1634,0.0146,0.3366,0.1097,-0.2213,0.0343,-0.0489,0.5581,-0.1473,-0.0139,-0.1616,0.1334,0.0275,0.0315,0.3579,-0.0861,-0.1386,0.4484,-0.1239,0.0621,0.0597,-0.2297,-0.3018,0.5517,-0.164,0.1147,0.1621,-0.5219,-0.0789,-0.2863,0.2136,-0.0483,-0.2846,-0.1566,0.0092,-0.3863,-0.1933,-0.3258,0.2134,0.1528,0.2941,-0.0484,-0.1643,0.499,-0.0339,-0.517,-0.2908,-0.1485,0.3168,0.2481,-0.8671,-1.2152,0.0763,-0.3697,0.195,-0.2542,-0.2395,-0.0143,0.6129,0.5345,-0.4625,-0.4124,-0.2191,-0.0673,-0.0052,-0.3034,-0.0588,0.4424,-0.1504,0.4975,0.0326,-0.0327,0.0217,0.1211,-0.8376,-0.2582,0.3178,0.0118,-0.2219,-0.554,-0.357,0.276,0.4942,0.7271,-0.2242,-0.5506,0.1221,-0.2153,0.1604,-0.4542,-0.2403,0.248,-0.2945,0.2472,0.3093,-0.0644,-0.0213,0.2715,-0.9055,-0.1452,0.1649,-0.2516,-0.1454,0.2152,-0.0425,0.3241,0.5604,0.435,0.0381,-0.3764,-0.0124,0.0043,0.3028,0.083,-0.1067,0.6862,-0.2239,0.1062,0.3806,0.226,-0.3454,0.1846,-0.615,-0.4753,0.574,0.273,-0.041,-0.0196,0.1266,0.113,0.5927,0.6624,-0.3889,-0.5895,0.0908,0.0701,-0.0197,-0.3025,-0.3344,0.7009,0.204,0.181,-0.1908,-0.1743,0.2134,0.0035,-0.1729,-0.0455,0.1094,0.0987,-0.1988,0.0045,-0.3573,0.1305,0.0322,0.5861,-0.0737,-0.205,0.0824,0.0851,-0.0395,0.3493,-0.2403,-0.0146,0.2014,-0.0907,0.1409,0.4494,0.0354,-0.0673,-0.2652,-0.1948,-0.1766,-0.0485,-0.0668,-0.161,-0.0426,0.2122,0.5923,-0.4469,-0.0574,-0.0328,0.0299,-0.066,0.1616,-0.2096,-0.3234,0.2789,0.0794,-0.2912,-0.5011,0.0246,-0.1731,0.1057,-0.5529,-0.1642,-0.0303,-0.2343,-0.3235,-0.0891,-0.1949,-0.2504,0.8282,0.5607,-0.5873,-0.4645,-0.0422,-0.1102,0.0544,-0.2756,-0.1506,0.6356,-0.1222,0.5052,0.0898,-0.3516,0.3695,0.0202,-0.5135,-0.1833,0.118,-0.0307,-0.0567,-0.6251,0.1172,-0.0015,1.0926,0.9203,-0.0731,-0.2796,0.1842,-0.2439,0.288,0.0105,-0.1349,0.533,-0.0108,-0.396,0.2494,-0.0781,-0.0214,0.3976,-0.4183,0.0893,0.1675,0.2991,-0.0936,-0.7292,-0.1942,0.035,0.8325,0.8658,-0.448,-0.1926,0.1614,-0.2845,0.2789,-0.0464,-0.5466,1.0359,-0.0191,-0.1886,0.2359,-0.1523,-0.0816,0.1242,-0.605,0.0118,0.2268,0.1648,-0.2793,-0.3615,0.0031,-0.0242,0.8714,1.048,-0.2091,-0.3808,-0.0546,0.1966,0.1942,-0.1554,0.0769,0.6063,0.1347,-0.0517,-0.0174,-0.0565,0.2706,0.0009,-0.0942,0.0985,0.2089,-0.1275,-0.105,0.1772,-0.2251,-0.0312,0.1245,0.2713,-0.3114,-0.093,0.0833,-0.102,-0.1954,0.3155,-0.1285,-0.2383,-0.3675,0.1404,0.078,-0.1541,-0.2555,-0.0687,0.4021,0.3507,0.1193,0.4852,-0.3752,-0.0869,0.0642,0.0309,-0.0593,-0.2064,-0.1054,-0.1204,0.1614,0.1543,0.12,-0.22,-0.0433,0.243,0.0699,-0.2092,0.0831,0.112,-0.1229,0.0511,-0.1509,0.0076,-0.015,-0.2802,0.1364,0.018,0.0634,-0.046,0.1569,0.163,-0.6603,-0.0966,0.0748,0.3723,-0.1364,-0.1738,-0.1915,-0.0555,-0.3998,0.0783,0.0475,-0.2981,-0.2773,-0.054,-0.1017,0.213,-0.0643,-0.1741,-0.1656,-0.1483,0.0245,-0.1458,0.2478,0.3165,-0.2233,-0.3487,0.1475,-0.0452,0.0404,-0.1046,0.0414,0.5411,-0.2625,-0.1882,0.0125,0.0924,-0.4699,0.1168,-0.0532,-0.0977,-0.0056,0.0521,0.0092,0.4249,-0.0942,-0.1828,0.1288,0.2573,-0.1438,-0.0482,0.0543,-0.0445,0.1839,0.2158,0.1698,0.0987,-0.6078,-0.2019,0.132,-0.2455,-0.3192,-0.1437,-0.0007,0.4631,-0.1284,-0.1374,0.079,-0.7559,-0.0993,0.0509,0.1626,0.2559,-0.2452,-0.2542,-0.0856,-0.0383,-0.0996,-0.0308,0.1013,0.434,0.0407,-0.0077,0.112,0.1241,0.2021,-0.2484,0.0015,0.2957,-0.2807,-0.1305,-0.1209,-0.6431,-0.0848,-0.086,-0.0273,-0.0145,-0.0897,-0.1865,-0.0932,-0.0251,-0.1265,-0.4134,0.1403,0.0262,-0.3928,0.1692,0.1144,-0.1807,0.0816,-0.139,0.0008,0.2388,0.0716,0.2263,-0.1513,0.4116,-0.198,0.0471,-0.2189,-0.0699,-0.1518,0.0642,0.1941,-0.0271,0.2456,-0.249,0.2996,-0.1414,-0.3008,-0.2603,-0.3327,0.0146,-0.1899,0.0541,0.0266,0.0793,-0.0515,-0.1393,-0.0128,0.0571,0.1186,0.0608,-0.0833,-0.1014,-0.0893,-0.1201,0.103,0.1013,-0.0529,-0.1521,0.1382,0.0627,0.1175,0.0453,-0.2373,-0.1576,0.2281,0.091,-0.0061,-0.0318,-0.0839,-0.111,0.0958,0.0042,-0.2364,-0.0597,0.1893,0.0786,0.1329,-0.1279,0.202,0.1005,0.0604,-0.153,-0.0333,0.0262,-0.1164,0.0919,0.245,0.305,-0.0651,0.0443,-0.0772,-0.0641,0.0194,-0.143,-0.2438,0.3347,0.0032,0.0263,-0.0384,0.1517,0.1359,0.1007,0.1104,-0.091,0.283,0.5193,-0.0858,0.1376,0.1378,-0.1048,0.2425,0.1989,-0.1548,0.1189,0.0617,0.0136,0.0512,-0.077,-0.1052,-0.2315,-0.0226,-0.1162,0.1388,0.1274,0.0587,0.0029,-0.1195,0.0203,-0.2363,-0.0264,-0.0418,0.0752,0.1749,0.0516,-0.2047,-0.27,0.286,-0.1142,-0.1416,-0.1988,-0.3081,0.0882,-0.1179,-0.2021,-0.0008,0.1558,0.0655,-0.1106,-0.1574,-0.0739],[-0.5969,0.1482,-1.1605,0.6264,0.7574,0.6469,0.1693,0.6896,0.7193,-0.7054,0.9503,-0.8515,-0.5208,0.5522,-0.8625,0.9801,0.356,0.7677,-1.0363,-0.5609,0.5916,0.6933,-0.7731,-0.8195],[-0.334,1.3283,0.2064,-0.5637,-0.4009,0.6417,-0.0443,1.3814,-1.6836,-0.1354,-0.7156,1.0083,0.1272,0.4664,-1.2015,0.6467,0.5284,-0.4232,-1.2608,0.9143,0.234,-1.2994,-0.0506,0.2851,0.7001,-1.1308,0.4469,-0.4084,0.803,1.1446,0.1397,-1.1781,0.4712,0.4946,0.0835,-0.9001,-0.5449,-0.7375,0.9508,0.8959,-0.5638,0.4544,-0.6516,-0.9861,1.073,0.5208,-0.6567,0.5217,0.8339,-1.0618,0.5274,-0.4803,-0.7621,-0.9533,1.5213,-0.136,1.0297,-0.1125,-0.223,-1.1043,1.5305,-0.2877,-0.4033,0.3702,-0.6102,0.4182,-0.75,-0.8254,0.2938,0.7004,-0.519,0.7029,0.8265,0.5409,-1.1266,-0.8095,-0.2486,-0.7303,0.0921,1.3496,0.5926,-1.0103,0.3202,-0.3868,0.6748,1.053,-0.5454,-0.8982,-0.8752,0.9636,0.5078,-0.0857,-0.2001,0.9114,-0.9508,-0.4969,-0.3973,-0.7935,1.7964,-0.3113,-1.5209,0.2745,0.3297,-0.1945,0.8536,-1.2631,0.0404,-0.3285,0.4451,0.7701,0.8698,-0.2433,-0.138,1.2758,-0.9878,1.0004,-0.2336,0.2554,0.4796,-1.2218],[-0.1897,-0.3534,-0.8461,0.1974,0.9845]];
+    function layer(input,w,bias,activation){
+      return bias.map((biasValue,k)=>activation(input.reduce((s,n,i)=>s+n*w[i*bias.length+k],biasValue)));
+    }
+    const hidden=layer(features.map(n=>n/(1+mean)),a,b,Math.tanh);
+    const scores=layer(hidden,u,v,Math.exp),best=Math.max(...scores);
+    const confidence=best/scores.reduce((m,n)=>m+n,0);
+    const layout=confidence>.84&&mean>1.5?scores.indexOf(best):4;
+    // K-means on the centre of the reference. Ignore flat borders and minority highlights.
+    if(points.length<70)return {layout:4,tones:[]};
+    points.sort((p,q)=>p[0]+p[1]+p[2]-q[0]-q[1]-q[2]);
+    let centers=[.12,.45,.82].map(k=>points[Math.floor(k*points.length)]),groups;
+    for(let iter=0;iter<7;iter++){
+      groups=centers.map(()=>[0,0,0,0]);
+      for(const p of points){
+        const dist=centers.map(g=>d2(g,p)),sum=groups[dist.indexOf(Math.min(...dist))];
+        for(let k=0;k<3;k++)sum[k]+=p[k];
+        sum[3]++;
+      }
+      centers=groups.map((s,i)=>s[3]?s.slice(0,3).map(n=>n/s[3]):centers[i]);
+    }
+    function tone([r,g,b]){
+      const light=(r+g+b)/3;
+      if(light<60)return 'închise';
+      if(r-b>23&&r>=g&&g>=b-4)return light>165?'bej':'brune';
+      if(g>r+12&&g>b+6)return 'verzi';
+      if(b>r+19)return 'albastre';
+      if(r>g+36)return 'roșiatice';
+      return light>204?'deschise':light>120?'de gri deschis':'de gri închis';
+    }
+    const ranked=centers.map((p,i)=>({p,n:groups[i][3]})).sort((a,b)=>b.n-a.n);
+    const tones=[tone(ranked[0].p)];
+    for(const entry of ranked.slice(1)){
+      if(entry.n>points.length*.19&&d2(entry.p,ranked[0].p)>4200&&tone(entry.p)!==tones[0]){
+        tones.push(tone(entry.p));break;
+      }
+    }
+    return {layout,tones};
+  }
+
+  function offerDraft(type,rows,image){
+    const names={'Bucătărie':'Mobilier de bucătărie','Dormitor':'Mobilier de dormitor','Sufragerie':'Mobilier de sufragerie','Altele':'Mobilier'};
+    const visual=image?visualStyle(image):{layout:4,tones:[]};
+    const lines=['cu linii verticale','cu linii orizontale','cu linii verticale și orizontale','cu o compoziție pe două niveluri',''];
+    const layout=visual.layout===3&&type!=='Bucătărie'?'':lines[visual.layout];
+    const tone=visual.tones.length?'în nuanțe '+visual.tones.join(' și '):'';
+    const intro=[(names[type]||type)+' la comandă',layout,tone].filter(Boolean).join(', ')+'.';
+    const unique=list=>[...new Set(list.filter(Boolean))];
+    const join=list=>list.length<2?list.join(''):list.slice(0,-1).join(', ')+' și '+list.at(-1);
+    const of=t=>rows.filter(r=>typeOf(r)===t);
+    const name=r=>r.name.trim()!==typeOf(r)?r.name.trim():'';
+    const mm=r=>r.thickness?String(r.thickness).replace(/\s*mm$/i,'')+' mm':'';
+    const finish=r=>unique([name(r),r.pal,mm(r)]).join(' ');
+    const result=[intro];
+    const plates=[];
+    for(const t of ['PAL','MDF','Placaj']){
+      const rows=of(t);if(!rows.length)continue;
+      const specs=unique(rows.map(finish));
+      plates.push((t==='Placaj'?'placaj':t)+(specs.length?' ('+join(specs)+')':''));
+    }
+    if(plates.length)result.push('Execuție din '+join(plates)+'.');
+    const tops=of('Blat');
+    if(tops.length){
+      const models=unique(tops.map(r=>[unique([name(r),r.pal]).join(' '),mm(r)?'de '+mm(r):''].filter(Boolean).join(' ')));
+      const cuts=unique(tops.map(r=>r.cutout));
+      result.push((models.length>1?'Blaturi de lucru':'Blat de lucru')+(models.length?' '+join(models):'')+(cuts.length?', cu decupaje pentru '+join(cuts):'')+'.');
+    }
+    const fronts=unique(of('Nett Front').map(r=>r.name.replace(/^MDF Nett Front /,'')));
+    if(fronts.length)result.push('Fronturi MDF Nett Front – '+join(fronts)+'.');
+    const included=[];
+    for(const t of ['Glisiere','Balamale','Mânere','Uși glisante','Sistem de ridicare','Bară haine','Iluminat LED','Sticlă / oglindă']){
+      const group=of(t);if(!group.length)continue;
+      const models=unique(group.map(r=>[name(r),r.closing,r.color].filter(Boolean).join(' ')));
+      included.push(t[0].toLowerCase()+t.slice(1)+(models.length?' '+join(models):''));
+    }
+    if(included.length)result.push('Include '+join(included)+'.');
+    return result.join('\n');
+  }
+
+  async function offerDialog(){
+    const id=doc.id;
+    let image=null,proposal='';
+    const data=summary();
+    if(data.bad||data.invalid||!data.used.length||get('offer').disabled)return;
+    const button=get('offer'),photo=get('photo');
+    if(!photo.hidden&&photo.complete&&photo.naturalWidth)image=photo;
+    else{
+      button.disabled=true;
+      try{image=await referenceImage(id);}catch{}
+      finally{if(doc?.id===id&&!inGallery)totals();}
+    }
+    if(doc?.id!==id||inGallery||get('dialog').open)return;
     const {used,bad,total,invalid}=summary();
     if(invalid||bad||!used.length)return;
+    try{proposal=offerDraft(doc.type,used,image);}catch{proposal=offerDraft(doc.type,used,null);image=null;}
     const entries=doc.offerRows?.length?doc.offerRows.map(r=>({...r})):[{description:'',amount:''}];
+    const auto=!!image&&entries.length===1&&!entries[0].description.trim()&&!doc.offerRows?.length;
+    if(auto)entries[0].description=proposal;
     openDialog('Ofertă de preț',`<div class="dv-offer">
       <div class="dv-brief">
         <div class="dv-offer-sum"><span>Total cu manoperă<strong>${money(total)} lei</strong></span>
           <span>Data emiterii<b data-dv="stamp"></b></span></div>
+        <div class="dv-assist">
+          <div><b data-dv="suggestion"></b><small data-dv="aiHelp"></small></div>
+          <button type="button" data-dv="suggest">Completează</button>
+        </div>
         <div data-dv="descriptions"></div>
         <button type="button" data-dv="append">${icon('add')}Adaugă descriere</button>
         <small data-dv="split">Ultimul preț se calculează automat din suma rămasă.</small>
@@ -1381,6 +1582,23 @@
     const ctx=editor.querySelector('canvas').getContext('2d',{alpha:false});
     const feedback=get('feedback'),send=get('sendPdf');
     let page=0,model,busy=false,frame=0;
+    const suggestion=get('suggestion'),suggest=get('suggest');
+    suggestion.textContent=image?'Descriere AI · pe dispozitiv':'Descriere din deviz';
+    get('aiHelp').textContent=image?'Verifică nuanțele și detaliile înainte de trimitere.':'Folosește materialele selectate.';
+    if(image){
+      const look=document.createElement('button');look.className='dv-mini';look.type='button';
+      look.setAttribute('aria-label','Mărește imaginea');look.onclick=showLarge;
+      look.innerHTML='<img alt="Mobilier">';look.firstChild.src=displayUrl;
+      suggestion.parentNode.before(look);
+    }
+    suggest.textContent=entries[0].description?'Refă descrierea':'Completează';
+    suggest.onclick=()=>{
+      if(busy)return;
+      if(entries[0].description.trim()&&!confirm('Înlocuiești prima descriere cu propunerea pentru întregul deviz?'))return;
+      entries[0].description=proposal;
+      host.querySelector('textarea').value=proposal;
+      suggest.textContent='Refă descrierea';page=0;persist();refresh();
+    };
     get('dialog').addEventListener('close',()=>{cancelAnimationFrame(frame);ctx.canvas.width=ctx.canvas.height=1;},{once:true});
     function fields(){
       host.innerHTML=entries.map((row,i)=>{
@@ -1392,6 +1610,7 @@
         '<input inputmode="decimal" autocomplete="off" placeholder="0,00" maxlength="16" '+(auto?'readonly':'value="'+escape(row.amount)+'"')+'></label>')+'</section>';
       }).join('');
       get('split').hidden=entries.length===1;
+      suggest.parentElement.hidden=entries.length!==1;
     }
     function refresh(){
       if(!editor.isConnected||!get('dialog').open)return;
@@ -1440,7 +1659,9 @@
       else if(!e.target.readOnly)row.amount=e.target.value;
       persist();
       send.disabled=true;
-      cancelAnimationFrame(frame);frame=requestAnimationFrame(refresh);
+      cancelAnimationFrame(frame);
+      if(e.target.tagName==='TEXTAREA')frame=requestAnimationFrame(refresh);
+      else refresh();
     };
     host.onclick=e=>{
       const b=e.target.closest('[data-drop]');
@@ -1463,6 +1684,7 @@
     get('next').onclick=()=>{if(page<model.pages.length-1){page++;showPage();}};
     send.onclick=async()=>{
       refresh();if(send.disabled)return;
+      if(!doc.offerRows?.length)persist();
       busy=true;send.disabled=true;
       editor.inert=true;
       try{
@@ -1478,16 +1700,31 @@
     if(!offerLogo.complete)offerLogo.addEventListener('load',refresh,{once:true});
   }
 
+  async function referenceImage(id){
+    const {photo,view,card}=await mediaStore(id,['photo','view','card']);
+    const shown=view&&(!photo||card?.preferModel)?view:photo;
+    if(!shown)return null;
+    const url=URL.createObjectURL(shown.blob);
+    try{
+      const image=new Image();image.src=url;await image.decode();
+      return image;
+    }finally{URL.revokeObjectURL(url);}
+  }
   async function download(){
     const {used,bad,total,minimum,base,hourly,percent,labor,invalid}=summary();
     if(!used.length||bad||invalid)return;
     const snapshot=JSON.parse(JSON.stringify({title:doc.title.trim()||'Deviz fără nume',type:doc.type,rows:used}));
-    const button=get('pdf');
+    const button=get('pdf'),id=doc.id;
     button.disabled=true;
     const canvas=document.createElement('canvas');
     try{
       const pdf=await PDFLib.PDFDocument.create();
       pdf.setTitle(displayName(snapshot));
+      let ref;
+      try{ref=await referenceImage(id);}
+      catch{if(!confirm('Nu am putut citi fotografia. Continui exportul fără ea?'))return;}
+      const pictureHeight=ref?Math.min(216,Math.max(124,Math.round(527*ref.naturalHeight/ref.naturalWidth))):0;
+      const gap=ref?pictureHeight+14:0;
       canvas.width=1190;canvas.height=1684;
       const ctx=canvas.getContext('2d');
       ctx.scale(2,2);
@@ -1512,7 +1749,7 @@
       }
       const sheets=[[]];
       const capacity=percent?(hourly?480:504):556;
-      let space=capacity;
+      let space=capacity-gap;
       for(const group of sections(snapshot.rows)){
         let chunk;
         for(const i of group.entries){
@@ -1548,6 +1785,14 @@
           print(snapshot.title.slice(cut).trim(),34,85,16,true);
         }else print(snapshot.title,34,81,22,true);
         print(snapshot.type+'   ·   '+snapshot.rows.length+(snapshot.rows.length===1?' poziție':' poziții'),34,103,10,false,false,'#526b82');
+        const offset=page?0:gap;
+        if(offset){
+          const k=Math.min(527/ref.naturalWidth,pictureHeight/ref.naturalHeight);
+          const w=ref.naturalWidth*k,h=ref.naturalHeight*k;
+          ctx.fillStyle='#f3f6f9';ctx.fillRect(34,119,527,pictureHeight);
+          ctx.drawImage(ref,34+(527-w)/2,119+(pictureHeight-h)/2,w,h);
+        }
+        ctx.save();ctx.translate(0,offset);
         ctx.fillStyle='#203f5b';ctx.fillRect(34,119,527,29);
         print('Material',43,138,10,true,false,'#fff');
         for(const [text,x] of [['Cant.',344],['U.M.',389],['Lei / UM',469],['Total lei',552]])print(text,x,138,10,true,true,'#fff');
@@ -1581,6 +1826,7 @@
           print(minimum?'Total estimat':'Total deviz',45,y+37,12,true,false,'white');
           print(money(total)+' lei',549,y+38,18,true,true,'white',330);
         }
+        ctx.restore();
         if(snapshot.rows.some(r=>r.front))print('Nett Front · lista 06.04.2026 · TVA conform fiecărei poziții. Totalul se calculează înainte de rotunjirea prețului unitar.',34,789,9);
         print('Prețuri orientative, în lei. Verifică tarifele înainte de comandă.',34,805,9);
         print((page+1)+' / '+pages,561,805,10,true,true);

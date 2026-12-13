@@ -45,7 +45,7 @@
 @media(max-width:700px){
   #projectManagerView .workspace-sidebar{min-height:0}
   #projectManagerView>#workspaceEstimates{grid-column:1;grid-row:2;padding:4px 0 20px}
-  #projectManagerView .workspace-nav #workspaceEstimatesNav{grid-column:1/-1}
+  #projectManagerView .workspace-nav #workspaceHandlesNav{grid-column:1/-1}
 }
 @media(pointer:coarse){#workspaceEstimates :is(input,select){font-size:16px}}
 @media (max-width:700px){#workspaceEstimates dialog{padding:14px}#workspaceEstimates .dv-top{padding-top:12px}}
@@ -425,4 +425,51 @@
 @container deviz (max-width:460px){
  #workspaceEstimates .dv-costs .dv-actions{gap:7px}
 }
+
+
+/* Devize – poziții, propunere și captură */
+#workspaceEstimates .dv-lines:has(+[data-dv=rows]:empty){display:none}
+#workspaceEstimates .dv-lines [data-dv=hint]{margin-left:auto}
+#workspaceEstimates .dv-lookup input{font-weight:500}
+#workspaceEstimates .dv-groups button{min-height:48px}
+#workspaceEstimates .dv-specs:empty{display:none}
+#workspaceEstimates .dv-specs .dv-field:only-child,#workspaceEstimates .dv-format{grid-column:1/-1}
+#workspaceEstimates .dv-format{grid-row:1}
+#workspaceEstimates .dv-format select{width:100%;text-overflow:ellipsis}
+#workspaceEstimates [data-custom-size]{margin-top:10px}
+#workspaceEstimates .dv-edit [data-field=unit]:disabled{color:#193550;opacity:1;appearance:none;-webkit-text-fill-color:#193550}
+#workspaceEstimates .dv-assist{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid #d6e5f3;border-radius:13px;background:#f3f8fd}
+#workspaceEstimates .dv-assist b{display:block;color:#21496b;font-size:13px}
+#workspaceEstimates .dv-assist small{margin-top:4px;line-height:1.35;color:#516c83;font-size:12px}
+#workspaceEstimates .dv-assist button{flex:none;padding-inline:9px;font-size:12px;background:white;margin-left:auto}
+#workspaceEstimates .dv-assist .dv-mini{width:62px;height:58px;padding:2px;margin:0;overflow:hidden}
+#workspaceEstimates .dv-mini img{width:100%;height:100%;object-fit:contain}
+@media(max-width:495px){
+  #workspaceEstimates .dv-assist{flex-wrap:wrap}
+  #workspaceEstimates .dv-assist div{flex:1}
+  #workspaceEstimates .dv-assist [data-dv=suggest]{width:100%}
+}
+.dv-send-capture{margin:auto;box-sizing:border-box;width:min(460px,94vw);max-height:92dvh;background:white;color:#1a3b59;border-radius:18px;border:1px solid #d6e5f3;box-shadow:0 12px 50px #102f4c38;font:500 14px var(--at-ui,system-ui);padding:16px}
+.dv-send-capture::backdrop{background:#10294485}
+.dv-send-capture *{box-sizing:border-box}
+.dv-send-capture [hidden]{display:none!important}
+.dv-send-capture header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.dv-send-capture h2{margin:0;font:600 23px Georgia,serif}
+.dv-send-capture img{width:100%;height:clamp(90px,26dvh,230px);object-fit:contain;border-radius:11px;background:#f4f7fa}
+.dv-send-capture :is(button,input,select){min-height:44px;font:inherit;color:#20496f;background:white;border-radius:10px;border:1px solid #c8dcec;padding:0 12px;min-width:0}
+.dv-send-capture button{cursor:pointer;font-weight:650}
+.dv-send-capture header button{width:44px;font-size:22px}
+.dv-send-capture :is(input,select){font-size:16px;width:100%}
+.dv-send-capture :is(label,form,form div,.dv-targets){display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.dv-send-capture form{margin-top:14px}
+.dv-send-capture small:empty{display:none}
+.dv-send-capture small{color:#a3482e}
+.dv-send-capture .dv-targets{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px}
+.dv-send-capture button:hover,.dv-send-capture [aria-pressed=true]{background:#e8f3fe;border-color:#94bce0}
+.dv-send-capture button[type=submit]{background:#285985;color:white}
+
+#workspaceEstimates .dv-field:has([data-field=cutout]){grid-column:1/-1}
+#workspaceEstimates .dv-format select{font-size:14px}
+#workspaceEstimates .dv-format option{font-size:15px}
+.dv-send-capture .dv-targets [aria-pressed=true]{background:#e2eef9;border-color:#76a9d8;color:#184d79}
 
