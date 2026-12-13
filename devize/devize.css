@@ -220,3 +220,35 @@
 @supports not (field-sizing:content){
  #workspaceEstimates textarea[data-field=name]{height:64px}
 }
+
+#workspaceEstimates dialog:has(.dv-catalog){width:min(720px,94vw);max-height:calc(100dvh - 60px);overscroll-behavior:contain}
+#workspaceEstimates .dv-catalog [hidden]{display:none!important}
+#workspaceEstimates .dv-catalog :is(.dv-tabs,.dv-criteria,[data-dv=doors]){
+  display:flex;gap:6px;align-items:center;margin-top:10px
+}
+#workspaceEstimates .dv-tabs{padding:4px;background:#eef4f9;border-radius:13px}
+#workspaceEstimates .dv-tabs button{flex:1;background:none;color:var(--at-muted);box-shadow:none;border:0}
+#workspaceEstimates .dv-tabs button[aria-pressed=true]{background:var(--at-primary);color:white;box-shadow:var(--at-primary-shadow)}
+#workspaceEstimates .dv-criteria select{flex:1;font-size:14px}
+#workspaceEstimates [data-dv=doors] span{font-weight:650;margin-right:auto}
+#workspaceEstimates [data-dv=doors] button{background:#edf5fc}
+#workspaceEstimates .dv-catalog .dv-filter{margin-top:10px}
+#workspaceEstimates .dv-catalog :is(input,select){min-width:0}
+#workspaceEstimates .dv-catalog [data-dv=check]{font-size:12px}
+#workspaceEstimates .dv-catalog [data-dv=products]{margin-top:8px;max-height:clamp(170px,calc(100dvh - 450px),480px);padding-right:3px}
+#workspaceEstimates [data-dv=products] button span{line-height:1.45;overflow-wrap:anywhere}
+#workspaceEstimates [data-dv=products] button b{font-size:13px}
+#workspaceEstimates [data-dv=products] [data-next]{width:100%;margin-block:8px}
+#workspaceEstimates [data-dv=notice]{line-height:1.5;margin-top:8px}
+@media(max-width:600px){
+  #workspaceEstimates .dv-catalog .dv-filter{flex-wrap:wrap}
+  #workspaceEstimates .dv-catalog .dv-filter input{flex-basis:100%}
+  #workspaceEstimates .dv-catalog select{padding:0 4px;flex:1}
+  #workspaceEstimates .dv-catalog [data-dv=doors]{flex-wrap:wrap}
+  #workspaceEstimates [data-dv=doors] span{flex-basis:100%}
+  #workspaceEstimates [data-dv=doors] button,#workspaceEstimates .dv-tabs button{font-size:12px;flex:auto;padding-inline:5px}
+  #workspaceEstimates [data-dv=products] button{align-items:flex-start;flex-direction:column}
+  #workspaceEstimates .dv-catalog .dv-criteria select{font-size:12px}
+  #workspaceEstimates .nf-form select{font-size:14px}
+}
+

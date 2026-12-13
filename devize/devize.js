@@ -145,10 +145,16 @@
     return f.mm+' mm · '+(f.both?'2 fețe':'1 față')+' · '+f.euro+' €/m² · curs '+(f.rate/10000).toFixed(4).replace('.',',')+
       (f.vat?' · TVA '+String(f.vat/100).replace('.',',')+'%':' · fără TVA');
   }
-  function frontDialog(i){
-    const current=doc.rows[i], prior=current?.front;
+  function frontDialog(i,range=''){
+    const current=doc.rows[i], prior=range?null:current?.front;
     const previous=prior||doc.rows.findLast(r=>r.front)?.front;
-    openDialog('MDF Nett Front',`<form class="nf-form">
+    const labels={wrap:'Înfoliat',paint:'Vopsit',powder:'Electrostatic'};
+    const permitted=n=>!range||(range==='wrap'?n<4:range==='paint'?n>=4&&n<7:n===7);
+    function rateLabel(values){
+      const amounts=values.filter(Boolean);
+      return (Math.min(...amounts)===Math.max(...amounts)?'':'de la ')+Math.min(...amounts)+' €/m²';
+    }
+    openDialog('MDF Nett Front'+(range?' · '+labels[range]:''),`<form class="nf-form">
       <div class="nf-pair">
         <label>Caută frezarea<input type="search" name="query" placeholder="Ex. A400" autocomplete="off"></label>
         <label>Frezare<select name="model" required></select></label>
@@ -175,14 +181,14 @@
     code.value=prior?.custom||'';
     function populateModels(wanted){
       const value=query.value.trim().toUpperCase().replace(/\s/g,'');
-      const found=codes.filter(k=>k.replace(/\s/g,'').includes(value));
-      model.innerHTML=option('',found.length?'Alege frezarea':'Fără rezultate',false)+found.map(k=>option(k,k,false)).join('');
+      const found=codes.filter(k=>k.replace(/\s/g,'').includes(value)&&finishes.some(([, ...cols],n)=>permitted(n)&&cols.some(c=>profiles[k].rates[c])));
+      model.innerHTML=option('',found.length?'Alege frezarea':'Fără rezultate',false)+found.map(k=>option(k,k+' · '+rateLabel(finishes.flatMap(([, ...cols],n)=>permitted(n)?cols.map(c=>profiles[k].rates[c]):[])),false)).join('');
       model.value=found.includes(wanted)?wanted:found.length===1?found[0]:'';
       populateFinishes();
     }
     function populateFinishes(){
       const profile=profiles[model.value];
-      const valid=finishes.map(([text,...indices],n)=>profile&&indices.some(k=>profile.rates[k])?option(n,text,false):'').filter(Boolean);
+      const valid=finishes.map(([text,...indices],n)=>profile&&permitted(n)&&indices.some(k=>profile.rates[k])?option(n,text+' · '+rateLabel(indices.map(k=>profile.rates[k])),false):'').filter(Boolean);
       finish.innerHTML=option('','Alege finisajul',false)+valid.join('');
       finish.disabled=!profile;
       if(valid.length===1)finish.selectedIndex=1;
@@ -193,7 +199,7 @@
       const indices=finish.value===''?[]:finishes[finish.value].slice(1).filter(k=>rates[k]);
       shade.disabled=!indices.length;
       shade.innerHTML=option('','Alege culoarea',false)+indices.map(k=>'<optgroup label="'+groups[k]+'">'+
-        palettes[k].map((s,j)=>option(k+':'+j,s,false)).join('')+'</optgroup>').join('');
+        palettes[k].map((s,j)=>option(k+':'+j,s+' · '+rates[k]+' €/m²',false)).join('')+'</optgroup>').join('');
       const electro=finish.value==='7';
       sides.disabled=electro;
       sides.options[1].textContent=electro?'Două fețe incluse':'Două fețe (+30 €/m²)';
@@ -321,6 +327,7 @@
   function calculate(r){
     const q=decimal(r.qty,3),p=decimal(r.price,2);
     if(r.front)return q?{sum:frontBani(r.front,q)}:{bad:true};
+    if(r.source?.manualRequired&&!r.price.trim())return {bad:true};
     if(!r.qty.trim()&&!r.price.trim())return isPal(r)&&(palCode(r).trim()||r.use?.trim())?{bad:true}:{skip:true};
     if(!r.name.trim()||!q||p===null)return {bad:true};
     return {sum:Number((BigInt(q)*BigInt(p)+500n)/1000n)};
@@ -358,7 +365,7 @@
     const info=el.querySelector('small');
     el.querySelector('.dv-pal').hidden=!isPal(r);
     el.querySelector('.dv-mdf').hidden=!isMdf(r)||!!r.front;
-    info.textContent=r.front?frontInfo(r.front):r.source?r.source.shop+' · '+(r.source.minimum?'de la · ':'')+date(r.source.date):r.price?'Preț manual':'';
+    info.textContent=r.front?frontInfo(r.front):r.source?r.source.shop+' · '+(r.source.minimum?'de la · ':'')+availability(r.source):r.price?'Preț manual':'';
   }
   function list(){
     get('list').innerHTML=loadList().map(({item})=>option(item.id,item.title.trim()||item.type,item.id===doc.id)).join('');
@@ -513,7 +520,7 @@
   function openDialog(heading,html){
     byId('dv-heading').textContent=heading;
     get('body').innerHTML=html;
-    get('dialog').showModal();
+    get('dialog').showModal();get('dialog').scrollTop=0;
   }
   function newEstimate(){
     if(get('status').classList.contains('warn')&&!save())return;
@@ -550,6 +557,8 @@
   async function refresh(){
     if(updating)return;
     updating=true;
+    loadMoreMilca();
+    const boardsReady=loadBoards();
     status='Se verifică prețurile…';showProducts();
     let seen={};
     try{seen=JSON.parse(localStorage.getItem(cacheKey)||'{}')||{};}catch{}
@@ -575,6 +584,7 @@
       try{
         const html=await request('https://www.milca.ro/'+encodeURIComponent(category));
         // Read price data as plain text only. Never insert supplier HTML in the app.
+        readSection(category,html);
         for(const box of html.split('data-Gomag=\'').slice(1)){
           const end=box.indexOf("'");
           if(end<0||end>1000||!box.slice(0,end).includes('"Lei_final_price"'))continue;
@@ -594,26 +604,159 @@
     const verified=milca.filter(fresh).length;
     status=results.some(r=>r.status==='rejected')?'Catalog indisponibil parțial. Poți introduce prețuri manual.':
       !navigator.onLine?'Offline · ultimele prețuri disponibile':
-      'Milca · '+verified+' din '+milca.length+' verificate recent. MatHaus · vezi data produsului.';
-    updating=false;showProducts();
+      'Milca · '+verified+' din '+milca.length+' articole de bază verificate recent. MatHaus · prețuri orientative.';
+    await boardsReady;updating=false;showProducts();
   }
+  // Milca's public category pages are read only when requested. Store small numeric records, never HTML.
+  const milcaSections={
+    'manere':'Mânere','picioare-si-nivelatoare':'Picioare','balamale-mobila':'Balamale','sertare-si-glisiere':'Sertare și glisiere',
+    'blum-64':'Blum','butoni-mobila':'Butoni','cosuri-jolly':'Coșuri Jolly','cosuri-gunoi':'Coșuri de gunoi',
+    'scurgatoare-si-picuratoare':'Scurgătoare','accesorii-bucatarie':'Accesorii bucătărie','plinta-si-inaltator-blat':'Plinte și înălțătoare',
+    'accesorii-dressing':'Dressing','iale-si-inchideri':'Închideri','extensie-masa':'Extensii masă',
+    'sisteme-suspendare-corpuri-placi':'Suspendare','suruburi-si-holsuruburi':'Șuruburi','rotile':'Rotile',
+    'agatatori-cuier':'Cuiere','birotica':'Birotică','grila-aerisire':'Grile de aerisire'
+  };
+  const milcaPending=new Set(),milcaDone=new Set();
+  let extra=[],boardItems=[],boardError=false,productLimit=36;
+  const cachedSection='atelier:catalog-milca:';
+  function loadMoreMilca(){
+    if(extra.length)return;
+    for(const category of Object.keys(milcaSections)){
+      try{
+        const list=JSON.parse(localStorage.getItem(cachedSection+category)||'[]');
+        extra.push(...list.filter(p=>p.category===category&&p.shop==='Milca'&&valid(p,'Milca')));
+      }catch{}
+    }
+  }
+  async function fetchSection(category){
+    if(!Object.hasOwn(milcaSections,category)||milcaPending.has(category)||milcaDone.has(category)||!navigator.onLine)return;
+    milcaPending.add(category);showProducts();
+    try{
+      const html=await request('https://www.milca.ro/'+category);
+      readSection(category,html);
+    }catch{/* Leave any previously confirmed prices in place. */}
+    finally{milcaPending.delete(category);showProducts();}
+  }
+  async function loadBoards(){
+    try{
+      const {asOf,sources,boards}=JSON.parse(await request(new URL('panouri.json',base)));
+      const products=[];
+      for(const [kind,brand,dims,body,code,type,bani,page,age,verified] of boards){
+        const url=sources[page];
+        if(!['PAL','MDF'].includes(kind)||!url?.startsWith('https://mathaus.ro/c/')||
+          !(bani===null||Number.isSafeInteger(bani)&&bani>0&&bani<100000000))continue;
+        const name=[kind,brand,body].filter(Boolean).join(' ')+' · '+dims;
+        products.push({kind,brand,dims,code,type,name,bani,unit:'buc',url,shop:'MatHaus',date:verified||asOf,age,listing:true});
+      }
+      boardItems=products;boardError=!products.length;
+    }catch{boardError=!boardItems.length;}
+    showProducts();
+  }
+  function baseBoard(p){
+    if(p.shop!=='MatHaus'||!/^PAL |^MDF /.test(p.name))return p;
+    const kind=p.name.slice(0,3),dims=p.name.split(' · ').at(-1);
+    const brand=['egger','kastamonu','kronospan','yildiz'].find(b=>p.url.includes(b));
+    return {...p,kind,brand:brand?brand[0].toUpperCase()+brand.slice(1):"SM'art",dims,code:palCode(p),type:kind==='MDF'?'Simplu':'Melaminat'};
+  }
+  function allProducts(){
+    const items=catalog.map(baseBoard);
+    const bySku=new Map(items.filter(p=>p.sku).map(p=>[p.sku,p]));
+    for(const p of extra){
+      const base=bySku.get(p.sku);
+      if(!base){items.push(p);bySku.set(p.sku,p);}
+      else if(p.date>base.date&&base.url===p.url)Object.assign(base,{bani:p.bani,date:p.date,minimum:p.minimum});
+    }
+    return items.concat(boardItems);
+  }
+  function availability(p){
+    if(p.bani===null||p.manualRequired)return 'Preț manual';
+    if(p.listing)return p.age>30?'Preț mai vechi · verifică':'Preț orientativ · '+date(p.date);
+    return date(p.date);
+  }
+
+  function readSection(category,html){
+      const result=[];
+      for(const block of html.split('data-Gomag=\'').slice(1)){
+        const end=block.indexOf("'");
+        if(end<0||end>1000||!block.slice(0,end).includes('"Lei_final_price"'))continue;
+        const sku=block.slice(end,end+200).match(/data-product-id="(\d+)"/)?.[1];
+        const link=block.slice(end,end+1500).match(/href="(https:\/\/www\.milca\.ro\/[^"]+)"[^>]*aria-label="([^"]+)"/);
+        const price=JSON.parse(block.slice(0,end)).Lei_final_price;
+        if(!sku||!link||!/^\d{1,6}\.\d{2}$/.test(price))continue;
+        const name=link[2].replace(/&amp;/g,'&').replace(/&quot;/g,'"').slice(0,115);
+        const row={shop:'Milca',sku,url:link[1],category,name,unit:/\bset\b/i.test(name)?'set':'buc',
+          minimum:/de\s+la\s+\d/i.test(block.replace(/<[^>]+>/g,' ')),bani:Number(price.replace('.','')),
+          date:new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Bucharest'}).format(new Date())};
+        if(valid(row,'Milca'))result.push(row);
+      }
+      if(result.length){
+        extra=extra.filter(p=>p.category!==category).concat(result);
+        milcaDone.add(category);
+        try{localStorage.setItem(cachedSection+category,JSON.stringify(result));}catch{}
+      }
+  }
+
+  let listed=[];
   function picker(i,filter){
     selected=i;
     const r=doc.rows[i];
-    openDialog('Catalog de prețuri',`<div class="dv-filter">
-      <input type="search" data-dv="search" placeholder="Caută material…" aria-label="Caută material">
-      <select aria-label="Furnizor" data-dv="supplier"><option value="">Toți furnizorii</option><option>Milca</option><option>MatHaus</option></select></div>
+    const tab=filter||(r&&isMdf(r)?'MDF':r&&isPal(r)?'PAL':r&&category(r)==='hardware'?'Milca':'');
+    openDialog('Catalog de prețuri',`<div class="dv-catalog">
+      <div class="dv-tabs">${['','PAL','MDF','Milca'].map(t=>'<button data-tab="'+t+'">'+(t||'Toate')+'</button>').join('')}</div>
+      <div data-dv="doors" hidden><span>Uși Nett Front · €/m²</span>
+        <button data-range="wrap">Înfoliat</button><button data-range="paint">Vopsit</button><button data-range="powder">Electrostatic</button></div>
+      <div class="dv-filter">
+        <input type="search" data-dv="search" placeholder="Cod, culoare sau material…" aria-label="Caută material">
+        <select aria-label="Furnizor" data-dv="supplier"><option value="">Toți furnizorii</option><option>Milca</option><option>MatHaus</option></select>
+        <select aria-label="Categorie Milca" data-dv="section" hidden>${option('','Toate încărcate',true)+Object.entries(milcaSections).map(([v,n])=>option(v,n,false)).join('')}</select>
+      </div>
+      <div class="dv-criteria" data-dv="facets" hidden>
+        <select data-dv="brand" aria-label="Producător"></select><select data-dv="typeFilter" aria-label="Tip placă"></select><select data-dv="size" aria-label="Grosime"></select>
+      </div>
       <p data-dv="check"></p><div data-dv="products"></div>
-      <p>Dimensiuni în mm. Verifică varianta și prețul pentru localitatea ta. Alegerea unui produs completează prețul și unitatea în deviz.</p>`);
-    get('search').value=filter??(r?(isMdf(r)?'MDF':isPal(r)?'PAL':keywords[r.name]||r.name):'');
-    get('search').oninput=get('supplier').onchange=showProducts;
+      <small data-dv="notice"></small>
+    </div>`);
+    const search=get('search'),supplier=get('supplier'),section=get('section');
+    loadMoreMilca();
+    function reset(){
+      productLimit=36;get('products').scrollTop=0;showProducts();
+    }
+    function openTab(t){
+      for(const b of panel.querySelectorAll('[data-tab]'))b.setAttribute('aria-pressed',String(b.dataset.tab===t));
+      get('doors').hidden=t!=='MDF';
+      supplier.hidden=!!t;
+      supplier.value=t==='Milca'?'Milca':t?'MatHaus':'';
+      section.hidden=t!=='Milca';
+      section.value='';
+      get('facets').hidden=t!=='PAL'&&t!=='MDF';
+      for(const k of ['brand','typeFilter','size'])get(k).innerHTML='';
+      search.value='';
+      reset();
+    }
+    for(const b of panel.querySelectorAll('[data-tab]'))b.onclick=()=>openTab(b.dataset.tab);
+    for(const b of panel.querySelectorAll('[data-range]'))b.onclick=()=>{
+      get('dialog').close();
+      frontDialog(i,b.dataset.range);
+    };
+    search.oninput=reset;
+    supplier.onchange=()=>{
+      section.hidden=supplier.value!=='Milca';section.value='';reset();
+    };
+    section.onchange=()=>{
+      search.value='';reset();fetchSection(section.value);
+    };
+    for(const k of ['brand','typeFilter','size'])get(k).onchange=reset;
     get('products').onclick=e=>{
       const b=e.target.closest('button');
       if(!b)return;
-      const p=catalog[Number(b.dataset.pos)];
+      if(b.hasAttribute('data-next')){productLimit+=36;showProducts();return;}
+      const p=listed[Number(b.dataset.pos)];
+      if(!p)return;
       const current=doc.rows[selected];
-      const row={...line(p.name),unit:p.unit,qty:current?.qty||'',price:(p.bani/100).toFixed(2).replace('.',','),
-        source:{url:p.url,date:p.date,minimum:p.minimum,shop:p.shop}};
+      const row={...line(p.name),unit:p.unit,qty:current?.qty||'',price:p.bani===null?'':(p.bani/100).toFixed(2).replace('.',','),
+        source:{url:p.url,date:p.date,minimum:p.minimum,shop:p.shop,listing:p.listing,age:p.age,category:p.category,manualRequired:p.bani===null}};
+      if(p.kind==='PAL')row.pal=p.code||'';
+      if(p.shop==='Milca')row.kind='hardware';
       if(isPal(row)&&current&&isPal(current))row.use=current.use||'';
       if(selected<0)doc.rows.push(row);
       else {
@@ -621,20 +764,60 @@
         doc.rows[selected]=row;
       }
       save();render();get('dialog').close();
-      focusRow(selected<0?doc.rows.length-1:selected,'qty');
+      focusRow(selected<0?doc.rows.length-1:selected,p.bani===null?'price':'qty');
     };
-    showProducts();
-    if(!catalog.length)refresh();
+    openTab(tab);
+    if(!['PAL','MDF'].includes(tab)&&r){
+      const sectionId=r.source?.category||{'Mânere':'manere','Balamale':'balamale-mobila','Glisiere':'sertare-si-glisiere','Picioare':'picioare-si-nivelatoare','Bară haine':'accesorii-dressing'}[r.name];
+      if(sectionId){section.value=sectionId;fetchSection(sectionId);}
+      else search.value=keywords[r.name]||r.name;
+      reset();
+    }
+    if(!catalog.length||!boardItems.length)refresh();
   }
   function showProducts(){
     if(!get('dialog')?.open||!get('products'))return;
-    const query=normalize(get('search').value.trim()),shop=get('supplier').value;
-    get('check').textContent=status;
-    get('products').innerHTML=catalog.map((p,i)=>{
-      if(shop&&p.shop!==shop||!normalize(p.name+' '+palCode(p)).includes(query))return '';
-      return '<div><button data-pos="'+i+'"><span>'+escape(p.name)+'<small>'+(palCode(p)?'Cod '+escape(palCode(p))+' · ':'')+p.shop+' · '+date(p.date)+'</small></span><b>'+
-        (p.minimum?'de la ':'')+money(p.bani)+' lei / '+escape(p.unit)+'</b></button><a href="'+escape(p.url)+'" target="_blank" rel="noopener noreferrer" aria-label="Verifică produsul la '+p.shop+'">'+icon('link')+'</a></div>';
-    }).join('') || (updating?'Se încarcă…':'Nu am găsit produse. Schimbă căutarea sau scrie prețul direct în deviz.');
+    const tab=panel.querySelector('[data-tab][aria-pressed=true]')?.dataset.tab;
+    const shop=get('supplier').value,section=get('section').value;
+    const boards=tab==='PAL'||tab==='MDF';
+    let products=allProducts().filter(p=>(!shop||p.shop===shop)&&(!section||p.category===section)&&(!boards||p.kind===tab));
+    const query=normalize(get('search').value).trim().split(/\s+/).filter(Boolean);
+    if(boards){
+      for(const [key,label,property] of [['brand','Producător',p=>p.brand],['typeFilter','Tip placă',p=>p.type],['size','Grosime',p=>p.dims.split('×').at(-1)+' mm']]){
+        const el=get(key),current=el.value;
+        const values=[...new Set(products.map(property).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ro',{numeric:true}));
+        const list=option('',label,false)+values.map(v=>option(v,v,false)).join('');
+        if(el.dataset.choices!==list||!el.options.length){
+          el.innerHTML=list;el.dataset.choices=list;
+          if(values.includes(current))el.value=current;
+        }
+        if(el.value)products=products.filter(p=>property(p)===el.value);
+      }
+    }
+    if(query.length)products=products.filter(p=>{
+      const data=normalize([p.name,p.brand,p.type,p.code,p.shop,palCode(p),p.sku].join(' ')).replace(/×/g,'x');
+      return query.every(q=>data.includes(q)||data.replace(/\s/g,'').includes(q));
+    });
+    const check=get('check'),notice=get('notice');
+    const fetching=milcaPending.has(section);
+    if(boards){
+      check.textContent=products.length+' plăci · MatHaus'+(boardError?' · catalog parțial':'');
+      notice.textContent='Dimensiuni în mm. Prețurile din listări sunt orientative și pot varia local. Săgeata deschide sursa. Poți modifica prețul în deviz.';
+    }else if(section){
+      check.textContent=products.length+' produse'+(fetching?' · se verifică…':!milcaDone.has(section)?' · date locale':' · Milca');
+      notice.textContent='Prețurile „de la” depind de variantă. Verifică unitatea și prețul în pagina produsului.';
+    }else{
+      check.textContent=products.length+' produse · '+(shop==='Milca'?'Alege o categorie pentru lista furnizorului.':status);
+      notice.textContent='Prețuri orientative. Verifică la furnizor varianta, unitatea și disponibilitatea.';
+    }
+    listed=products.slice(0,productLimit);
+    const scroll=get('products').scrollTop;
+    get('products').innerHTML=listed.map((p,i)=>{
+      const meta=[p.kind?p.brand:p.shop,p.type,p.code?'Cod '+p.code:'',availability(p)].filter(Boolean).join(' · ');
+      const cost=p.bani===null?'Preț manual':(p.minimum?'de la ':'')+money(p.bani)+' lei / '+p.unit;
+      return '<div><button data-pos="'+i+'"><span>'+escape(p.name)+'<small>'+escape(meta)+'</small></span><b>'+escape(cost)+'</b></button><a href="'+escape(p.url)+'" target="_blank" rel="noopener noreferrer" aria-label="Verifică la '+p.shop+'">'+icon('link')+'</a></div>';
+    }).join('')+(products.length>productLimit?'<button data-next>Mai multe rezultate ('+(products.length-productLimit)+')</button>':'') || (updating||fetching?'Se încarcă…':'Nu am găsit produse. Schimbă filtrele sau scrie prețul direct în deviz.');
+    get('products').scrollTop=scroll;
   }
 
   async function download(){
@@ -690,7 +873,7 @@
             const name=r.name.trim(),split=name.length>46?name.lastIndexOf(' ',46):-1;
             const cut=split>16?split:46;
             const detail=isPal(r)?[palCode(r)?'Cod '+palCode(r):'',r.use].filter(Boolean).join('   ·   '):'';
-            const source=r.front?frontInfo(r.front):r.source?r.source.shop+' · '+date(r.source.date)+(r.source.minimum?' · preț de la':''):'Preț manual';
+            const source=r.front?frontInfo(r.front):r.source?r.source.shop+' · '+availability(r.source)+(r.source.minimum?' · preț de la':''):'Preț manual';
             const lines=detail?[name,detail]:[name.slice(0,cut),name.slice(cut).trim()].filter(Boolean);
             const first=y+(lines.length===2?13:19);
             lines.forEach((v,n)=>print(v,43,first+n*12,10,true,false,n&&detail?'#275e85':'#193550',242));
