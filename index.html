@@ -4981,7 +4981,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       const firebaseProjectBaseKey = id => 'firebase-project-base-v1:' + id;
       const deferredProjectConflicts = new Set();
       const projectVersion = 2;
-      const APP_VERSION = '1.35.0';
+      const APP_VERSION = '1.36.0';
       const projectMigrationMetaKey = 'project-migration-v1';
       const floatingToolbarStorageKey = 'fisa-atelier-fullscreen-palette-position';
       const fullscreenDockStorageKey = 'fisa-atelier-fullscreen-draw-position-v2';
@@ -7529,7 +7529,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         const button = this;
         button.disabled = true;
         try {
-          window.dispatchEvent(new CustomEvent('atelier-heavy-view-open'));const viewer = await import('./models/viewer.js?v=1.29.13');
+          window.dispatchEvent(new CustomEvent('atelier-heavy-view-open'));const viewer = await import('./models/viewer.js?v=1.36.0');
           const projectId = activeProjectId;
           const persistModels = async models => {
             if (activeProjectId !== projectId) throw new Error('Proiectul deschis s-a schimbat. Redeschide modelele.');
@@ -15005,8 +15005,8 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
 <link rel="stylesheet" href="./notes/text-selection.css?v=1.29.7">
   <link rel="stylesheet" href="./fullscreen-editor.css?v=1.29.20">
   <link rel="stylesheet" href="./atelier-ui.css?v=1.29.22">
-  <link rel="stylesheet" href="./devize/devize.css?v=1.35.0">
-  <script src="./devize/devize.js?v=1.35.0"></script>
+  <link rel="stylesheet" href="./devize/devize.css?v=1.36.0">
+  <script src="./devize/devize.js?v=1.36.0"></script>
 </body>
 </html>
 

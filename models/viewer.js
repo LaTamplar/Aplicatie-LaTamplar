@@ -39,7 +39,7 @@ function dispose(root){
   root.traverse(o=>{if(o.geometry)geometry.add(o.geometry);for(const m of (Array.isArray(o.material)?o.material:[o.material]))if(m){materials.add(m);for(const value of Object.values(m))if(value?.isTexture)textures.add(value);}});
   geometry.forEach(x=>x.dispose());materials.forEach(x=>x.dispose());textures.forEach(x=>{x.source?.data?.close?.();x.dispose();});
 }
-export function openModels({models,onChange,getNotes,onNote,onCapture}){
+export function openModels({models,onChange,getNotes,onNote,onCapture,estimate=false,initialFile,needPreview=false}){
   const previous=document.getElementById('atelierModels');if(previous)return;
   const opener=document.activeElement;
   const dialog=document.createElement('dialog');dialog.id='atelierModels';dialog.className='atelier-models';
@@ -48,6 +48,13 @@ export function openModels({models,onChange,getNotes,onNote,onCapture}){
   <div class="model-body"><aside class="model-side"><section><h3>În acest proiect</h3><div data-model-list></div></section><section data-note-section><h3>Notițe pe model</h3><div data-model-notes></div></section><section><h3>Tag-uri SketchUp</h3><p data-tag-help class="model-muted">Tag-urile apar după deschiderea unui model.</p><div data-tags></div></section><section class="model-source-info"><p class="model-muted">Copie pentru vizualizare · modelul original nu este editat</p><div data-dimension-help></div></section></aside>
   <section class="model-workspace" aria-label="Vizualizare model 3D"><div class="model-tools"><div class="model-tool-actions"><div class="model-view-tools" role="group" aria-label="Vizualizare și măsurare"><button type="button" data-fit disabled>Încadrează</button><button type="button" data-measure aria-pressed="false" disabled>Măsoară</button><button type="button" data-clear disabled>Șterge măsura</button></div><div class="model-visibility" role="group" aria-label="Piese ascunse"><button type="button" data-hide-part aria-label="Ascunde piesa selectată" disabled>Ascunde piesa</button><button type="button" data-unhide-last disabled>Arată ultima</button><button type="button" data-unhide-all disabled>Arată toate</button></div></div><section class="model-part" aria-live="polite" aria-label="Piesă și material"><div class="model-part-info"><h3>Piesă și material</h3><p data-part>Atinge o piesă cu degetul sau Apple Pencil pentru material și dimensiuni.</p><span data-result aria-live="polite"></span></div><div data-dimensions hidden></div></section></div><div class="model-canvas"><div class="model-empty"><strong>Modelul proiectului, mereu la îndemână</strong><p>Alege un fișier SketchUp .skp sau un model .glb. Conversia SketchUp se face automat pe acest dispozitiv.</p><p>Rotire · Zoom · Tag-uri · Materiale · Măsurare</p></div><span data-distance class="model-distance" hidden></span></div></section></div>
   <footer class="model-footer"><p class="model-status" data-status role="status">Pe tabletă: un deget rotește; două degete mută și apropie modelul.</p><button type="button" data-remove disabled>Elimină modelul din proiect</button></footer><input type="file" accept=".skp,.glb" data-file hidden>`;
+  if(estimate){
+    $(dialog,'.model-eyebrow').textContent='DEVIZ · VIZUALIZARE';
+    $(dialog,'.model-side h3').textContent='În acest deviz';
+    $(dialog,'.model-empty strong').textContent='Modelul mobilierului';
+    $(dialog,'[data-capture]').textContent='Păstrează în deviz';
+    $(dialog,'[data-remove]').textContent='Elimină din deviz';
+  }
   for(const [selector,icon]of Object.entries({'data-capture':'capture','data-note':'note','data-add':'add','data-close':'close','data-fit':'fit','data-measure':'measure','data-clear':'clear','data-hide-part':'hide','data-unhide-last':'last','data-unhide-all':'all','data-remove':'clear'}))decorateModelButton($(dialog,'['+selector+']'),icon);
   document.body.append(dialog);dialog.showModal();
   const canvasHost=$(dialog,'.model-canvas'),status=$(dialog,'[data-status]'),fileInput=$(dialog,'[data-file]');
@@ -78,7 +85,7 @@ export function openModels({models,onChange,getNotes,onNote,onCapture}){
       if(selection)selection.visible=false;if(markerGroup)markerGroup.visible=false;scene.background=new THREE.Color('#f4f7fa');render();
       const blob=await new Promise((resolve,reject)=>renderer.domElement.toBlob(b=>b?resolve(b):reject(Error('Captura nu a putut fi creată.')),'image/png'));
       scene.background=background;if(selection)selection.visible=selectedVisible;if(markerGroup)markerGroup.visible=markersVisible;render();
-      if(closed)return;const note=await onCapture({blob,model:{id:model.id,name:model.name}});if(note&&!closed)message('Captură adăugată în notița „'+note.title+'”, pe o pagină nouă.');
+      if(closed)return;const note=await onCapture({blob,model:{id:model.id,name:model.name}});if(estimate&&!closed)message('Imaginea este acum lângă pozițiile devizului.');else if(note&&!closed)message('Captură adăugată în notița „'+note.title+'”, pe o pagină nouă.');
     }catch(error){if(!closed)message('Captura nu a fost adăugată: '+error.message);}
     finally{if(!closed){scene.background=background;if(selection)selection.visible=selectedVisible;if(markerGroup)markerGroup.visible=markersVisible;render();}capturing=false;if(!closed)list();}
   };
@@ -139,7 +146,7 @@ export function openModels({models,onChange,getNotes,onNote,onCapture}){
   function list(){
     const host=$(dialog,'[data-model-list]');host.replaceChildren();
     const added=$(dialog,'[data-model-added]'),active=items.find(model=>model.id===activeId);added.replaceChildren();added.hidden=!active;
-    if(active){const date=new Date(active.createdAt||'');if(Number.isFinite(date.getTime())){const time=document.createElement('time');time.dateTime=date.toISOString();time.textContent=new Intl.DateTimeFormat('ro-RO',{dateStyle:'short',timeStyle:'short'}).format(date);added.append('Adăugat în proiect: ',time);}else added.textContent='Data adăugării nu este disponibilă.';}
+    if(active){const date=new Date(active.createdAt||'');if(Number.isFinite(date.getTime())){const time=document.createElement('time');time.dateTime=date.toISOString();time.textContent=new Intl.DateTimeFormat('ro-RO',{dateStyle:'short',timeStyle:'short'}).format(date);added.append(estimate?'Adăugat în deviz · ':'Adăugat în proiect: ',time);}else added.textContent='Data adăugării nu este disponibilă.';}
     if(!items.length){const p=document.createElement('p');p.className='model-muted';p.textContent='Niciun model adăugat.';host.append(p);}
     for(const model of items){const b=document.createElement('button');b.type='button';b.className='model-entry';b.textContent=model.name;b.title=model.name;b.setAttribute('aria-pressed',String(model.id===activeId));b.disabled=busy||capturing;b.onclick=()=>load(model);host.append(b);}
     $(dialog,'[data-note]').disabled=busy||capturing||!root||!onNote;$(dialog,'[data-capture]').disabled=busy||capturing||!root||contextLost;$(dialog,'[data-add]').disabled=busy||capturing;$(dialog,'[data-remove]').disabled=busy||!activeId;
@@ -215,10 +222,19 @@ export function openModels({models,onChange,getNotes,onNote,onCapture}){
       init();reset();activeId=null;$(dialog,'.model-empty').hidden=false;const next=await parse(buffer);
       if(closed||token!==generation){dispose(next);return;}
       reset();snapPoint=createSnapper();root=next;scene.add(root);prepareAppearance();activeId=model.id;$(dialog,'.model-empty').hidden=true;tagPanel();resize();initialView();$(dialog,'[data-fit]').disabled=false;$(dialog,'[data-note]').disabled=!onNote;refreshNotes();
+      let previewError=false;
+      if(estimate&&needPreview&&onCapture&&!contextLost){
+        try{
+          render();
+          const blob=await new Promise(resolve=>renderer.domElement.toBlob(resolve,'image/png'));
+          if(blob&&!closed){await onCapture({blob,model:{id:model.id,name:model.name}},true);needPreview=false;}
+        }catch{previewError=true;}
+        if(closed)return;
+      }
       let scaled=false;root.traverse(o=>{if(o.userData.atelierModel===1&&o.userData.measurementUnits==='mm')scaled=true;});
       // glTF 2 defines metres for geometry; no proprietary marker is required.
       $(dialog,'[data-measure]').disabled=false;
-      message(scaled?'Rotire și zoom · atinge o piesă cu degetul sau Apple Pencil pentru dimensiuni și material.':'Atinge o piesă pentru dimensiuni · măsurile în mm folosesc scara exportată în GLB.');
+      message(previewError?'Modelul este salvat. Folosește „Păstrează în deviz” pentru imagine.':scaled?'Rotire și zoom · atinge o piesă cu degetul sau Apple Pencil pentru dimensiuni și material.':'Atinge o piesă pentru dimensiuni · măsurile în mm folosesc scara exportată în GLB.');
     }catch(error){message('Modelul nu poate fi deschis: '+error.message);}
     finally{busy=false;if(!closed)list();}
   }
@@ -257,25 +273,27 @@ export function openModels({models,onChange,getNotes,onNote,onCapture}){
   $(dialog,'[data-measure]').onclick=()=>{measure=!measure;clearMeasurement();clearSelection();$(dialog,'[data-measure]').setAttribute('aria-pressed',String(measure));message(measure?'Alege două puncte cu degetul sau Apple Pencil. Fixare pe colțuri și muchii; în interiorul feței se măsoară punctul atins.':'Atinge o piesă pentru dimensiuni și material.');};
   $(dialog,'[data-clear]').onclick=clearMeasurement;
   $(dialog,'[data-add]').onclick=()=>fileInput.click();
-  fileInput.onchange=async()=>{
-    let file=fileInput.files[0];fileInput.value='';if(!file||busy)return;
+  fileInput.onchange=()=>{const file=fileInput.files[0];fileInput.value='';addFile(file);};
+  async function addFile(file){
+    if(!file||busy)return;
     if(!/\.(skp|glb)$/i.test(file.name))return message('Alege un fișier SketchUp .skp sau un model .glb.');
     if(file.size>MAX_BYTES)return message('Alege un model de cel mult 25 MB.');
     busy=true;list();message(/\.skp$/i.test(file.name)?'Se convertește modelul SketchUp pe acest dispozitiv…':'Se verifică modelul…');
     try{if(/\.skp$/i.test(file.name))file=await convertSketchUp(file);if(closed)return;
       if(file.size>MAX_BYTES)throw Error('Copia convertită depășește limita de 25 MB.');
-      if(items.reduce((n,x)=>n+(x.size||0),0)+file.size>MAX_TOTAL)throw Error('Modelele unui proiect pot ocupa cel mult 50 MB.');
+      if(items.reduce((n,x)=>n+(x.size||0),0)+file.size>MAX_TOTAL)throw Error(estimate?'Modelele unui deviz pot ocupa cel mult 50 MB.':'Modelele unui proiect pot ocupa cel mult 50 MB.');
       const buffer=await file.arrayBuffer();const test=await parse(buffer);dispose(test);const dataUrl=await toDataUrl(file);if(closed)return;
+      if(estimate&&items.some(m=>m.dataUrl===dataUrl))throw Error('Modelul există deja în acest deviz.');
       const record={id:crypto.randomUUID?.()||`model-${Date.now()}`,name:file.name.replace(/\.glb$/i,''),size:file.size,dataUrl,createdAt:new Date().toISOString()};
-      const next=[...items,record];await onChange(next);if(closed)return;items=next;busy=false;await load(record);
+      const next=[...items,record];await onChange(next);if(closed)return;items=next;busy=false;needPreview=estimate;await load(record);
     }catch(error){message('Modelul nu a fost adăugat: '+error.message);}finally{busy=false;if(!closed)list();}
   };
   $(dialog,'[data-remove]').onclick=async()=>{
     if(busy||!activeId)return;
-    const item=items.find(x=>x.id===activeId);if(!confirm(`Elimini „${item?.name||'Model'}” din proiect? Fișierul original de pe PC rămâne păstrat.`))return;
-    busy=true;list();try{const next=items.filter(x=>x.id!==activeId);await onChange(next);if(closed)return;items=next;reset();activeId=null;$(dialog,'.model-empty').hidden=false;busy=false;if(items.length)await load(items[0]);else message('Modelul a fost eliminat din proiect.');}catch(error){message('Nu am putut salva modificarea: '+error.message);}finally{busy=false;if(!closed)list();}
+    const item=items.find(x=>x.id===activeId);if(!confirm(`Elimini „${item?.name||'Model'}” din ${estimate?'deviz':'proiect'}? Fișierul original de pe PC rămâne păstrat.`))return;
+    busy=true;list();try{const next=items.filter(x=>x.id!==activeId);await onChange(next);if(closed)return;items=next;needPreview=estimate;reset();activeId=null;$(dialog,'.model-empty').hidden=false;busy=false;if(items.length)await load(items[0]);else message(estimate?'Modelul a fost eliminat din deviz.':'Modelul a fost eliminat din proiect.');}catch(error){message('Nu am putut salva modificarea: '+error.message);}finally{busy=false;if(!closed)list();}
   };
   const observer=new ResizeObserver(resize);observer.observe(canvasHost);
   async function close(){if(closed)return;if(sticky){try{await sticky.close();}catch(error){message(error.message);return;}}closed=true;lifecycle.abort();conversion?.cancel();generation++;observer.disconnect();controls?.dispose();if(root)dispose(root);dispose(markerGroup);dispose(selection);environment?.dispose();renderer?.setAnimationLoop(null);renderer?.renderLists?.dispose();renderer?.dispose();renderer?.forceContextLoss();if(renderer)renderer.domElement.width=renderer.domElement.height=1;scene?.clear();root=null;markerGroup=null;selection=null;environment=null;items=[];controls=null;camera=null;scene=null;renderer=null;dialog.close();dialog.remove();opener?.focus();window.dispatchEvent(new CustomEvent('atelier-editor-idle'));}
-  $(dialog,'[data-close]').onclick=close;dialog.addEventListener('cancel',e=>{e.preventDefault();if(sticky)sticky.close().catch(error=>message(error.message));else close();});document.addEventListener('visibilitychange',()=>{if(closed)return;if(document.hidden)sticky?.flush().catch(error=>message(error.message));else{resize();render();}},{signal:lifecycle.signal});window.addEventListener('pagehide',()=>sticky?.flush().catch(error=>message(error.message)),{signal:lifecycle.signal});list();if(items.length)load(items[0]);
+  $(dialog,'[data-close]').onclick=close;dialog.addEventListener('cancel',e=>{e.preventDefault();if(sticky)sticky.close().catch(error=>message(error.message));else close();});document.addEventListener('visibilitychange',()=>{if(closed)return;if(document.hidden)sticky?.flush().catch(error=>message(error.message));else{resize();render();}},{signal:lifecycle.signal});window.addEventListener('pagehide',()=>sticky?.flush().catch(error=>message(error.message)),{signal:lifecycle.signal});list();if(initialFile)addFile(initialFile);else if(items.length)load(items[0]);
 }
