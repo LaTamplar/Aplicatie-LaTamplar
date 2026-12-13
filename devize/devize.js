@@ -157,12 +157,18 @@
       const amounts=values.filter(Boolean);
       return (Math.min(...amounts)===Math.max(...amounts)?'':'de la ')+Math.min(...amounts)+' €/m²';
     }
-    openDialog('MDF Nett Front'+(range?' · '+labels[range]:''),`<form class="nf-form">
+    openDialog('MDF Nett Front',`<form class="nf-form">
+      <div class="nf-range" role="radiogroup" aria-label="Filtrează finisajele">
+        ${Object.entries({'':'Toate',...labels}).map(([key,text])=>
+          '<label><input type="radio" name="family" value="'+key+'" '+(range===key?'checked':'')+'><span>'+text+'</span></label>'
+        ).join('')}
+      </div>
       <div class="nf-pair">
         <label>Caută frezarea<input type="search" name="query" placeholder="Ex. A400" autocomplete="off"></label>
         <label>Frezare<select name="model" required></select></label>
       </div>
-      <label>Finisaj<select name="finish" required></select></label>
+      <label>Finisaj<select name="finish" required aria-describedby="nf-availability"></select>
+        <small id="nf-availability" role="status" hidden></small></label>
       <label>Culoare și cod<select name="shade" required></select></label>
       <label class="nf-custom" hidden>Cod culoare<input name="code" maxlength="24" placeholder="Ex. 9010 sau S 0500-N"></label>
       <div class="nf-pair">
@@ -182,18 +188,40 @@
     rate.value=previous?String(previous.rate/10000).replace('.',','):'';
     vat.value=previous?.vat?String(previous.vat/100).replace('.',','):'';
     code.value=prior?.custom||'';
+    const availability=form.querySelector('#nf-availability');
+    const hasRate=(profile,n)=>finishes[n].slice(1).some(col=>profile.rates[col]);
     function populateModels(wanted){
+      const lastModel=model.value, lastFinish=finish.value;
       const value=query.value.trim().toUpperCase().replace(/\s/g,'');
       const found=codes.filter(k=>k.replace(/\s/g,'').includes(value)&&finishes.some(([, ...cols],n)=>permitted(n)&&cols.some(c=>profiles[k].rates[c])));
       model.innerHTML=option('',found.length?'Alege frezarea':'Fără rezultate',false)+found.map(k=>option(k,k+' · '+rateLabel(finishes.flatMap(([, ...cols],n)=>permitted(n)?cols.map(c=>profiles[k].rates[c]):[])),false)).join('');
       model.value=found.includes(wanted)?wanted:found.length===1?found[0]:'';
-      populateFinishes();
+      if(lastModel && model.value===lastModel && lastFinish && permitted(Number(lastFinish))){
+        populateFinishes(true);
+      }else populateFinishes();
     }
-    function populateFinishes(){
+    function populateFinishes(keep=false){
       const profile=profiles[model.value];
-      const valid=finishes.map(([text,...indices],n)=>profile&&permitted(n)&&indices.some(k=>profile.rates[k])?option(n,text+' · '+rateLabel(indices.map(k=>profile.rates[k])),false):'').filter(Boolean);
+      const oldFinish=finish.value;
+      const valid=finishes.map(([text,...indices],n)=>profile&&permitted(n)&&hasRate(profile,n)?option(n,text+' · '+rateLabel(indices.map(k=>profile.rates[k])),false):'').filter(Boolean);
       finish.innerHTML=option('','Alege finisajul',false)+valid.join('');
       finish.disabled=!profile;
+      let note='';
+      if(profile){
+        const all=finishes.filter((_,n)=>hasRate(profile,n));
+        if(all.length===1)note='Pentru '+model.value+', Nett Front are tarif doar pentru '+all[0][0]+'.';
+        else if(valid.length<all.length)note='Alege „Toate” pentru a vedea toate cele '+all.length+' finisaje ale frezării '+model.value+'.';
+      }else if(model.options.length===1){
+        const term=query.value.trim().toUpperCase().replace(/\s/g,'');
+        note=range&&codes.some(k=>k.replace(/\s/g,'').includes(term))?
+          'Fără tarif pentru acest filtru. Alege „Toate” pentru a vedea variantele disponibile.':'Verifică denumirea frezării.';
+      }
+      availability.textContent=note;
+      availability.hidden=!note;
+      if(keep===true){
+        finish.value=oldFinish;
+        if(finish.value){preview();return;}
+      }
       if(valid.length===1)finish.selectedIndex=1;
       populateShades();
     }
@@ -237,8 +265,13 @@
       const title='MDF Nett Front '+model.value+' · '+finishes[finish.value][0]+' · '+color;
       return {...line(title),front:f,qty:area.value,unit:'m²',price:(frontBani(f,1000)/100).toFixed(2).replace('.',',')};
     }
+    for(const input of form.elements.family)input.onchange=()=>{
+      if(!input.checked)return;
+      range=input.value;
+      populateModels(model.value);
+    };
     query.oninput=()=>populateModels(model.value);
-    model.onchange=populateFinishes;
+    model.onchange=()=>populateFinishes();
     finish.onchange=populateShades;
     form.oninput=preview;
     form.onchange=preview;

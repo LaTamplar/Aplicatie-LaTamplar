@@ -308,3 +308,15 @@
  #workspaceEstimates [data-dv=saved] button>svg{display:none}
 }
 
+
+#workspaceEstimates .nf-range{display:grid;grid-template-columns:1fr 1.15fr 1fr 1.55fr;gap:3px;padding:4px;background:#edf3f9;border-radius:13px}
+#workspaceEstimates .nf-range label{position:relative;cursor:pointer}
+#workspaceEstimates .nf-range input{position:absolute;inset:0;height:100%;opacity:0;cursor:pointer}
+#workspaceEstimates .nf-range span{min-height:44px;display:grid;place-items:center;border-radius:10px;font-size:13px;color:#365472}
+#workspaceEstimates .nf-range input:checked+span{background:var(--at-primary);color:white;box-shadow:var(--at-primary-shadow)}
+#workspaceEstimates .nf-range input:focus-visible+span{outline:2px solid #3476aa;outline-offset:2px}
+#workspaceEstimates #nf-availability{color:#315f87;font-weight:500;margin:0}
+#workspaceEstimates #nf-availability[hidden]{display:none}
+@media(max-width:420px){
+ #workspaceEstimates .nf-range{grid-template-columns:1fr 1fr}
+}
