@@ -954,19 +954,27 @@
       </div>
       <div class="dv-layout">
         <aside data-dv="side">
-          <button data-dv="reference" aria-label="Mărește imaginea mobilierului" disabled>
+          <div data-dv="stage" class="dv-stage"><button data-dv="reference" aria-label="Mărește imaginea mobilierului" disabled>
             <img data-dv="photo" alt="Mobilierul din deviz" hidden>
             <span data-dv="placeholder">${glyph(imagePath)}<b>Imagine mobilier</b></span>
             <span class="dv-expand">${glyph('M8 3H3v5M16 3h5v5M3 16v5h5m8 0h5v-5')}</span>
           </button>
+          <div class="dv-frame-actions">${pager()}
+            <button data-dv="replace" aria-label="Înlocuiește imaginea afișată" title="Înlocuiește imaginea afișată" hidden>${glyph('M3 8h17l-4-4M21 16H4l4 4')}</button>
+            <button data-dv="removePhoto" aria-label="Elimină imaginea afișată" title="Elimină imaginea afișată" hidden>${icon('remove')}</button>
+          </div></div>
           <div class="dv-file-controls">
-            <button data-dv="upload">${glyph(imagePath)}<span data-dv="imageLabel">Imagine</span></button>
+            <button data-dv="upload">${glyph(imagePath)}<span data-dv="imageLabel">Adaugă imagini</span></button>
             <button data-dv="models">${glyph(cubePath)}<span data-dv="modelsLabel">Model 3D</span></button>
-            <button data-dv="removePhoto" aria-label="Elimină fotografia" hidden>${icon('remove')}</button>
           </div>
-          <button data-dv="switchRef" hidden></button>
+          <div class="dv-links">
+            <button data-dv="manageLinks">${glyph('M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2')}Proiecte și notițe ${icon('add')}</button>
+            <div data-dv="linked"></div>
+            <small data-dv="linkError" role="status" hidden></small>
+          </div>
           <small data-dv="mediaStatus" role="status" hidden></small>
-          <input data-dv="imageFile" type="file" accept="image/*" hidden>
+          <input data-dv="imageFile" type="file" accept="image/*" multiple hidden>
+          <input data-dv="replacement" type="file" accept="image/*" hidden>
         </aside>
         <div class="dv-costs">
         <div class="dv-actions">
@@ -997,7 +1005,7 @@
 
         </div></div></section>
       <dialog data-dv="large" aria-label="Imagine mobilier">
-        <header><button data-zoom="-50" aria-label="Micșorează">−</button><button data-zoom="50" aria-label="Mărește">+</button>
+        <header>${pager()}<button data-zoom="-50" aria-label="Micșorează">−</button><button data-zoom="50" aria-label="Mărește">+</button>
         <button>Închide</button></header><div><img alt="Mobilier"></div>
       </dialog>
       <dialog data-dv="dialog"  aria-labelledby="dv-heading">
@@ -1005,6 +1013,7 @@
         <div data-dv="body"></div>
       </dialog>`;
     bindMedia();
+    get("manageLinks").onclick=chooseLinks;
     get('percent').oninput=e=>{
       doc.laborPercent=e.target.value;
       totals();save();
@@ -1018,7 +1027,7 @@
         if(localStorage.getItem(key+doc.id)!==(saved??null))return alert('Deviz modificat în altă fereastră. Redeschide-l înainte de ștergere.');
         localStorage.removeItem(key+doc.id);
       }catch{return alert('Nu am putut șterge devizul.');}
-      mediaStore(doc.id,[],()=>({models:null,photo:null,view:null,card:null})).catch(reportMedia);
+      mediaStore(doc.id,[],()=>({models:null,gallery:null,photo:null,view:null,card:null})).catch(reportMedia);
       doc=null;saved=null;
       get('status').classList.remove('warn');
       library();
@@ -1048,14 +1057,17 @@
   }
   function refreshEditorReference(){
     const body=get('body');
-    body.querySelector('.dv-look')?.remove();
+    body.querySelector('.dv-look-wrap')?.remove();
     const withImage=displayUrl&&body.querySelector('.nf-form,.dv-edit');
     body.classList.toggle('dv-beside',!!withImage);
     if(withImage){
       const look=document.createElement('button');look.type='button';look.className='dv-look';
       look.setAttribute('aria-label','Mărește imaginea mobilierului');
       look.innerHTML='<img alt="Mobilierul din deviz">'+icon('search');
-      look.firstChild.src=displayUrl;look.onclick=showLarge;body.append(look);
+      look.firstChild.src=displayUrl;look.onclick=showLarge;
+      const wrap=document.createElement('div');wrap.className='dv-look-wrap dv-stage';
+      wrap.innerHTML=pager();wrap.prepend(look);body.append(wrap);
+      bindCarousel(wrap,look);updatePagers();
     }
   }
   const furniturePaths={
@@ -1115,7 +1127,7 @@
   }
   async function copyReferences(source,id){
     try{
-      await mediaStore(source,['photo','view','models','card'],data=>data,id);
+      await mediaStore(source,[...frameKeys,'models'],data=>data,id);
       await showReference(id);
     }catch(err){
       if(doc?.id===id)reportMedia(Error('Fotografia sau modelul nu au putut fi copiate. Verifică devizul inițial.'));
@@ -1145,16 +1157,83 @@
     }catch{throw Error('Nu am putut citi imaginea. Încearcă un fișier JPG, PNG sau WebP.');}
     finally{canvas.width=canvas.height=1;URL.revokeObjectURL(url);}
   }
+  // One transaction keeps the original photo, 3D views, gallery and cover consistent.
+  const frameKeys=['gallery','photo','view','card'];
+  let album=null;
+  function framesFrom({gallery,photo,view,card}){
+    const frames=gallery??[photo&&{...photo,id:'photo'},view&&{...view,id:'view',capture:true}].filter(Boolean);
+    const wanted=card?.active||(card?.preferModel?'view':'photo');
+    const active=frames.find(f=>f.id===wanted)||frames[0];
+    return {frames,active,revision:card?.revision,card};
+  }
+  function framePatch(frames,active,card){
+    const frame=frames.find(f=>f.id===active?.id)||frames[0];
+    return {gallery:frames.length?frames:null,photo:null,view:null,
+      card:{count:card?.count||0,ids:card?.ids||[],revision:freshId(),active:frame?.id,thumb:frame?.thumb}};
+  }
+  function appendFrames(id,added,{isNew=false,replaceId,auto=false,modelId}={}){
+    return mediaStore(id,frameKeys,data=>{
+      if(!isNew&&!localStorage.getItem(key+id))throw Error('Devizul a fost șters.');
+      const {frames,active,card}=framesFrom(data);
+      if(modelId&&!card?.ids?.includes(modelId))throw Error('Modelul nu mai este în deviz.');
+      if(auto&&frames.some(f=>f.modelId===modelId))return;
+      if(replaceId){
+        const index=frames.findIndex(f=>f.id===replaceId);
+        if(index<0)throw Error('Imaginea a fost deja schimbată. Redeschide devizul.');
+        frames.splice(index,1,...added);
+      }else{
+        // Promote a matching automatic preview instead of showing it twice.
+        const preview=modelId&&!auto?frames.findIndex(f=>f.auto&&f.modelId===modelId&&f.thumb===added[0].thumb):-1;
+        if(preview>=0)frames.splice(preview,1,...added);
+        else frames.push(...added);
+      }
+      return framePatch(frames,auto&&active?active:added[0],card);
+    });
+  }
+  function pager(){
+    return '<div class="dv-pager" hidden><button type="button" data-step="-1" aria-label="Imaginea anterioară">'+
+      glyph('M15 5l-7 7 7 7')+'</button><span aria-live="polite"></span>'+
+      '<button type="button" data-step="1" aria-label="Imaginea următoare">'+glyph('M9 5l7 7-7 7')+'</button></div>';
+  }
+  function updatePagers(){
+    const total=album?.frames.length||0;
+    for(const bar of panel.querySelectorAll('.dv-pager')){
+      bar.hidden=total<2;
+      bar.querySelector('span').textContent=total>1?(album.frames.indexOf(album.active)+1)+' / '+total:'';
+    }
+  }
   function releaseReference(){
     mediaRevision++;
     if(displayUrl)URL.revokeObjectURL(displayUrl);
-    displayUrl='';get('photo').removeAttribute('src');get('photo').hidden=true;
-    get('body').querySelector('.dv-look')?.remove();
+    displayUrl='';album=null;get('photo').removeAttribute('src');get('photo').hidden=true;
+    get('body').querySelector('.dv-look-wrap')?.remove();
     get('reference').disabled=true;get('placeholder').hidden=false;
-    get('switchRef').hidden=get('removePhoto').hidden=true;
+    get('replace').hidden=get('removePhoto').hidden=true;
     get('mediaStatus').hidden=true;
     get('modelsLabel').textContent='Model 3D';
-    get('imageLabel').textContent='Imagine';
+    updatePagers();
+  }
+  function paintFrame(direction=0){
+    const old=displayUrl,active=album?.active;
+    displayUrl=active?URL.createObjectURL(active.blob):'';
+    const photo=get('photo');
+    if(active)photo.src=displayUrl;else photo.removeAttribute('src');
+    photo.hidden=get('reference').disabled=get('replace').hidden=get('removePhoto').hidden=!active;
+    get('placeholder').hidden=!!active;
+    const modal=get('large');
+    if(modal.open){
+      if(!active)modal.close();
+      else resetZoom(modal.querySelector('img'));
+    }
+    const look=get('body').querySelector('.dv-look img');
+    if(look&&active)look.src=displayUrl;
+    else if(get('dialog').open)refreshEditorReference();
+    updatePagers();
+    if(old)URL.revokeObjectURL(old);
+    if(direction&&active&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+      const visible=modal.open?modal.querySelector('img'):get('dialog').open?look:photo;
+      visible?.animate?.([{transform:'translateX('+direction*12+'px)',opacity:.68},{transform:'translateX(0)',opacity:1}],{duration:160,easing:'ease-out'});
+    }
   }
   async function showReference(id){
     if(inGallery||doc?.id!==id){
@@ -1165,36 +1244,72 @@
     }
     const token=++mediaRevision;
     try{
-      const {photo,view,card}=await mediaStore(id,['photo','view','card']);
+      const data=await mediaStore(id,frameKeys);
       if(token!==mediaRevision||doc?.id!==id)return;
-      const isModel=!!view&&(!photo||card?.preferModel);
-      const shown=isModel?view:photo;
-      releaseReference();
-      get('modelsLabel').textContent=card?.count?'Modele 3D · '+card.count:'Model 3D';
-      get('imageLabel').textContent=photo?'Schimbă poza':'Imagine';
-      get('removePhoto').hidden=!photo;
-      get('switchRef').hidden=!photo||!view;
-      get('switchRef').textContent=isModel?'Vezi fotografia':'Vezi captura 3D';
-      if(!shown){if(get('dialog').open)refreshEditorReference();return;}
-      displayUrl=URL.createObjectURL(shown.blob);
-      get('photo').src=displayUrl;get('photo').hidden=false;
-      get('reference').disabled=false;get('placeholder').hidden=true;
-      if(get('dialog').open)refreshEditorReference();
+      album={id,...framesFrom(data)};
+      get('mediaStatus').hidden=true;
+      get('modelsLabel').textContent=data.card?.count?'Modele 3D · '+data.card.count:'Model 3D';
+      paintFrame();
     }catch(err){if(token===mediaRevision)reportMedia(err);}
   }
-  function makeCard(photo,view,count,preferModel,ids=[]){
-    return {count,ids,preferModel,thumb:((preferModel&&view)||photo||view)?.thumb};
+  function stepFrame(delta){
+    const state=album;
+    if(!state||state.frames.length<2||state.id!==doc?.id||savingPhoto)return;
+    const {id,frames,revision}=state;
+    const next=frames[(frames.indexOf(state.active)+delta+frames.length)%frames.length];
+    state.active=next;paintFrame(delta);
+    mediaStore(id,['card'],({card})=>{
+      if(!localStorage.getItem(key+id))return;
+      if(card?.revision!==revision)throw Error('Galeria s-a schimbat în altă fereastră. Redeschide devizul.');
+      return {card:{...card,active:next.id,thumb:next.thumb}};
+    }).catch(err=>{if(state===album)reportMedia(err);});
   }
-  async function setPhoto(id,file){
-    const photo=file?await picture(file):null;
-    if(!localStorage.getItem(key+id))return;
-    await mediaStore(id,['view','card'],({view,card})=>({photo,card:makeCard(photo,view,card?.count||0,!photo,card?.ids)}));
-    await showReference(id);
+  function bindCarousel(root,image){
+    const bar=root.querySelector('.dv-pager');
+    bar.onclick=e=>{
+      const btn=e.target.closest('button[data-step]');
+      if(btn)stepFrame(Number(btn.dataset.step));
+    };
+    root.addEventListener('keydown',e=>{
+      if(bar.hidden||e.altKey||e.ctrlKey||!['ArrowLeft','ArrowRight'].includes(e.key))return;
+      if(root===get('large')&&parseInt(image.style.width)>100)return;
+      e.preventDefault();stepFrame(e.key==='ArrowRight'?1:-1);
+    });
+    let gesture=null,suppress=0;
+    image.ondragstart=e=>e.preventDefault();
+    image.addEventListener('pointerdown',e=>{
+      gesture=null;suppress=0;
+      if(!e.isPrimary||e.button!==0||bar.hidden||parseInt(image.style.width)>100)return;
+      gesture={id:e.pointerId,x:e.clientX,y:e.clientY};
+      image.setPointerCapture?.(e.pointerId);
+    });
+    image.addEventListener('pointercancel',()=>{gesture=null;});
+    image.addEventListener('pointerup',e=>{
+      if(gesture?.id!==e.pointerId)return;
+      const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y;
+      gesture=null;
+      const tap=Math.hypot(dx,dy)<=9;
+      if(!tap)suppress=performance.now()+500;
+      if(tap&&e.pointerType==='touch'&&image.tagName==='BUTTON'){
+        suppress=performance.now()+500;
+        e.preventDefault();showLarge();
+      }
+      if(Math.abs(dx)>=32&&Math.abs(dx)>Math.abs(dy)*1.3)stepFrame(dx<0?1:-1);
+    });
+    image.addEventListener('click',e=>{
+      if(e.detail&&performance.now()<suppress){e.preventDefault();e.stopImmediatePropagation();}
+    },true);
   }
+  function resetZoom(img){
+    img.src=displayUrl;img.style.width=img.style.height='100%';
+    img.style.touchAction='pan-y pinch-zoom';
+    img.parentElement.scrollTop=img.parentElement.scrollLeft=0;
+  }
+
   function showLarge(){
     if(!displayUrl)return;
     const modal=get('large'),img=modal.querySelector('img');
-    img.src=displayUrl;img.style.width=img.style.height='100%';
+    resetZoom(img);
     modal.showModal();
     const box=img.parentElement;
     box.scrollTop=box.scrollLeft=0;
@@ -1202,9 +1317,11 @@
     modal.onclick=e=>{
       const b=e.target.closest('button');
       if(!b)return;
+      if(b.dataset.step)return;
       if(!b.dataset.zoom)return modal.close();
       const old=parseInt(img.style.width),next=Math.min(400,Math.max(100,old+Number(b.dataset.zoom)));
       img.style.width=img.style.height=next+'%';
+      img.style.touchAction=next===100?'pan-y pinch-zoom':'auto';
       box.scrollLeft=(box.scrollLeft+box.clientWidth/2)*next/old-box.clientWidth/2;
       box.scrollTop=(box.scrollTop+box.clientHeight/2)*next/old-box.clientHeight/2;
     };
@@ -1220,21 +1337,19 @@
       let ids=models.map(m=>m.id);
       async function snapshot({blob,model},auto){
         if(!ids.includes(model.id))return;
-        const view={...await picture(blob),modelId:model.id};
-        await mediaStore(id,['card','photo','view'],({photo,card,view:existing})=>{
-          if(!ids.includes(model.id)||!card?.count||auto&&existing||!localStorage.getItem(key+id))return;
-          return {view,card:makeCard(photo,view,card.count,!auto||!photo,card.ids)};
-        });
+        const view={...await picture(blob),id:freshId(),modelId:model.id,auto:!!auto,capture:true};
+        await appendFrames(id,[view],{auto,modelId:model.id});
         await showReference(id);
       }
       viewer.openModels({models,initialFile,estimate:true,needPreview:!card?.thumb||!card?.count,
         onCapture:snapshot,
         onChange:async next=>{
           const nextIds=next.map(m=>m.id);
-          await mediaStore(id,['card','photo','view'],({photo,view,card})=>{
+          await mediaStore(id,frameKeys,data=>{
+            const {frames,active,card}=framesFrom(data);
             if(!localStorage.getItem(key+id)||JSON.stringify(card?.ids||[])!==JSON.stringify(ids))throw Error('Devizul s-a modificat în altă fereastră. Redeschide-l.');
-            const kept=nextIds.includes(view?.modelId)?view:null;
-            return {models:next,view:kept,card:{...makeCard(photo,kept,next.length,card?.preferModel),ids:nextIds}};
+            const kept=frames.filter(f=>!f.auto||nextIds.includes(f.modelId));
+            return {models:next,...framePatch(kept,active,{count:next.length,ids:nextIds})};
           });
           ids=nextIds;await showReference(id);
         }
@@ -1242,39 +1357,62 @@
     }catch(err){if(doc?.id===id)reportMedia(err);}
     finally{button.disabled=false;}
   }
-  async function attach(file){
-    if(!file)return;
+  async function attach(files,replaceId){
+    if(!files.length||savingPhoto)return;
     const id=doc.id;
-    if(/\.(skp|glb)$/i.test(file.name))return open3d(id,file);
+    if(files.length===1&&/\.(skp|glb)$/i.test(files[0].name))return open3d(id,files[0]);
     savingPhoto=true;totals();
-    get('upload').disabled=true;
+    for(const k of ['upload','replace','removePhoto','models','list','delete','manageLinks'])get(k).disabled=true;
     get('upload').setAttribute('aria-busy','true');
-    get('removePhoto').disabled=true;
-    get('imageLabel').textContent='Se încarcă…';
-    try{await setPhoto(id,file);}catch(err){if(doc?.id===id)reportMedia(err);}
+    try{
+      const added=[];
+      // Decode only one full-resolution source at a time on tablets.
+      for(const file of files){
+        get('imageLabel').textContent=files.length===1?'Se încarcă…':(added.length+1)+' / '+files.length;
+        added.push({id:freshId(),...await picture(file)});
+      }
+      await appendFrames(id,added,{replaceId});
+      await showReference(id);
+    }catch(err){if(doc?.id===id)reportMedia(err);}
     finally{
       savingPhoto=false;if(doc&&!inGallery)totals();
-      get('upload').disabled=get('removePhoto').disabled=false;
+      for(const k of ['upload','replace','removePhoto','models','list','delete','manageLinks'])get(k).disabled=false;
       get('upload').removeAttribute('aria-busy');
-      get('imageLabel').textContent=get('removePhoto').hidden?'Imagine':'Schimbă poza';
+      get('imageLabel').textContent='Adaugă imagini';
     }
   }
   function bindMedia(){
     get('upload').onclick=()=>get('imageFile').click();
-    get('imageFile').onchange=e=>{const file=e.target.files[0];e.target.value='';attach(file);};
+    get('imageFile').onchange=e=>{const files=Array.from(e.target.files);e.target.value='';attach(files);};
+    get('replace').onclick=()=>{
+      const target=album?.active?.id;
+      if(!target)return;
+      const input=get('replacement');
+      input.onchange=()=>{const files=Array.from(input.files);input.value='';attach(files,target);};
+      input.click();
+    };
     get('models').onclick=()=>open3d(doc.id);
     get('reference').onclick=showLarge;
-    get('switchRef').onclick=async()=>{
-      const id=doc.id;
+    bindCarousel(get('stage'),get('reference'));
+    bindCarousel(get('large'),get('large').querySelector('img'));
+    get('removePhoto').onclick=async()=>{
+      const state=album;
+      if(!state?.active||!confirm('Elimini doar imaginea afișată din deviz?'))return;
+      const {id,active}=state;
       try{
-        await mediaStore(id,['photo','view','card'],({photo,view,card})=>({card:makeCard(photo,view,card.count,!card.preferModel,card.ids)}));
+        await mediaStore(id,frameKeys,data=>{
+          if(!localStorage.getItem(key+id))return;
+          const {frames,card}=framesFrom(data);
+          const i=frames.findIndex(f=>f.id===active.id);
+          if(i<0)return;
+          frames.splice(i,1);
+          return framePatch(frames,frames[Math.min(i,frames.length-1)],card);
+        });
         await showReference(id);
-      }catch(err){reportMedia(err);}
-    };
-    get('removePhoto').onclick=()=>{
-      if(confirm('Elimini fotografia din acest deviz?'))setPhoto(doc.id,null).catch(reportMedia);
+      }catch(err){if(doc?.id===id)reportMedia(err);}
     };
   }
+
 
   // Project snapshots are an independent photograph. A linked model and its view stay intact.
   window.atelierEstimateCapture=({blob,model})=>new Promise(resolve=>{
@@ -1314,19 +1452,11 @@
       if(!target){status.textContent='Devizul nu mai există. Reia captura.';return;}
       saving=true;dlg.inert=true;status.textContent='Se salvează…';
       try{
-        const {photo:old}=await mediaStore(target.id,['photo']);
-        if(old&&!confirm('Înlocuiești fotografia din „'+displayName(target)+'” cu această captură?')){
-          status.textContent='Fotografia a rămas neschimbată.';return;
-        }
-        const photo=await picture(blob);
-        await mediaStore(target.id,['photo','card','view'],({photo:actual,view,card})=>{
-          if(!isNew&&!localStorage.getItem(key+target.id))throw Error('Devizul a fost șters.');
-          if(actual?.thumb!==old?.thumb)throw Error('Fotografia a fost schimbată între timp. Reîncearcă.');
-          return {photo,card:makeCard(photo,view,card?.count||0,false,card?.ids)};
-        });
+        const photo={...await picture(blob),id:freshId(),capture:true};
+        await appendFrames(target.id,[photo],{isNew});
         if(isNew){
           try{target.updated=Date.now();localStorage.setItem(key+target.id,JSON.stringify(target));}
-          catch(error){await mediaStore(target.id,[],()=>({photo:null,card:null}));throw error;}
+          catch(error){await mediaStore(target.id,[],()=>({gallery:null,card:null}));throw error;}
         }
         if(initialized)await showReference(target.id);
         answer={saved:displayName(target)};dlg.close();
@@ -1336,6 +1466,130 @@
     document.body.append(dlg);dlg.showModal();
   });
 
+  // Links are local references. The editors own all project and note content.
+  let resumeId=null,linkRevision=0;
+  const typeNames={project:'Proiect',note:'Notiță'};
+  const linkIcon=type=>type==='project'?icon('library'):glyph('M5 3h10l4 4v14H5zM14 3v5h5M8 12h8M8 16h6');
+  const linkKey=r=>r.type+':'+r.id;
+  const linkedItems=()=>Array.isArray(doc?.links)?doc.links:[];
+  async function linkChoices(type){
+    const projects=type==='project';
+    if(!projects)await window.atelierNotes.ready;
+    const records=projects?await window.atelierProjectSummaries():await window.atelierNotes.manager.store.summaries();
+    return records.filter(r=>r.id&&(projects||!r.modelSticky)).map(r=>({
+      type,id:r.id,title:String((projects?r.name:r.title)||typeNames[type]),updated:r.updatedAt||r.createdAt
+    })).sort((a,b)=>(Date.parse(b.updated)||0)-(Date.parse(a.updated)||0)||a.title.localeCompare(b.title,'ro'));
+  }
+  function linkMessage(message=''){
+    get('linkError').hidden=!message;
+    get('linkError').textContent=message;
+  }
+  function saveLinks(items){
+    doc.links=items.map(({type,id,title})=>({type,id,title}));
+    const ok=save();
+    drawLinks();
+    if(!ok)linkMessage('Legăturile nu au fost salvate. Păstrează devizul deschis.');
+    return ok;
+  }
+  function drawLinks(refresh=false){
+    const revision=++linkRevision,links=linkedItems(),list=get('linked');
+    linkMessage();
+    list.replaceChildren();
+    for(const entry of links){
+      const row=document.createElement('div');
+      row.innerHTML='<button data-go="'+escape(entry.type)+'">'+linkIcon(entry.type)+
+        '<span><small>'+escape(typeNames[entry.type])+'</small><b></b></span>'+icon('link')+
+        '</button><button data-unlink aria-label="Desprinde din deviz" title="Desprinde din deviz">'+icon('close')+'</button>';
+      const label=row.querySelector('b');
+      label.textContent=label.title=entry.title;
+      row.firstChild.onclick=()=>openLink(entry);
+      row.lastChild.onclick=()=>{
+        if(confirm('Desprinzi „'+label.textContent+'” din deviz? Documentul rămâne în aplicație.'))
+          saveLinks(linkedItems().filter(r=>linkKey(r)!==linkKey(entry)));
+      };
+      list.append(row);
+    }
+    if(!refresh)return;
+    for(const type of new Set(links.map(r=>r.type))){
+      linkChoices(type).then(options=>{
+        if(revision!==linkRevision||inGallery)return;
+        const names=new Map(options.map(r=>[r.id,r.title]));
+        links.forEach((entry,i)=>{
+          if(type!==entry.type)return;
+          const row=list.children[i],label=row.querySelector('b');
+          if(names.has(entry.id)){
+            label.textContent=label.title=names.get(entry.id);
+          }else row.querySelector('small').textContent=typeNames[type]+' · Indisponibil local';
+        });
+      }).catch(()=>{}); // Keep saved titles if this library is still loading.
+    }
+  }
+  async function openLink(entry){
+    if(savingPhoto||panel.inert)return;
+    if(get('status').classList.contains('warn')&&!save())return;
+    panel.inert=true;linkMessage();
+    try{
+      const project=entry.type==='project';
+      const opened=project?await window.atelierOpenProjectById(entry.id):await window.atelierNotes.manager.openById(entry.id);
+      if(!opened){linkMessage('Documentul nu este disponibil pe acest dispozitiv. Verifică sincronizarea.');return;}
+      resumeId=doc.id;
+      if(project){
+        document.querySelector('#projectManagerView>.project-manager-content').hidden=false;
+        byId('workspaceProjectsNav').setAttribute('aria-current','page');
+      }
+      releaseReference();inGallery=true;panel.hidden=true;nav.removeAttribute('aria-current');
+    }catch{linkMessage('Nu am putut deschide documentul. Încearcă din nou.');}
+    finally{panel.inert=false;}
+  }
+  function chooseLinks(){
+    const chosen=new Map(linkedItems().map(r=>[linkKey(r),r]));
+    openDialog('Proiecte și notițe','<div class="dv-link-picker">'+
+      '<div class="dv-tabs"><button data-kind="project">'+linkIcon('project')+'Proiecte</button>'+
+      '<button data-kind="note">'+linkIcon('note')+'Notițe</button></div>'+
+      '<label class="dv-lookup">'+icon('search')+'<input type="search" placeholder="Caută după nume" aria-label="Caută după nume"></label>'+
+      '<div class="dv-options"></div><div class="dv-apply"><span></span><button class="dv-primary">Salvează</button></div></div>');
+    const host=get('body').firstChild,search=host.querySelector('input'),options=host.querySelector('.dv-options');
+    const count=()=>host.querySelector('.dv-apply span').textContent=chosen.size===1?'1 document selectat':chosen.size+' documente selectate';
+    let rows=[],revision=0;
+    const cache={};
+    function draw(){
+      const query=normalize(search.value.trim());
+      options.replaceChildren();
+      for(const row of rows){
+        if(!normalize(row.title).includes(query))continue;
+        const key=linkKey(row),item=document.createElement('label');
+        item.innerHTML='<input type="checkbox"><span><b></b><small></small></span>';
+        const box=item.firstChild;
+        box.checked=chosen.has(key);
+        item.querySelector('b').textContent=row.title;
+        item.querySelector('small').textContent=Date.parse(row.updated)?new Date(row.updated).toLocaleDateString('ro-RO'):'';
+        box.onchange=()=>{if(box.checked)chosen.set(key,row);else chosen.delete(key);count();};
+        options.append(item);
+      }
+      if(!options.children.length)options.textContent=query?'Niciun rezultat.':'Nu există încă documente în această secțiune.';
+      options.scrollTop=0;
+    }
+    async function tab(type){
+      const token=++revision;
+      for(const b of host.querySelectorAll('[data-kind]'))b.setAttribute('aria-pressed',String(b.dataset.kind===type));
+      options.textContent='Se încarcă…';search.value='';search.disabled=true;
+      try{
+        const items=cache[type]??=await linkChoices(type);
+        if(token!==revision||!host.isConnected)return;
+        rows=items;search.disabled=false;
+        for(const row of rows)if(chosen.has(linkKey(row)))chosen.set(linkKey(row),row);
+        draw();
+      }catch{if(token===revision)options.textContent='Nu am putut citi lista. Încearcă din nou.';}
+    }
+    for(const b of host.querySelectorAll('[data-kind]'))b.onclick=()=>tab(b.dataset.kind);
+    search.oninput=draw;count();tab('project');
+    host.querySelector('.dv-apply button').onclick=()=>{
+      if(saveLinks([...chosen.values()]))get('dialog').close();
+      else host.querySelector('.dv-apply span').textContent='Salvarea a eșuat';
+    };
+  }
+
+
   function enterEstimate(){
     inGallery=false;
     get('saved').replaceChildren();
@@ -1343,6 +1597,7 @@
     releaseReference();
     chooseItem();
     render();
+    drawLinks(true);
     showReference(doc.id);
     panel.scrollIntoView({block:'start'});
     getRate();
@@ -1416,7 +1671,7 @@
       <div data-dv="preview" aria-live="polite"></div>
       <div class="dv-link-file">
         <label for="dv-attach">${glyph(imagePath)}<span data-dv="fileLabel">Imagine sau model 3D</span><small>Opțional</small></label>
-        <input id="dv-attach" data-dv="attachment" type="file" accept="image/*,.skp,.glb">
+        <input id="dv-attach" data-dv="attachment" type="file" multiple accept="image/*,.skp,.glb">
         <button type="button" data-dv="clearFile" hidden aria-label="Renunță la fișier">${icon('close')}</button>
       </div>
       <div class="dv-create-footer"><button type="button" data-dv="cancel">Renunță</button>
@@ -1433,7 +1688,7 @@
     form.onchange=update;
     const attachment=get('attachment');
     attachment.onchange=()=>{
-      get('fileLabel').textContent=attachment.files[0]?.name||'Imagine sau model 3D';
+      get('fileLabel').textContent=attachment.files.length>1?attachment.files.length+' imagini':attachment.files[0]?.name||'Imagine sau model 3D';
       get('clearFile').hidden=!attachment.files.length;
     };
     get('clearFile').onclick=()=>{attachment.value='';attachment.onchange();};
@@ -1441,12 +1696,15 @@
     form.onsubmit=e=>{
       e.preventDefault();
       if(!name.value.trim()||!room())return;
-      const file=attachment.files[0];
+      const files=Array.from(attachment.files);
+      if(files.length>1&&files.some(f=>/\.(skp|glb)$/i.test(f.name))){
+        alert('Alege mai multe imagini sau un singur model 3D. Poți adăuga și alte fișiere după creare.');return;
+      }
       get('find').value='';doc=create(room(),name.value);saved=null;
       const ok=save();
       get('dialog').close();enterEstimate();
-      if(ok&&file)attach(file);
-      if(!ok&&file)reportMedia(Error('Devizul nu este salvat. Încearcă din nou după eliberarea spațiului.'));
+      if(ok&&files.length)attach(files);
+      if(!ok&&files.length)reportMedia(Error('Devizul nu este salvat. Încearcă din nou după eliberarea spațiului.'));
 
     };
     name.focus({preventScroll:true});
@@ -1842,8 +2100,7 @@
   }
 
   async function referenceImage(id){
-    const {photo,view,card}=await mediaStore(id,['photo','view','card']);
-    const shown=view&&(!photo||card?.preferModel)?view:photo;
+    const shown=album?.id===id?album.active:framesFrom(await mediaStore(id,frameKeys)).active;
     if(!shown)return null;
     const url=URL.createObjectURL(shown.blob);
     try{
@@ -1987,6 +2244,14 @@
     window.atelierNotes?.manager?.suspendPreviews?.(true);
     window.dispatchEvent(new CustomEvent('atelier-notes-inactive'));
     if(!initialized){mount();initialized=true;}
+    if(resumeId){
+      const previous=loadList().find(record=>record.item.id===resumeId);
+      resumeId=null;
+      if(previous){
+        select(previous);get('status').textContent='Salvat pe acest dispozitiv';
+        enterEstimate();return;
+      }
+    }
     library();
   });
   for(const n of [...otherNavs,...['backToProjects','pmNewProject','pmImportProject'].map(byId)])n?.addEventListener('click',()=>{

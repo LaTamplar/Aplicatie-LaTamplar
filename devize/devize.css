@@ -394,9 +394,6 @@
 @container deviz (min-width:461px) and (max-width:759px){
  #workspaceEstimates [data-dv=side]:has([data-dv=photo]:not([hidden])){position:sticky;top:max(6px,env(safe-area-inset-top))}
  #workspaceEstimates [data-dv=reference]{max-height:22dvh}
- #workspaceEstimates [data-dv=switchRef]{grid-column:2}
- #workspaceEstimates .dv-file-controls:has(+[data-dv=switchRef]:not([hidden])){align-content:end}
- #workspaceEstimates [data-dv=reference]:has(~[data-dv=switchRef]:not([hidden])){grid-row:1/3}
  #workspaceEstimates :is(.dv-costs button,.dv-costs input,.dv-costs summary){scroll-margin-top:calc(22dvh + 36px)}
 }
 @container deviz (max-width:460px){
@@ -536,3 +533,85 @@
   #workspaceEstimates .dv-numeric{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
   #workspaceEstimates .dv-numeric>.dv-field:last-child{grid-column:1/-1}
 }
+/* Devize · variante foto, capturi și documente asociate */
+#workspaceEstimates .dv-stage{min-width:0;position:relative;align-self:center}
+#workspaceEstimates .dv-stage>button{display:flex;touch-action:pan-y pinch-zoom;user-select:none;-webkit-touch-callout:none}
+#workspaceEstimates .dv-stage img{pointer-events:none}
+#workspaceEstimates .dv-stage .dv-pager{
+  width:max-content;margin:6px auto 0;
+  background:#163753ec;color:white;box-shadow:0 2px 6px #0f2c401a
+}
+#workspaceEstimates .dv-pager{
+  display:flex;align-items:center;justify-content:center;flex:none;
+  min-height:40px;border-radius:13px;font:650 13px var(--at-ui);font-variant-numeric:tabular-nums;
+}
+#workspaceEstimates .dv-pager button{
+  width:44px;min-width:40px;min-height:44px;padding:0;border:none;color:white;background:transparent;
+}
+#workspaceEstimates .dv-pager button:hover{background:#ffffff20}
+#workspaceEstimates .dv-pager span{text-align:center;min-width:41px;white-space:nowrap}
+#workspaceEstimates [data-dv=large] .dv-pager{margin-right:auto;background:#254765;color:white}
+#workspaceEstimates [data-dv=large] header{flex-wrap:wrap}
+#workspaceEstimates [data-dv=large][open]{display:flex;flex-direction:column}
+#workspaceEstimates [data-dv=large]>div{flex:1;min-height:0}
+#workspaceEstimates .dv-beside .dv-look-wrap{position:sticky;top:10px;align-self:start;margin-top:14px}
+#workspaceEstimates .dv-beside .dv-look-wrap button.dv-look{position:relative;top:auto;margin:0}
+#workspaceEstimates [data-dv=side]{container:dvside / inline-size}
+#workspaceEstimates .dv-file-controls{align-items:center}
+#workspaceEstimates .dv-frame-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:8px}
+#workspaceEstimates .dv-frame-actions:has([data-dv=replace][hidden]){display:none}
+#workspaceEstimates .dv-frame-actions .dv-pager{margin:0 auto 0 0}
+#workspaceEstimates .dv-frame-actions>button{flex:none;padding:0 9px;width:44px;background:#f6faff}
+#workspaceEstimates .dv-frame-actions [data-dv=removePhoto]{color:#a84949}
+#workspaceEstimates .dv-frame-actions:has(.dv-pager[hidden])>button{flex:1}
+#workspaceEstimates .dv-frame-actions:has(.dv-pager[hidden]) [data-dv=replace]::after{content:"Înlocuiește"}
+#workspaceEstimates .dv-frame-actions:has(.dv-pager[hidden]) [data-dv=removePhoto]::after{content:"Elimină"}
+#workspaceEstimates .dv-links{grid-column:1/-1;min-width:0;padding-top:7px;border-top:1px solid #e4ecf4}
+#workspaceEstimates [data-dv=manageLinks]{width:100%;border:none;box-shadow:none;padding:0 8px;justify-content:flex-start;background:transparent}
+#workspaceEstimates [data-dv=manageLinks]:hover{background:#eff6fc}
+#workspaceEstimates [data-dv=manageLinks] svg:last-child{margin-left:auto}
+#workspaceEstimates [data-dv=linked]{max-height:min(22dvh,200px);overflow-y:auto;overscroll-behavior:contain}
+#workspaceEstimates [data-dv=linked]>div{display:flex;align-items:center;margin-top:4px;background:#f2f7fc;border-radius:12px}
+#workspaceEstimates [data-dv=linked] button{border:0;box-shadow:none;background:none;min-height:48px}
+#workspaceEstimates [data-dv=linked] button:hover{background:#e2eef9}
+#workspaceEstimates [data-go]{flex:1;text-align:left;justify-content:flex-start;line-height:1.35;padding:6px 10px}
+#workspaceEstimates [data-go] span{min-width:0}
+#workspaceEstimates [data-go] b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#workspaceEstimates [data-go] svg:last-child{margin-left:auto;width:15px}
+#workspaceEstimates [data-unlink]{color:#57718c;flex:0 0 44px}
+#workspaceEstimates [data-dv=linkError]{color:#9e4b13;font-size:13px;line-height:1.45}
+#workspaceEstimates .dv-link-picker{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:14px}
+#workspaceEstimates .dv-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px;background:#eff5fa;border-radius:14px}
+#workspaceEstimates .dv-tabs button{border-color:transparent;background:none;box-shadow:none}
+#workspaceEstimates .dv-tabs [aria-pressed=true]{background:#295984;color:white;box-shadow:0 2px 5px #1f406626}
+#workspaceEstimates .dv-options{max-height:38dvh;overflow-y:auto;min-height:88px;overscroll-behavior:contain;color:#5a738a;font-size:14px}
+#workspaceEstimates .dv-options label{display:flex;align-items:center;cursor:pointer;padding:10px;gap:12px;border-radius:10px;min-height:52px;color:#213e5c;overflow-wrap:anywhere}
+#workspaceEstimates .dv-options input{width:20px;min-height:20px;height:20px;accent-color:#295984;flex:none}
+#workspaceEstimates .dv-options label:hover,#workspaceEstimates .dv-options label:has(:checked){background:#eff6fc}
+#workspaceEstimates .dv-options small{margin-top:3px}
+#workspaceEstimates .dv-apply{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:#516c84;border-top:1px solid #dfebf5;padding-top:12px}
+@container dvside (max-width:342px){
+  #workspaceEstimates .dv-file-controls{display:grid;grid-template-columns:1fr 1fr}
+  #workspaceEstimates .dv-file-controls button{width:auto;font-size:12px}
+}
+@container deviz (min-width:760px){
+  #workspaceEstimates [data-dv=stage] [data-dv=reference]{max-height:48dvh}
+}
+@container deviz (min-width:461px) and (max-width:759px){
+  #workspaceEstimates [data-dv=work] [data-dv=side]{grid-template-columns:minmax(245px,1.35fr) minmax(150px,1fr)}
+  #workspaceEstimates .dv-file-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;margin-top:6px}
+  #workspaceEstimates .dv-file-controls :is([data-dv=upload],[data-dv=models]){grid-column:1/-1}
+  #workspaceEstimates [data-dv=side]:has([data-go]){position:relative;top:auto}
+  #workspaceEstimates [data-dv=linked]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:5px}
+}
+@container deviz (max-width:460px){
+  #workspaceEstimates [data-dv=stage]:has([data-dv=reference]:disabled){display:none}
+}
+@media(max-width:850px){
+  #workspaceEstimates .dv-beside .dv-look-wrap{grid-area:1/1;position:relative;top:0;margin-top:8px}
+}
+@media(max-width:440px){
+  #workspaceEstimates [data-dv=large] header{gap:4px}
+  #workspaceEstimates [data-dv=large] header>button{padding-inline:7px}
+}
+
