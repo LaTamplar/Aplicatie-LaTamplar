@@ -547,8 +547,7 @@
   function chooseItem(){
     const host=get('picker');
     const suggestions=templates[doc.type];
-    const priority=specs[suggestions[0]]?.[0]||'boards';
-    const groups=categories.filter(([id])=>id!=='extra').sort(([a],[b])=>Number(b===priority)-Number(a===priority));
+    const groups=categories.filter(([id])=>id!=='extra');
     const concise=['Picioare','Bară haine','Prinderi','Accesorii','Plintă','Profil','Debitare','Aplicare cant','Frezare / găurire','Transport','Montaj','Altele'];
     const choices=[...new Set([...suggestions,...Object.keys(guide)])].map(t=>{
       const key=t==='Nett Front'?'boards':t==='Altele'?'service':specs[t][0];
@@ -562,7 +561,7 @@
       list.innerHTML=groups.map(([id,label,path])=>{
         const matches=choices.filter(x=>x.key===id&&term.split(/\s+/).every(word=>x.terms.includes(word)));
         if(!matches.length)return '';
-        return '<details '+(term||id===priority?'open':'')+' data-choose-group="'+id+'"><summary>'+glyph(path)+(id==='service'?'Lucrări și alte poziții':label)+icon('arrow')+'</summary><div>'+
+        return '<details '+(term||id==='boards'?'open':'')+' data-choose-group="'+id+'"><summary>'+glyph(path)+(id==='service'?'Lucrări și alte poziții':label)+icon('arrow')+'</summary><div>'+
           matches.map(({t,name})=>'<button type="button" data-item="'+t+'"><span><b>'+name+'</b>'+(concise.includes(t)?'':'<small>'+guide[t]+'</small>')+'</span>'+icon('add')+'</button>').join('')+'</div></details>';
       }).join('')||'<p>Nu am găsit poziția. Încearcă alt termen.</p>';
       if(!term)for(const d of list.children)d.ontoggle=()=>{
