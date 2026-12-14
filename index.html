@@ -4812,7 +4812,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       const firebaseProjectBaseKey = id => 'firebase-project-base-v1:' + id;
       const deferredProjectConflicts = new Set();
       const projectVersion = 2;
-      const APP_VERSION = '1.41.0';
+      const APP_VERSION = '1.41.1';
       const projectMigrationMetaKey = 'project-migration-v1';
       const floatingToolbarStorageKey = 'fisa-atelier-fullscreen-palette-position';
       const fullscreenDockStorageKey = 'fisa-atelier-fullscreen-draw-position-v2';
@@ -8054,6 +8054,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
             }
             const icon = document.createElement('span');
             icon.className = 'project-menu-item-icon';
+            icon.dataset.glyph = item.action;
             icon.innerHTML = menuGlyph(item.icon);
             const label = document.createElement('span');
             label.className = 'project-menu-item-label';
@@ -13846,9 +13847,9 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
   </script>
 
 <script src="notes/pdf-lib.min.js"></script>
-<script src="notes/notes-editor.js?v=1.40.3"></script>
+<script src="notes/notes-editor.js?v=1.41.1"></script>
 <link rel="stylesheet" href="inventory/inventory.css?v=1.24.10">
-<script src="inventory/inventory.js?v=1.40.3"></script>
+<script src="inventory/inventory.js?v=1.41.1"></script>
 
 <style id="workspace-account-notes-layout-v1238">
   #workspaceNotes .workspace-notes-heading {
@@ -14931,9 +14932,9 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
   <link rel="stylesheet" href="./fullscreen-editor.css?v=1.29.20">
   <link rel="stylesheet" href="./atelier-ui.css?v=1.29.22">
   <link rel="stylesheet" href="./devize/devize.css?v=1.40.3">
-  <link rel="stylesheet" href="./atelier-theme.css?v=1.41.0">
+  <link rel="stylesheet" href="./atelier-theme.css?v=1.41.1">
   <script src="./devize/sync.js?v=1.40.5"></script>
-  <script src="./devize/devize.js?v=1.40.5"></script>
+  <script src="./devize/devize.js?v=1.41.1"></script>
 </body>
 </html>
 

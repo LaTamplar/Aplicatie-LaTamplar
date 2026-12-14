@@ -1,16 +1,16 @@
-/* Atelier | Forest & oak
+/* Atelier | Workshop palette
    A dedicated visual layer wins over the older per-screen !important rules
    without duplicating ID selectors. Layout and tool geometry stay with each module. */
 :root {
-  --lt-ink:#192f2c;
-  --lt-muted:#576d68;
-  --lt-pine:#104741;
-  --lt-deep:#103531;
+  --lt-ink:#1d293b;
+  --lt-muted:#576678;
+  --lt-pine:#2c4157;
+  --lt-deep:#18283d;
   --lt-teal:#07665a;
-  --lt-line:#dce4df;
-  --lt-rule:#c9d6d1;
-  --lt-soft:#f1f5f2;
-  --lt-bg:#f6f7f4;
+  --lt-line:#dfe4ea;
+  --lt-rule:#cdd5df;
+  --lt-soft:#f3f5f8;
+  --lt-bg:#f5f6f9;
   --lt-mint:#e1f2eb;
   --lt-mint-line:#a9d2c2;
   --lt-amber:#ffd799;
@@ -20,13 +20,28 @@
   --lt-radius:10px;
   --lt-panel:18px;
   --lt-font:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
-  --lt-shadow:0 1px 2px #153d3010,0 6px 18px -8px #18342c17;
+  --lt-shadow:0 1px 2px #16283f08,0 6px 18px -9px #16283f1a;
   --lt-float:0 16px 42px -10px #162c2852,0 3px 8px #162c280d;
   --lt-inset:inset 0 1px 2px #11383006;
-  --lt-control:0 1px 2px #1138300a;
+  --lt-control:0 1px 2px #15243b09;
   --lt-action:linear-gradient(165deg,#0b7766,#006155);
-  --lt-banner:linear-gradient(115deg,#113a36,#195950);
-  --lt-dark:linear-gradient(125deg,#183c39,#122f2d);
+  --lt-banner:linear-gradient(120deg,#1d304b,#284863);
+  --lt-dark:linear-gradient(120deg,#23354b,#172538);
+  --lt-ocean:#215ab7;
+  --lt-sky:#e7f0ff;
+  --lt-sky-line:#c8dafb;
+  --lt-ochre:#99500c;
+  --lt-honey:#fff0d6;
+  --lt-honey-line:#f2d5a5;
+  --lt-iris:#6540b2;
+  --lt-lilac:#f0ebff;
+  --lt-lilac-line:#dacdf7;
+  --lt-berry:#b43e54;
+  --lt-rose:#ffe9ed;
+  --lt-rose-line:#f6cbd3;
+  --lt-sea:#006d7b;
+  --lt-ice:#e0f5f8;
+  --lt-ice-line:#bee6ec;
   --lt-grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 280 260'%3E%3Cg fill='none' stroke='%23f8d7a3' stroke-opacity='.145' stroke-width='1'%3E%3Cpath d='M-10 15C35 91 108 -26 161 61S269 84 310 78M-10 30C39 112 108 -18 155 71S259 95 310 96M-10 45C43 131 103 -8 147 80S251 110 310 115M-10 60C48 150 98 4 139 89S242 125 310 132M-10 75C53 168 95 17 130 99S230 142 310 150M-10 90C56 188 92 34 122 109S220 159 310 170M-10 104C58 204 91 55 113 120S206 176 310 191M-10 117C56 216 85 77 103 131S175 192 310 215M-10 132C56 231 78 99 94 143S151 204 285 232M-10 147C53 241 71 123 85 154S130 211 240 235M-10 162C47 245 62 142 78 167S110 219 197 240M-10 178C37 241 51 164 69 182S88 222 166 248M-10 193C29 235 43 183 61 197S75 230 133 254'/%3E%3C/g%3E%3C/svg%3E");
   --at-ink:var(--lt-ink);
   --at-muted:var(--lt-muted);
@@ -649,4 +664,256 @@
     content:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 540 320'%3E%3Cpath fill='%23edf2eb' d='M0 0h540v320H0z'/%3E%3Ccircle cx='267' cy='155' r='118' fill='%23e3ebe1'/%3E%3Cg fill='none' stroke='%2356796e' stroke-width='3' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M113 242H427' stroke='%23b3c9bd'/%3E%3Cpath d='M141 139h254v83H141zM155 222v19m11-19v19m205-19v19m11-19v19' fill='%23fffcf5'/%3E%3Cpath d='M141 130h254v9H141z' fill='%23dfbd8c'/%3E%3Cpath d='M223 139v83m90-83v83m-90-41h90m-56-28h22m-22 40h22m-71-20v12m119-12v12'/%3E%3Cpath d='M183 129c-23-17-1-26-2-42h17c-2 17 20 25-2 42z' fill='%23dfbd8c'/%3E%3Cpath d='M189 86q2-24 22-29m-23 27q-3-15-16-18m16 13q-19 3-20-15 17-1 20 15zm8-10q19 1 21-15-15-1-21 15z' fill='%239fc5aa'/%3E%3Cpath d='M323 129v-11h44v11m-49-12v-10h43v10m-3-11v-9h-29v9'/%3E%3C/g%3E%3C/svg%3E")!important;
   }
 
+
+  /* Section and tool accents. Keys are independent of list order or filters.
+     High contrast inks on pale surfaces, light glyphs on dark navigation. */
+
+  :where(#workspaceProjectsNav, .project-manager-content, #editorView, .about-feature-card:first-child,
+    .sync-row:first-child, .manager-page-icon-projects, [data-choose-group=boards], [data-group=boards],
+    [data-furniture="Bucătărie"], [data-furniture="Birou"], [data-go=project], [data-kind=project],
+    [data-folder-icon=panels], [data-folder-icon=folder], [data-mode=select], [data-catalog-category=handles]) {
+    --tone:var(--lt-ocean);--tint:var(--lt-sky);--rim:var(--lt-sky-line);--lit:#98c7ff;
+    --wash:#87b9ff20;--paint:linear-gradient(158deg,#316ed0,#2157ae);
+  }
+  :where(#workspaceEstimatesNav,#workspaceEstimates,.sync-row:nth-child(2),[data-furniture="Altele"],
+    [data-folder-icon=furniture],.workspace-about-button) {
+    --tone:#076657;--tint:#dff5ec;--rim:#bce4d4;--lit:#82e6c1;
+    --wash:#65dcb51c;--paint:var(--lt-action);
+  }
+  :where(#workspaceNotesNav,#workspaceNotes,.an-editor,.an-dialog,.about-feature-card:nth-child(2),
+    .sync-row:nth-child(3),.manager-page-icon-notes,[data-choose-group=edges],[data-group=edges],
+    [data-furniture="Masă"],[data-furniture="Sufragerie"],[data-go=note],[data-kind=note],
+    [data-folder-icon=wood],[data-mode=pencil],[data-catalog-category=legs]) {
+    --tone:var(--lt-ochre);--tint:var(--lt-honey);--rim:var(--lt-honey-line);--lit:#ffd18b;
+    --wash:#eebd6920;--paint:linear-gradient(155deg,#a65912,#934306);
+  }
+  :where(#workspaceInventoryNav,#workspaceInventory,.inventory-dialog,.about-feature-card:nth-child(3),
+    .sync-row:nth-child(4),.manager-page-icon-inventory,[data-choose-group=hardware],[data-group=hardware],
+    [data-furniture="Dormitor"],[data-folder-icon=cabinet],[data-folder-icon=hardware],
+    .an-modes [data-mode=shape],.atelier-models,.dv-send-capture) {
+    --tone:var(--lt-iris);--tint:var(--lt-lilac);--rim:var(--lt-lilac-line);--lit:#cdb7ff;
+    --wash:#be99ff22;--paint:linear-gradient(155deg,#7954c9,#5d39a9);
+  }
+  :where(#workspaceHandlesNav,#workspaceHandles,[data-choose-group=service],[data-group=service],[data-group=extra],
+    [data-folder-icon=tools],[data-furniture="Comodă"],[data-mode=text]) {
+    --tone:var(--lt-berry);--tint:var(--lt-rose);--rim:var(--lt-rose-line);--lit:#ffa9b7;
+    --wash:#fc91a320;--paint:linear-gradient(155deg,#c44b61,#9f324a);
+  }
+  :where([data-folder-icon=finish],[data-furniture="Dulap"],[data-mode=media]) {
+    --tone:var(--lt-sea);--tint:var(--lt-ice);--rim:var(--lt-ice-line);--lit:#9ce7f1;
+    --wash:#87dbe720;--paint:linear-gradient(155deg,#0b7b8e,#006271);
+  }
+
+  /* Navigation, page headers and sync status */
+  #projectManagerView .workspace-sidebar {
+    background:var(--lt-grain) center 72% / 112% auto no-repeat,linear-gradient(158deg,#243851,#19283e 45%,#111f31)!important;
+    border-color:#17293e!important;box-shadow:0 8px 24px -8px #13254139,inset 0 1px #ffffff12!important;
+  }
+  .workspace-sidebar :is(.workspace-nav button,.workspace-about-button) {
+    color:#f1f5fb!important;gap:15px!important;
+  }
+  .workspace-sidebar :is(.workspace-nav button,.workspace-about-button) svg {
+    color:var(--lit)!important;stroke:currentColor!important;
+    background:var(--wash)!important;box-shadow:0 0 0 5px var(--wash)!important;border-radius:4px!important;
+  }
+  .workspace-sidebar :is(.workspace-nav button,.workspace-about-button)[aria-current=page] {
+    background:var(--tint)!important;color:var(--tone)!important;
+  }
+  .workspace-sidebar :is(.workspace-nav button,.workspace-about-button)[aria-current=page] svg {
+    background:white!important;color:var(--tone)!important;box-shadow:0 0 0 5px white!important;
+  }
+  .workspace-sidebar .workspace-footer-heading,.workspace-sidebar .workspace-sync-copy small span {color:#cad6e5!important}
+  @media(max-width:980px) {
+    .workspace-sidebar :is(.workspace-nav button,.workspace-about-button) {gap:11px!important}
+  }
+  @media(max-width:600px) {
+    #projectManagerView .workspace-sidebar {background:var(--lt-dark)!important}
+    .workspace-sidebar .workspace-nav button:nth-child(-n+3) {gap:5px!important}
+    .workspace-sidebar :is(.workspace-nav button,.workspace-about-button) svg {
+      box-shadow:none!important;background:transparent!important;
+    }
+  }
+  #projectManagerView :is(.manager-page-icon,.about-feature-number),.sync-row .sync-symbol {
+    background:var(--tint)!important;color:var(--tone)!important;
+  }
+  .sync-head {background:var(--lt-grain) right center/46% auto no-repeat,var(--lt-banner)!important}
+  .sync-panel .sync-cloud,.about-sync-icon {color:var(--lt-ocean)!important;background:var(--lt-sky)!important}
+  .about-feature-card li::before {background:var(--tone)!important}
+  :is(.project-manager-content,#workspaceNotes,#workspaceInventory,#workspaceHandles,.inventory-dialog,.an-dialog,.an-editor,
+    #editorView,.atelier-models,.dv-send-capture) {
+    --lt-teal:var(--tone);--lt-mint:var(--tint);--lt-mint-line:var(--rim);
+    --lt-action:var(--paint);--lt-focus:var(--tone);
+  }
+  :is(.manager-search,.handles-search) svg {color:var(--tone)!important}
+  :is(.manager-search,.handles-search):focus-within {box-shadow:0 0 0 3px var(--tint)!important}
+  #projectManagerView .workspace-disclosure[aria-expanded=true],
+  #projectManagerView .workspace-dimensions:has(+ .workspace-disclosure-panel input:not(:placeholder-shown)),
+  #projectManagerView .manager-layout-switch button[aria-pressed=true],
+  #projectManagerView :where(.project-status-filter,.manager-notes-filters button)[aria-pressed=true] {
+    background:var(--tint)!important;color:var(--tone)!important;border-color:var(--rim)!important;
+    box-shadow:inset 0 0 0 1px var(--rim)!important;
+  }
+  #projectManagerView :is([data-project-status-filter=favorites],[data-notes-filter=favorites])[aria-pressed=true] {
+    background:#fff3d3!important;color:#80500d!important;box-shadow:inset 0 0 0 1px #f4d899!important;border-color:transparent!important;
+  }
+  #projectManagerView [data-project-status-filter=to-measure][aria-pressed=true] {
+    background:var(--lt-honey)!important;color:var(--lt-ochre)!important;box-shadow:none!important;border-color:var(--lt-honey-line)!important;
+  }
+  #projectManagerView [data-project-status-filter=in-progress][aria-pressed=true] {
+    background:#ffebde!important;color:#954114!important;box-shadow:none!important;border-color:#f1cbb0!important;
+  }
+  #projectManagerView [data-project-status-filter=finalized][aria-pressed=true],.project-card .project-status.is-finalized {
+    background:#dff5ec!important;color:#0c694f!important;box-shadow:none!important;border-color:#bce4d4!important;
+  }
+  .an-note-card .an-note-project {
+    color:var(--lt-ocean)!important;background:var(--lt-sky)!important;border-color:var(--lt-sky-line)!important;
+  }
+  .project-card .project-card-note-link {color:var(--lt-ochre)!important;background:var(--lt-honey)!important;border-color:var(--lt-honey-line)!important}
+  #projectManagerView :is(.project-card .project-stat:first-child,.an-note-card .project-stat:nth-child(2)) strong {color:var(--lt-ocean)!important}
+  #projectManagerView :is(.project-card .project-stat:nth-child(2),.an-note-card .project-stat:first-child) strong {color:var(--lt-ochre)!important}
+  #projectManagerView .project-stat:nth-child(3) strong {color:var(--lt-iris)!important}
+  .an-note-card .an-note-open {background:#f3f0e9!important}
+  .project-card-thumb-wrap,.inventory-card-image {background:#edf1f7!important}
+
+  /* The same category keys drive the chooser, its add buttons and the ledger. */
+  #workspaceEstimates :is(.dv-groups details,.dv-group)>summary>svg:first-child {
+    color:var(--tone)!important;background:var(--tint)!important;
+    border-radius:9px!important;stroke-width:1.9!important;
+  }
+  #workspaceEstimates .dv-groups summary svg:first-child {box-shadow:inset 0 0 0 1px var(--rim)!important}
+  #workspaceEstimates .dv-groups details[open] summary svg:last-child,
+  #workspaceEstimates .dv-group .dv-item-title svg {color:var(--tone)!important}
+  #workspaceEstimates .dv-groups button {background:#fff!important;border-color:var(--lt-line)!important}
+  #workspaceEstimates .dv-groups button>svg {
+    background:var(--tint)!important;color:var(--tone)!important;box-shadow:0 0 0 3px var(--tint)!important;border-radius:5px!important;
+  }
+  #workspaceEstimates .dv-ledger .dv-group summary {
+    background:var(--tint)!important;color:var(--lt-ink)!important;
+    box-shadow:inset 3px 0 var(--tone)!important;
+  }
+  #workspaceEstimates .dv-group summary :is(.dv-sub,svg) {color:var(--tone)!important}
+  #workspaceEstimates .dv-ledger .dv-entry [data-action=another] {
+    color:var(--tone)!important;background:var(--tint)!important;border-color:var(--rim)!important;
+  }
+  #workspaceEstimates .dv-lines>svg {color:#8ce5c5!important}
+  #workspaceEstimates .dv-meta {background:linear-gradient(116deg,#172e47,#25465c)!important}
+  #workspaceEstimates .dv-meta :is([data-dv=type],.dv-identity label svg,.dv-total,.dv-secondary) {color:#dbe7fd!important}
+  #workspaceEstimates .dv-meta [data-dv=type] svg {color:var(--lit)!important}
+  #workspaceEstimates .dv-meta [data-dv=offer] {color:#175449!important;background:#def7ea!important;border-color:#b6e2d3!important}
+  #workspaceEstimates .dv-bill .dv-final,#workspaceEstimates .dv-bill .dv-final strong {color:#0a5b4b!important}
+  #workspaceEstimates .dv-room-grid label input:not(:checked)+span svg,
+  #workspaceEstimates .dv-cover>svg {color:var(--tone)!important}
+  #workspaceEstimates .dv-room-grid input:not(:checked)+span {background:#fff!important}
+  #workspaceEstimates .dv-room-grid input:checked+span {background:var(--lt-action)!important}
+  #workspaceEstimates [data-dv=reference],#workspaceEstimates .dv-cover,.dv-proof,.dv-look {background:#f2f5fa!important}
+  #workspaceEstimates .dv-expand,#workspaceEstimates .dv-cover span,#workspaceEstimates .dv-pager,.dv-look svg {
+    background:#22364eeb!important;
+  }
+  #workspaceEstimates :is([data-dv=upload],[data-dv=replace]),#editorView :is(#saveImage,#thumbnailAddImage) {
+    background:var(--lt-sky)!important;color:var(--lt-ocean)!important;border-color:var(--lt-sky-line)!important;
+  }
+  #workspaceEstimates [data-dv=models],#editorView #projectModels {
+    color:var(--lt-iris)!important;background:var(--lt-lilac)!important;border-color:var(--lt-lilac-line)!important;
+  }
+  #workspaceEstimates [data-dv=manageLinks] {color:var(--lt-pine)!important}
+  #workspaceEstimates [data-dv=manageLinks] svg {color:var(--lt-sea)!important}
+  #workspaceEstimates [data-dv=linked]>div:has([data-go=project]) {background:var(--lt-sky)!important}
+  #workspaceEstimates [data-dv=linked]>div:has([data-go=note]) {background:var(--lt-honey)!important}
+  #workspaceEstimates [data-go],#workspaceEstimates .dv-tabs button:not([aria-pressed=true]) {color:var(--tone)!important}
+  #workspaceEstimates .dv-tabs button[aria-pressed=true] {background:var(--paint)!important;color:white!important}
+  #workspaceEstimates .dv-history {background:var(--lt-sky)!important;border-color:var(--lt-sky-line)!important}
+  #workspaceEstimates .dv-history summary {color:var(--lt-ocean)!important}
+  #workspaceEstimates .dv-assist [data-dv=suggest] {color:var(--lt-iris)!important;border-color:var(--lt-lilac-line)!important}
+
+  /* Project, note and drawing tools. These selectors never recolor ink or swatches. */
+  #editorView .mode-switcher #notesModeBtn:not([aria-pressed=true]) svg,
+  #editorView :is(.notes-title svg,.project-notebook-sheet button,#thumbnailAddBlankSheet svg) {color:var(--lt-ochre)!important}
+  #editorView .mode-switcher #drawModeBtn:not([aria-pressed=true]) svg {color:var(--lt-ocean)!important}
+  #editorView :is(#notesModeBtn,.project-notes-switch button,#pencilModeBtn)[aria-pressed=true],
+  #editorView #pencilModeBtn.active,#editorView #addNote {
+    background:linear-gradient(155deg,#a65912,#934306)!important;color:white!important;border-color:#985114!important;
+  }
+  #editorView #thumbnailAddBlankSheet,#editorView #openPencilEditor {
+    color:var(--lt-ochre)!important;background:var(--lt-honey)!important;border-color:var(--lt-honey-line)!important;
+  }
+  #editorView #exportProject,#pencilEditorSave {background:linear-gradient(155deg,#0d8065,#06604f)!important;border-color:#065b4c!important;color:white!important}
+  #editorView .editor-canvas-viewport {border-color:var(--lt-line)!important}
+  #editorView :is(.mode-switcher,.project-notes-switch) {background:var(--lt-soft)!important;border-color:var(--lt-line)!important}
+  #editorView .sheet-title-icon {background:var(--lt-sky)!important;color:var(--lt-ocean)!important}
+  :is(.project-menu-item-icon,.an-button:not(.an-primary,[aria-pressed=true],[aria-expanded=true]) svg):is([data-glyph=rename],[data-glyph=edit],[data-glyph=external],[data-glyph=back],[data-glyph=restore-backup]) {color:var(--lt-ocean)!important}
+  :is(.project-menu-item-icon,.an-button:not(.an-primary,[aria-pressed=true],[aria-expanded=true]) svg):is([data-glyph=add-note],[data-glyph=open-linked-note],[data-glyph=lock],[data-glyph=restore-cloud-backup]) {color:var(--lt-ochre)!important}
+  :is(.project-menu-item-icon,.an-button:not(.an-primary,[aria-pressed=true],[aria-expanded=true]) svg):is([data-glyph=duplicate],[data-glyph=copy],[data-glyph=choose-status],[data-glyph=link]) {color:var(--lt-iris)!important}
+  :is(.project-menu-item-icon,.an-button:not(.an-primary,[aria-pressed=true],[aria-expanded=true]) svg):is([data-glyph=export-project],[data-glyph=export]) {color:#067660!important}
+  #atelierNoteEditor .an-modes button:not([aria-pressed=true],[aria-expanded=true]) svg,
+  #atelierNoteEditor .an-modes button:not([aria-pressed=true])[aria-expanded=false] svg {color:var(--tone)!important;stroke-width:1.9!important}
+  #atelierNoteEditor .an-modes button:is([aria-pressed=true],[aria-expanded=true]),
+  #atelierNoteEditor .an-context :is(.an-text-style-button,.an-choice-button)[aria-pressed=true] {
+    background:var(--paint)!important;border-color:var(--tone)!important;color:white!important;
+  }
+  #atelierNoteEditor .an-modes button:is([aria-pressed=true],[aria-expanded=true]) svg {color:white!important}
+  #atelierNoteEditor .an-editor-header>.an-button:first-child {background:var(--lt-sky)!important;color:var(--lt-ocean)!important}
+  #atelierNoteEditor .an-page-item:has([aria-current=true]),.an-dialog .an-template-choice[aria-pressed=true] {
+    background:var(--lt-honey)!important;border-color:#c67c24!important;box-shadow:0 0 0 1px #c67c24!important;
+  }
+  #atelierNoteEditor :is(.an-board,.an-editor-body,.an-sheet-space) {background-color:#edf0f5!important}
+  #atelierNoteEditor .an-context .an-button:not(.an-primary,.an-danger,[aria-pressed=true],[aria-expanded=true]) svg[data-glyph=image] {color:var(--lt-sea)!important}
+  #atelierNoteEditor .an-context svg[data-glyph=pdf] {color:var(--lt-berry)!important}
+  #atelierNoteEditor .an-editor-header .an-pages-toggle[aria-expanded=true] {
+    color:var(--lt-ochre)!important;background:var(--lt-honey)!important;border-color:var(--lt-honey-line)!important;
+  }
+  #atelierNoteEditor .an-page-add {background:white!important;color:var(--lt-ochre)!important;border-color:var(--lt-honey-line)!important}
+  #atelierNoteEditor .an-fit-page {background:var(--lt-sky)!important;color:var(--lt-ocean)!important;border-color:var(--lt-sky-line)!important}
+  .fullscreen-drawing-toolbar-shell .drawing-tool-group-row,#fullscreenColorHex,.fullscreen-pagination {background:#0e1e33ba!important}
+  #fullscreenDrawingToolbar :is(#fullscreenLineBtn,#fullscreenDashedLineBtn,#fullscreenArrowBtn) {--tool-glow:#91caff}
+  #fullscreenDrawingToolbar :is(#fullscreenSquareBtn,#fullscreenRectangleBtn,#fullscreenCircleBtn) {--tool-glow:#cbb6ff}
+  #fullscreenDrawingToolbar :is(#fullscreenPencilBtn,#fullscreenDimensionBtn) {--tool-glow:#ffcc7b}
+  #fullscreenDrawingToolbar #fullscreenEraserBtn {--tool-glow:#ffacb7}
+  #fullscreenDrawingToolbar .drawing-tool-button:not(.active,.danger,[aria-pressed=true],:disabled) svg {color:var(--tool-glow,#acd5ff)!important}
+  #fullscreenDrawingToolbar .drawing-tool-button:is(.active,[aria-pressed=true]),#fullscreenToolbarToggle {
+    background:linear-gradient(155deg,#3067bd,#2859a9)!important;border-color:#8fbdff!important;color:white!important;
+  }
+  #fullscreenDrawingToolbar :is(#fullscreenSquareBtn,#fullscreenRectangleBtn,#fullscreenCircleBtn):is(.active,[aria-pressed=true]) {
+    background:#6849ae!important;border-color:#cbb6ff!important;
+  }
+  #fullscreenDrawingToolbar #fullscreenDimensionBtn[aria-pressed=true] {background:#94510f!important;border-color:#ffcc7b!important}
+  /* Material folder glyphs follow the chosen icon, even when folders are renamed. */
+  #workspaceInventory .inventory-folder-icon[data-folder-icon],.inventory-dialog [data-folder-icon] {
+    color:var(--tone)!important;background:var(--tint)!important;border-color:var(--rim)!important;
+  }
+  #workspaceInventory .inventory-folder-card-create {
+    background:#f7f5ff!important;border-color:#bbabe5!important;
+  }
+  .inventory-dialog [data-folder-icon] {border-radius:8px!important;box-shadow:0 0 0 4px var(--tint)!important}
+  .inventory-dialog .inventory-icon-choice[aria-pressed=true],#workspaceInventory .inventory-folder-tab-open[aria-pressed=true] {
+    box-shadow:inset 0 0 0 1px var(--lt-iris)!important;color:var(--lt-iris)!important;
+    background:var(--lt-lilac)!important;border-color:var(--lt-iris)!important;
+  }
+  #workspaceHandles .catalog-category-card .catalog-category-info {background:var(--tint)!important}
+  #workspaceHandles .catalog-category-card .catalog-category-info :is(strong,span) {color:var(--tone)!important}
+  #workspaceHandles .catalog-navigation button[aria-current=page],#workspaceHandles .handles-choice[aria-pressed=true],
+  #workspaceHandles .handles-filter-toggle[aria-expanded=true],#workspaceHandles .handles-finish-option:has(:checked) {
+    background:var(--lt-rose)!important;color:var(--lt-berry)!important;border-color:var(--lt-rose-line)!important;
+  }
+  #workspaceHandles .handles-filter-panel input[type=checkbox] {accent-color:var(--lt-berry)!important}
+  /* Viewer actions share media, measurement and model colors. */
+  .atelier-models :is(.model-title-icon,.model-entry[aria-pressed=true]) {color:var(--lt-iris)!important;background:var(--lt-lilac)!important}
+  .atelier-models .model-header-actions [data-note] {color:var(--lt-ochre)!important;background:var(--lt-honey)!important;border-color:var(--lt-honey-line)!important}
+  .atelier-models .model-header-actions [data-capture] {background:linear-gradient(155deg,#326fd1,#2058b4)!important;border-color:var(--lt-ocean)!important}
+  .atelier-models .model-header-actions [data-add] svg,.atelier-models .model-visibility button:enabled svg {color:var(--lt-iris)!important}
+  .atelier-models [data-fit] svg {color:var(--lt-ocean)!important}
+  .atelier-models [data-measure]:not([aria-pressed=true]) svg {color:var(--lt-ochre)!important}
+  .atelier-models [data-measure][aria-pressed=true] {background:#9e540d!important;border-color:#8a4708!important;color:white!important}
+  .atelier-models .model-part [data-result] {color:var(--lt-ochre)!important}
+  .atelier-models .model-tag input {accent-color:var(--lt-iris)!important}
+  @media(hover:hover) {
+    #workspaceEstimates :is(.dv-groups button,.dv-ledger .dv-item,.dv-entry [data-action=another]):hover {
+      background:var(--tint)!important;border-color:var(--rim)!important;color:var(--tone)!important;
+    }
+    #workspaceEstimates :is([data-dv=manageLinks],[data-dv=linked] button):hover {background:#162e4b0d!important}
+    #projectManagerView :is(.project-status-filter,.manager-notes-filters button,.manager-layout-switch button):not([aria-pressed=true]):hover,
+    #atelierNoteEditor .an-modes button:not([aria-pressed=true],[aria-expanded=true]):hover {
+      background:var(--tint)!important;color:var(--tone)!important;
+    }
+    #workspaceHandles :is(.handles-choice,.handles-finish-option):hover {background:var(--lt-rose)!important}
+  }
 }

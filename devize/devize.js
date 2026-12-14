@@ -1090,7 +1090,7 @@
     'Altele':'M4 4h6v6H4zm10 0h6v6h-6zM4 14h6v6H4zm13 0v6m-3-3h6'
   };
   function furnitureIcon(type){
-    return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+(furniturePaths[type]||furniturePaths.Altele)+'"/></svg>';
+    return '<svg viewBox="0 0 24 24" aria-hidden="true" data-furniture="'+escape(type)+'"><path d="'+(furniturePaths[type]||furniturePaths.Altele)+'"/></svg>';
   }
   function displayName(item){
     const name=item.title.trim()||'Deviz fără nume';

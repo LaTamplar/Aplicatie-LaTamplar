@@ -40,7 +40,7 @@
   };
   function button(label, action, icon, cls = '') {
     const b = el('button', `an-button ${cls}`); b.type = 'button'; b.title = label; b.setAttribute('aria-label', label);
-    if (icon && icons[icon]) { const svg = document.createElementNS('http://www.w3.org/2000/svg','svg'); svg.setAttribute('viewBox','0 0 24 24'); svg.setAttribute('aria-hidden','true'); const p = document.createElementNS(svg.namespaceURI,'path'); p.setAttribute('d',icons[icon]); svg.append(p); b.append(svg); }
+    if (icon && icons[icon]) { const svg = document.createElementNS('http://www.w3.org/2000/svg','svg'); svg.setAttribute('viewBox','0 0 24 24'); svg.setAttribute('aria-hidden','true'); const p = document.createElementNS(svg.namespaceURI,'path'); p.setAttribute('d',icons[icon]); svg.dataset.glyph=icon; svg.append(p); b.append(svg); }
     b.append(el('span','',label)); if (action) b.addEventListener('click',action); return b;
   }
   function field(label, control) { const l = el('label','an-field'); control.setAttribute('aria-label',label); l.append(el('span','',label),control); return l; }
