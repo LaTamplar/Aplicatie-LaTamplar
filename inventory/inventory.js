@@ -95,17 +95,17 @@
         }
         if(deletedAt){records.delete(id);tombstones.put({id,deletedAt:toIso(deletedAt)});}else{records.put(fromLocalRecord(value));tombstones.delete(id);}applied=true;};a.onsuccess=ready;b.onsuccess=ready;tx.oncomplete=()=>resolve(applied);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error('Sincronizare întreruptă'));});
   }
-  const workspaceOpen=()=>Boolean(document.hidden||!notesPanel.hidden||document.getElementById('atelierNoteEditor')||document.getElementById('atelierModels')?.open||document.getElementById('editorView')&&!document.getElementById('editorView').hidden);
-  const writingBusy=()=>Boolean(workspaceOpen()||window.atelierIsWriting?.()||window.atelierNotes?.manager?.editor?.isBusy());
-  const deferDuringWriting=()=>{if(!writingBusy())return false;cloudSyncRequested++;return true;};
-  async function syncFolders(cloud){
+  const workspaceOpen=(manual=false)=>Boolean(document.hidden||(!manual&&!notesPanel.hidden)||document.getElementById('atelierNoteEditor')||document.getElementById('atelierModels')?.open||document.getElementById('editorView')&&!document.getElementById('editorView').hidden);
+  const writingBusy=manual=>Boolean(workspaceOpen(manual)||window.atelierIsWriting?.()||window.atelierNotes?.manager?.editor?.isBusy());
+  const deferDuringWriting=manual=>{if(!writingBusy(manual))return false;cloudSyncRequested++;return true;};
+  async function syncFolders(cloud,manual){
     const localFolders=await allFolders(),localDeletes=await allFolderTombstones(),localById=new Map(localFolders.map(folder=>[folder.id,folder])),localDeleteById=new Map(localDeletes.map(item=>[item.id,item.deletedAt]));
     const versions=Object.fromEntries(localFolders.map(folder=>[folder.id,toIso(folder.updatedAt)])),remote=await cloud.pullFolders(versions),remoteById=new Map((remote.folders||[]).map(folder=>[folder.id,folder])),remoteMetaById=new Map(Object.entries(remote.metas||{})),remoteDeleteById=new Map(Object.entries(remote.tombstones||{}));
-    if(deferDuringWriting())return false;
+    if(deferDuringWriting(manual))return false;
     const ids=new Set([...localById.keys(),...remoteMetaById.keys(),...localDeleteById.keys(),...remoteDeleteById.keys()]);
     let rejectedFolder = false;
     for(const id of ids){
-      if(deferDuringWriting())return false;
+      if(deferDuringWriting(manual))return false;
       const local=localById.get(id),remoteFolder=remoteById.get(id),remoteMeta=remoteMetaById.get(id),localDeleted=localDeleteById.get(id),remoteDeleted=remoteDeleteById.get(id);
       const localAt=timestamp(local?.updatedAt),remoteAt=timestamp(remoteMeta?.updatedAt||remoteFolder?.updatedAt),localDeleteAt=timestamp(localDeleted),remoteDeleteAt=timestamp(remoteDeleted);
       const localWinsDelete=Boolean(localDeleted)&&localDeleteAt>=Math.max(remoteAt,remoteDeleteAt),remoteWinsDelete=Boolean(remoteDeleted)&&remoteDeleteAt>=Math.max(localAt,localDeleteAt);
@@ -138,24 +138,32 @@
     folders=await allFolders();if(activeCategory&&activeCategory!=='unfiled'&&!folders.some(folder=>folder.id===activeCategory)){activeCategory=null;search.value='';query='';}
     return {rejectedFolder};
   }
-  async function syncInventory(){
+  let syncState='idle';
+  function setSyncState(state){
+    if(syncState===state)return;
+    syncState=state;
+    window.dispatchEvent(new Event('atelier-inventory-sync-status'));
+  }
+  window.addEventListener('atelier-sync-account',()=>setSyncState('idle'));
+  async function syncInventory({manual=false}={}){
     const cloud=window.atelierInventoryCloud;
     if(navigator.onLine===false||!db||!cloud?.connected())return false;
-    if(writingBusy()){cloudSyncRequested++;clearTimeout(cloudSyncTimer);if(!workspaceOpen())cloudSyncTimer=setTimeout(()=>syncInventory(),10000);return false;}
+    if(writingBusy(manual)){cloudSyncRequested++;clearTimeout(cloudSyncTimer);if(!workspaceOpen())cloudSyncTimer=setTimeout(()=>syncInventory(),10000);return false;}
     if(cloudSyncPromise)return cloudSyncPromise;
     const requestAtStart=cloudSyncRequested;
+    setSyncState('busy');
     cloudSyncPromise=(async()=>{
-      const folderResult = await syncFolders(cloud);
-      if(folderResult===false||deferDuringWriting())return false;
+      const folderResult = await syncFolders(cloud,manual);
+      if(folderResult===false||deferDuringWriting(manual))return false;
       const localItems=await all(),localDeletes=await allTombstones(),localById=new Map(localItems.map(item=>[item.id,item])),localDeleteById=new Map(localDeletes.map(item=>[item.id,item.deletedAt]));
       const localVersions=Object.fromEntries(localItems.map(item=>[item.id,toIso(item.updatedAt)]));
       const remote=await cloud.pull(localVersions),remoteById=new Map((remote.items||[]).map(item=>[item.id,item])),remoteMetaById=new Map(Object.entries(remote.metas||{})),remoteDeleteById=new Map(Object.entries(remote.tombstones||{}));
-      if(deferDuringWriting())return false;
+      if(deferDuringWriting(manual))return false;
       const failures = new Set((remote.failed || []).map(item => item.id));
       const ids=new Set([...localById.keys(),...remoteMetaById.keys(),...localDeleteById.keys(),...remoteDeleteById.keys()]);
       for(const id of ids){
         if (failures.has(id)) continue;
-        if(deferDuringWriting())return false;
+        if(deferDuringWriting(manual))return false;
         const local=localById.get(id),remoteItem=remoteById.get(id),remoteMeta=remoteMetaById.get(id),localDeleted=localDeleteById.get(id),remoteDeleted=remoteDeleteById.get(id);
         const localAt=timestamp(local?.updatedAt),remoteAt=timestamp(remoteMeta?.updatedAt||remoteItem?.updatedAt),localDeleteAt=timestamp(localDeleted),remoteDeleteAt=timestamp(remoteDeleted);
         const localWinsDelete=Boolean(localDeleted)&&localDeleteAt>=Math.max(remoteAt,remoteDeleteAt);
@@ -181,14 +189,14 @@
       if (folderResult.rejectedFolder || failures.size) throw Error('Unele elemente din inventar se vor sincroniza din nou.');
       announce(window.atelierInventoryCloud?.connected()?'Inventarul este sincronizat între dispozitive.':'Inventarul este salvat local.');
       return true;
-    })().catch(error=>{console.warn('Sincronizarea inventarului va reîncerca.',error);announce('Inventarul rămâne salvat pe acest dispozitiv. Sincronizarea va reîncerca automat.',true);cloudSyncRequested++;return false;}).finally(()=>{cloudSyncPromise=null;if(cloudSyncRequested>requestAtStart){clearTimeout(cloudSyncTimer);cloudSyncTimer=setTimeout(()=>syncInventory(),5000);}});
+    })().then(ok=>{setSyncState(ok?'ok':'pending');return ok;}).catch(error=>{setSyncState('error');console.warn('Sincronizarea inventarului va reîncerca.',error);announce('Inventarul rămâne salvat pe acest dispozitiv. Sincronizarea va reîncerca automat.',true);cloudSyncRequested++;return false;}).finally(()=>{cloudSyncPromise=null;if(cloudSyncRequested>requestAtStart){clearTimeout(cloudSyncTimer);cloudSyncTimer=setTimeout(()=>syncInventory(),5000);}});
     return cloudSyncPromise;
   }
   function scheduleCloudSync(){cloudSyncRequested+=1;window.clearTimeout(cloudSyncTimer);if(navigator.onLine!==false&&window.atelierInventoryCloud?.connected())cloudSyncTimer=window.setTimeout(()=>syncInventory(),180);}
   window.addEventListener('atelier-inventory-cloud-change',scheduleCloudSync);
   window.addEventListener('online',scheduleCloudSync);window.addEventListener('atelier-editor-idle',scheduleCloudSync);window.addEventListener('atelier-notes-inactive',scheduleCloudSync);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')scheduleCloudSync();});
-  window.atelierInventory={all:()=>all(),folders:()=>allFolders(),sync:()=>syncInventory()};
+  window.atelierInventory={all:()=>all(),folders:()=>allFolders(),sync:options=>syncInventory(options),get syncState(){return syncState;}};
   const showSection=()=>{projectPanel.hidden=true;notesPanel.hidden=true;panel.hidden=false;for(const id of ['workspaceProjectsNav','workspaceNotesNav'])document.getElementById(id)?.removeAttribute('aria-current');nav.setAttribute('aria-current','page');document.title='Inventar | La-Tâmplar';render();};
   const leaveInventory=()=>{if(!panel.hidden)revokeCards();panel.hidden=true;nav.removeAttribute('aria-current');};
   document.getElementById('workspaceProjectsNav')?.addEventListener('click',leaveInventory,{capture:true});

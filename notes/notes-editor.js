@@ -949,7 +949,7 @@
   }
 
   class NotesManager {
-    constructor(){this.store=new NotesStore();this.panel=document.getElementById('workspaceNotes');this.list=document.getElementById('workspaceNotesList');this.status=document.getElementById('workspaceNotesStatus');this.add=document.getElementById('workspaceAddNote');this.query='';this.filter='all';this.layout='grid';this.syncing=false;this.syncError='';this.ready=this.init();}
+    constructor(){this.store=new NotesStore();this.panel=document.getElementById('workspaceNotes');this.list=document.getElementById('workspaceNotesList');this.status=document.getElementById('workspaceNotesStatus');this.add=document.getElementById('workspaceAddNote');this.query='';this.filter='all';this.layout='grid';this.syncing=false;this.syncError='';this.syncState='idle';this.ready=this.init();}
     async init(){
       this.add.disabled=true;
       const q=document.getElementById('workspaceNotesSearch');q.addEventListener('input',()=>{this.query=q.value.toLocaleLowerCase('ro-RO');this.render();});
@@ -960,7 +960,8 @@
       document.getElementById('workspaceNotesNav').addEventListener('click',()=>this.show(true));document.getElementById('workspaceProjectsNav').addEventListener('click',()=>this.show(false));for(const id of ['pmNewProject','pmImportProject','backToProjects'])document.getElementById(id).addEventListener('click',()=>this.show(false));
       this.add.addEventListener('click',()=>this.details(null,async note=>{await this.store.put(note);await this.render();this.open(note);}));
       
-      window.addEventListener('atelier-notes-local-change',()=>this.syncSoon());window.addEventListener('atelier-notes-cloud-change',()=>this.syncSoon(80));window.addEventListener('online',()=>this.syncSoon(80));window.addEventListener('atelier-editor-idle',()=>this.syncSoon(80));document.addEventListener('visibilitychange',()=>{if(!document.hidden){this.syncSoon(80);if(this.canPreview())this.render();}else this.suspendPreviews();});
+      window.addEventListener('atelier-sync-account',()=>{this.syncState='idle';this.syncError='';});
+      window.addEventListener('atelier-notes-local-change',()=>{this.syncState='pending';this.syncSoon();});window.addEventListener('atelier-notes-cloud-change',()=>this.syncSoon(80));window.addEventListener('online',()=>this.syncSoon(80));window.addEventListener('atelier-editor-idle',()=>this.syncSoon(80));document.addEventListener('visibilitychange',()=>{if(!document.hidden){this.syncSoon(80);if(this.canPreview())this.render();}else this.suspendPreviews();});
       try{await this.store.open();this.add.disabled=false;await this.render();window.dispatchEvent(new CustomEvent('atelier-notes-ready'));this.syncSoon(120);}catch(error){this.status.textContent=`${error.message} Originalele nu au fost șterse.`;this.status.classList.add('an-error');}
     }
     cloud(){return window.atelierNotesCloud;}
@@ -976,7 +977,7 @@
       if(this.editor?.isBusy()||window.atelierIsWriting?.()){this.syncSoon();return false;}
       if(this.syncing){this.syncRequested=true;return false;}
       if(!this.connected())return false;
-      this.syncing=true;let retry=false,firstError;const activeEditor=this.editor;const failedUploads=new Set();if(!this.editor)this.status.textContent='Notițele se sincronizează…';
+      this.syncing=true;window.dispatchEvent(new CustomEvent('atelier-notes-sync-status'));let retry=false,firstError;const activeEditor=this.editor;const failedUploads=new Set();if(!this.editor)this.status.textContent='Notițele se sincronizează…';
       const busy=()=>Boolean(this.editor?.isBusy()||window.atelierIsWriting?.()||!activeEditor&&this.editor),protectedNow=id=>this.editor?.note.id===id;
       const upload=async(note,baseAt)=>{
         try{
@@ -1029,7 +1030,7 @@
         retry=true;const detail=String(error?.code||error?.message||'').toLowerCase();
         this.syncError=detail.includes('quota')||detail.includes('resource-exhausted')?'Limita serviciului cloud a fost atinsă temporar. Copiile locale sunt păstrate; sincronizarea va reîncerca.':detail.includes('permission')||detail.includes('unauthenticated')?'Accesul cloud pentru notițe a fost refuzat. Verifică același cont Google pe PC și tabletă; copiile locale sunt păstrate.':'Sincronizarea notițelor nu s-a încheiat. Copiile locale sunt păstrate; aplicația va reîncerca automat.';
         if(this.editor&&!this.editor.dirty&&!this.editor.saving)this.editor.status('Salvat pe tabletă · sincronizarea va reîncerca.',true);throw error;
-      }finally{this.syncing=false;if(retry||this.syncRequested){this.syncRequested=false;this.syncSoon(5000);}window.dispatchEvent(new CustomEvent('atelier-notes-sync-status'));if(!this.editor)await this.render();}
+      }finally{this.syncing=false;this.syncState=this.syncError?'error':retry?'pending':'ok';if(retry||this.syncRequested){this.syncRequested=false;this.syncSoon(5000);}window.dispatchEvent(new CustomEvent('atelier-notes-sync-status'));if(!this.editor)await this.render();}
     }
     async projects(){if(window.atelierProjectSummaries)return (await window.atelierProjectSummaries()).map(p=>({id:p.id,name:p.name||'Proiect fără nume'}));return new Promise(resolve=>{let request;try{request=indexedDB.open('fisa-atelier-offline');}catch{resolve([]);return;}request.onerror=()=>resolve([]);request.onsuccess=()=>{const db=request.result;if(!db.objectStoreNames.contains('projects')){db.close();resolve([]);return;}const transaction=db.transaction('projects','readonly'),read=transaction.objectStore('projects').getAll();read.onerror=()=>{db.close();resolve([]);};read.onsuccess=()=>{const projects=(read.result||[]).map(project=>({id:project.id,name:project.name||project.payload?.projectName||'Proiect fără nume'})).filter(project=>project.id).sort((a,b)=>a.name.localeCompare(b.name,'ro'));db.close();resolve(projects);};};});}
     async details(note,save,linkedProject=null){const projects=await this.projects(),content=el('div','an-form-grid'),title=input(note?.title||'');title.required=true;title.maxLength=160;title.placeholder='De exemplu: Măsurători bucătărie';const projectChoices=[['','Fără proiect asociat'],...projects.map(project=>[project.id,project.name])],project=select(projectChoices,note?.projectId||'');content.append(field('Titlu notiță',title));if(!linkedProject)content.append(field('Proiect asociat (opțional)',project));let template;if(!note){template=this.pageTemplates();content.append(template.node);}else content.append(el('p','an-hint',`Creată ${date(note.createdAt)} · Modificată ${date(note.updatedAt)}`));dialog(note?'Detaliile notiței':'Notiță nouă',content,async()=>{if(!title.value.trim())throw Error('Introdu un titlu.');const selectedProject=linkedProject||projects.find(item=>item.id===project.value);const relation={projectId:selectedProject?.id||'',projectName:selectedProject?.name||''};const next=note?{title:title.value.trim(),...relation}:{id:uid(),schema:1,title:title.value.trim(),description:'',...relation,createdAt:now(),updatedAt:now(),pages:[pageData(template.value.orientation,template.value.paper)]};await save(next);},note?'Salvează':'Creează');}
@@ -1107,6 +1108,14 @@
     import(){const picker=input('','file');picker.accept='.json,.anote.json';picker.className='an-file-input';picker.tabIndex=-1;document.body.append(picker);const cleanup=()=>picker.remove();picker.addEventListener('cancel',cleanup,{once:true});picker.addEventListener('change',async()=>{try{if(!picker.files[0])return;const n=JSON.parse(await picker.files[0].text());if(n.schema!==1||typeof n.title!=='string'||!Array.isArray(n.pages)||!n.pages.length||n.pages.length>200)throw Error('Copia nu are un format de notiță A4 valid.');for(const p of n.pages){if(!['portrait','landscape'].includes(p.orientation)||!['blank','ruled','grid'].includes(p.paper)||!Array.isArray(p.objects))throw Error('Pagină invalidă.');p.id=uid();for(const o of p.objects){if(!['text','image','drawing','shape'].includes(o.type)||!['x','y','w','h','rotation','opacity'].every(k=>Number.isFinite(o[k]))||o.w<=0||o.h<=0)throw Error('Obiect invalid.');if(o.type==='image'&&(!/^data:image\/(png|jpeg|webp);base64,/.test(o.src)||!o.crop))throw Error('Imagine invalidă.');if(o.type==='text'&&(typeof o.text!=='string'||!Number.isFinite(o.fontSize)))throw Error('Text invalid.');if(o.type==='drawing'&&(!Array.isArray(o.points)||!o.points.length||o.points.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.y))))throw Error('Desen invalid.');o.id=uid();}}n.id=uid();n.description=typeof n.description==='string'?n.description:'';n.projectId=typeof n.projectId==='string'?n.projectId:'';n.projectName=typeof n.projectName==='string'?n.projectName:'';n.createdAt=n.updatedAt=now();await this.store.put(n);await this.render();}catch(error){this.status.textContent=`Import nereușit: ${error.message}`;}finally{cleanup();}},{once:true});picker.click();}
   }
   const manager=new NotesManager();
-  window.atelierNotes={ready:manager.ready,flush:()=>manager.editor?.flush()||Promise.resolve(),sync:()=>manager.ready.then(()=>manager.sync()),manager,Export,A4Canvas};
+  window.atelierNotes={ready:manager.ready,flush:()=>manager.editor?.flush()||Promise.resolve(),sync:async()=>{
+    await manager.ready;
+    if(manager.syncing)await new Promise(resolve=>{
+      function idle(){if(!manager.syncing){window.removeEventListener('atelier-notes-sync-status',idle);resolve();}}
+      window.addEventListener('atelier-notes-sync-status',idle);
+    });
+    clearTimeout(manager.syncTimer);
+    return manager.sync();
+  },manager,Export,A4Canvas};
 })();
 

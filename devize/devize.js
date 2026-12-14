@@ -944,9 +944,7 @@
           <label class="dv-lookup">${icon('search')}<input data-dv="find" type="search" aria-label="Caută în devize" placeholder="Caută nume sau tip"></label>
           <button data-dv="new" class="dv-primary">${icon('add')}Deviz nou</button>
         </header>
-        <div class="dv-cloud"><span data-dv="cloudLabel" role="status"></span>
-          <button data-dv="sync" hidden>${glyph('M20 6v5h-5M4 18v-5h5M4 9a8 8 0 0 1 15-1l1 3M20 15a8 8 0 0 1-15 1l-1-3')}Sincronizează acum</button>
-        </div>
+        <div class="dv-cloud"><span data-dv="cloudLabel" role="status"></span></div>
         <div data-dv="saved"></div>
       </section>
       <section data-dv="work" hidden>
@@ -1029,7 +1027,6 @@
       totals();save();
     };
     get('new').onclick=newEstimate;
-    get('sync').onclick=()=>sync?.sync();
     get('close').onclick=()=>get('dialog').close();
     get('list').onclick=()=>library();
     get('delete').onclick=()=>{
@@ -1147,7 +1144,7 @@
       if('base' in patch||'stage' in patch||'intent' in patch)await saveLight(id,entry,patch);
       else if('gallery' in patch||'models' in patch){
         if(!storage.getItem(key+id)&&!patch.models&&!patch.gallery)return state;
-        throw Error('Fișierele sunt online. Eliberează spațiu și apasă „Sincronizează acum” înainte de a le modifica.');
+        throw Error('Fișierele sunt online. Eliberează spațiu și sincronizează din „Cont și sincronizare” înainte de a le modifica.');
       }else if(patch.card)await saveLight(id,entry,patch);
       return state;
     }
@@ -1337,7 +1334,7 @@
       album={id,...framesFrom(data)};
       get('mediaStatus').hidden=true;
       if(light(id)?.base?.m){
-        get('mediaStatus').textContent='Fișiere online. Pentru acces offline, eliberează spațiu și apasă „Sincronizează acum”.';
+        get('mediaStatus').textContent='Fișiere online. Pentru acces offline, eliberează spațiu și sincronizează din „Cont și sincronizare”.';
         get('mediaStatus').hidden=false;
       }else if(data.card?.onlineModels){
         get('mediaStatus').textContent='Modelul 3D se descarcă la prima deschidere.';
@@ -2380,10 +2377,9 @@
     },
     status({text,error,notice,connected,busy,pending}){
       if(!initialized)return;
-      const label=get('cloudLabel'),button=get('sync');
+      const label=get('cloudLabel');
       label.textContent=notice&&!error&&!pending?notice:text;
       label.dataset.state=error?'error':connected&&!pending&&!busy&&navigator.onLine!==false?'ok':'local';
-      button.hidden=!connected;button.disabled=busy||navigator.onLine===false;
       if(!get('status').classList.contains('warn'))get('status').textContent=text;
     }
   });

@@ -3583,29 +3583,6 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
 
 </style>
   <style id="release-1-22-8-polish">
-    /* Account and synchronization dialog. */
-    .cloud-account-dialog{
-      width:min(540px,calc(100vw - 28px));max-width:540px;padding:26px!important;border:1px solid #d8e1ea!important;
-      border-radius:22px!important;background:linear-gradient(155deg,#fff 0%,#fbfcfd 68%,#f3f6f9 100%)!important;
-      box-shadow:0 28px 80px rgba(18,36,55,.24),0 3px 12px rgba(18,36,55,.10)!important;
-    }
-    .cloud-account-heading{display:flex;align-items:center;gap:14px;margin-bottom:18px;}
-    .cloud-account-heading>div{min-width:0;}
-    .cloud-account-heading h2{margin:0 0 3px!important;color:#20364d;font-size:1.35rem;line-height:1.2;}
-    .cloud-account-heading p{margin:0;color:#6b7c8d;font-size:.83rem;line-height:1.35;}
-    .cloud-account-icon{display:grid;place-items:center;flex:0 0 46px;width:46px;height:46px;border:1px solid #c7daeb;border-radius:14px;background:linear-gradient(145deg,#eaf4fc,#fff);color:#315f91;box-shadow:0 5px 14px rgba(49,95,145,.10);}
-    .cloud-account-icon svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
-    .cloud-account-status{position:relative;margin:0 0 18px!important;padding:15px 16px 15px 44px!important;border:1px solid #d5e2ed!important;border-radius:14px!important;background:#f1f6fa!important;color:#4b6278!important;font-size:.87rem!important;line-height:1.55!important;}
-    .cloud-account-status::before{content:'↻';position:absolute;left:15px;top:50%;translate:0 -50%;display:grid;place-items:center;width:20px;height:20px;border-radius:7px;background:#dcebf7;color:#315f91;font-size:13px;font-weight:800;}
-    .cloud-account-actions{gap:10px!important;margin-top:10px!important;}
-    .cloud-account-actions button{min-height:50px!important;padding:11px 14px!important;border-radius:12px!important;font-size:.84rem!important;font-weight:750!important;line-height:1.25!important;box-shadow:0 3px 9px rgba(26,50,74,.08)!important;}
-    #cloudLogin:not([hidden]){grid-column:1/-1;}
-    #cloudLogout[hidden]+#closeCloudAccount{grid-column:1/-1;}
-    #cloudSyncNow{background:linear-gradient(135deg,#376fa7,#285786)!important;border-color:#2d5e8f!important;color:#fff!important;}
-    #cloudUploadDevice{border-color:#cbd8e4!important;background:#f7fafc!important;color:#2e4b67!important;}
-    #cloudLogout{border-color:#efc8ce!important;background:#fff7f8!important;color:#a12f3e!important;}
-    #closeCloudAccount{background:#eef1f4!important;border-color:#d6dde4!important;color:#46586a!important;}
-
     /* Clickable project drawing thickness selector. */
     .drawing-tool-group.size-group{position:relative;overflow:visible!important;}
     .drawing-size-trigger{display:flex;align-items:center;gap:8px;min-width:126px;height:40px;padding:6px 9px;border:1px solid #ccd9e5;border-radius:11px;background:linear-gradient(180deg,#fff,#f3f7fa);color:#294963;box-shadow:0 2px 6px rgba(20,45,70,.09);}
@@ -3680,161 +3657,6 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
     }
     #projectManagerView .project-status-filter[data-project-status-filter="all"][aria-pressed="true"]::before{background:#fff;box-shadow:none;}
 
-    /* Compact premium account and synchronization dialog. */
-.cloud-account-dialog{
-  box-sizing:border-box;width:min(520px,calc(100vw - 24px));max-width:520px;
-  max-height:calc(100dvh - 24px);margin:auto;padding:0!important;overflow-x:hidden;overflow-y:auto;
-  border:1px solid #d7e2ec!important;border-radius:20px!important;
-  background:#fff!important;
-  box-shadow:0 24px 64px rgba(17,38,59,.22),0 4px 14px rgba(17,38,59,.08)!important;
-  overscroll-behavior:contain;scrollbar-gutter:stable;
-}
-.cloud-account-heading{
-  display:flex;align-items:center;gap:12px;margin:0!important;padding:19px 22px 17px;
-  border-bottom:1px solid #e7edf3;background:linear-gradient(135deg,#fff 0%,#f7fafc 100%);
-}
-.cloud-account-heading>div{min-width:0}
-.cloud-account-heading h2{
-  margin:0 0 4px!important;color:#213951;font-size:1.22rem!important;
-  font-weight:760;line-height:1.2;letter-spacing:-.025em;
-}
-.cloud-account-heading p{margin:0!important;color:#697d91;font-size:.82rem;line-height:1.4}
-.cloud-account-icon{
-  display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;
-  border:1px solid #d2e1ef;border-radius:13px;
-  background:linear-gradient(145deg,#f0f7fc,#fff);color:#356b9f;
-  box-shadow:0 3px 10px rgba(49,95,145,.08);
-}
-.cloud-account-icon svg{width:23px;height:23px}
-.cloud-account-status{
-  position:relative;margin:15px 22px 13px!important;padding:11px 13px 11px 41px!important;
-  border:1px solid #d7e5f1!important;border-radius:12px!important;
-  background:#f3f8fc!important;color:#49647e!important;
-  font-size:.84rem!important;line-height:1.45!important;
-}
-.cloud-account-status::before{
-  content:'↻';position:absolute;left:13px;top:50%;translate:0 -50%;
-  display:grid;place-items:center;width:18px;height:18px;border-radius:50%;
-  background:#e0edf7;color:#356b9f;font-size:12px;font-weight:800;
-}
-.cloud-account-dialog:has(#cloudLogin[hidden]) .cloud-account-status{
-  border-color:#d7e9df!important;background:#f2f8f4!important;color:#496b57!important;
-}
-.cloud-account-dialog:has(#cloudLogin[hidden]) .cloud-account-status::before{
-  content:'✓';background:#e0f0e5;color:#338052;
-}
-.cloud-account-dialog>label{
-  margin:0 22px 6px!important;color:#667c91!important;
-  font-size:.67rem!important;font-weight:750;letter-spacing:.075em;
-}
-.cloud-account-dialog>input{
-  box-sizing:border-box;width:calc(100% - 44px)!important;min-height:43px;
-  margin:0 22px 12px!important;padding:10px 12px!important;
-  border:1px solid #d5e0e9!important;border-radius:10px!important;
-  background:#fff!important;color:#253b50!important;font-size:.9rem!important;
-}
-.cloud-account-dialog>input:focus{
-  border-color:#77a4ca!important;outline:3px solid rgba(67,126,178,.14);
-}
-.cloud-account-actions{
-  display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;
-  align-items:center;gap:8px!important;margin:0!important;padding:0 22px 14px!important;
-}
-.cloud-account-actions:has(#cloudLogin:not([hidden])){
-  grid-template-columns:minmax(0,1fr)!important;
-}
-.cloud-account-actions:has(#cloudSyncNow:not([hidden])){
-  grid-template-columns:minmax(0,1fr)!important;
-}
-.cloud-account-actions:has(#cloudLogout){
-  margin-top:1px!important;padding:11px 18px!important;
-  border-top:1px solid #e8edf2;background:#f8fafc;
-}
-.cloud-account-actions button{
-  box-sizing:border-box;min-width:0!important;min-height:43px!important;
-  padding:9px 14px!important;border-radius:10px!important;
-  font-size:.83rem!important;font-weight:700!important;line-height:1.25!important;
-  box-shadow:none!important;transition:background-color .16s ease,border-color .16s ease,transform .16s ease;
-}
-.cloud-account-actions button:hover:not(:disabled){transform:translateY(-1px)}
-#cloudLogin,#cloudSyncNow{
-  width:100%;border-color:#315f91!important;
-  background:linear-gradient(135deg,#3b75ad,#2c5e91)!important;color:#fff!important;
-  box-shadow:0 4px 11px rgba(40,87,135,.15)!important;
-}
-#cloudLogin:hover:not(:disabled),#cloudSyncNow:hover:not(:disabled){
-  background:linear-gradient(135deg,#326a9f,#254f7b)!important;
-}
-#cloudLogout{
-  justify-self:start;padding-inline:10px!important;border-color:transparent!important;
-  background:transparent!important;color:#a33d49!important;
-}
-#cloudLogout:hover:not(:disabled){border-color:#f0d0d4!important;background:#fff4f5!important}
-#closeCloudAccount{
-  justify-self:end;min-width:94px!important;border-color:#d7e1ea!important;
-  background:#fff!important;color:#40566b!important;
-}
-#closeCloudAccount:hover:not(:disabled){border-color:#b9ccdc!important;background:#f3f7fa!important}
-.cloud-account-advanced{
-  margin:0 22px 14px;border:1px solid #e0e8ef;border-radius:11px;
-  background:#f9fbfc;overflow:hidden;
-}
-.cloud-account-advanced:has(#cloudUploadDevice[hidden]){display:none}
-.cloud-account-advanced summary{
-  display:flex;align-items:center;justify-content:space-between;gap:12px;
-  min-height:40px;padding:8px 12px;color:#536b82;font-size:.75rem;
-  font-weight:700;cursor:pointer;list-style:none;
-}
-.cloud-account-advanced summary::-webkit-details-marker{display:none}
-.cloud-account-advanced summary::after{
-  content:'⌄';color:#71869a;font-size:15px;line-height:1;transition:rotate .16s ease;
-}
-.cloud-account-advanced[open] summary::after{rotate:180deg}
-#cloudUploadDevice{
-  width:calc(100% - 16px);min-height:40px!important;margin:0 8px 8px!important;
-  border:1px solid #d7e2eb!important;border-radius:9px!important;
-  background:#fff!important;color:#36536e!important;box-shadow:none!important;
-  font-size:.79rem!important;font-weight:650!important;
-}
-.cloud-account-dialog :focus-visible{outline:3px solid rgba(67,126,178,.24);outline-offset:2px}
-@media(max-width:600px){
-  #cloudAccountDialog{padding:max(10px,env(safe-area-inset-top,0px)) max(10px,env(safe-area-inset-right,0px)) max(10px,env(safe-area-inset-bottom,0px)) max(10px,env(safe-area-inset-left,0px))}
-  .cloud-account-dialog{width:min(500px,calc(100vw - 20px));max-height:calc(100dvh - 20px);border-radius:17px!important}
-  .cloud-account-heading{gap:10px;padding:15px 16px 14px}
-  .cloud-account-icon{flex-basis:40px;width:40px;height:40px;border-radius:12px}
-  .cloud-account-icon svg{width:21px;height:21px}
-  .cloud-account-heading h2{font-size:1.1rem!important}
-  .cloud-account-heading p{font-size:.77rem}
-  .cloud-account-status{margin:12px 16px 11px!important;padding:10px 11px 10px 37px!important;font-size:.8rem!important}
-  .cloud-account-status::before{left:11px;width:17px;height:17px}
-  .cloud-account-dialog>label{margin-left:16px!important;margin-right:16px!important}
-  .cloud-account-dialog>input{width:calc(100% - 32px)!important;margin-right:16px!important;margin-left:16px!important}
-  .cloud-account-actions{padding-right:16px!important;padding-left:16px!important}
-  .cloud-account-actions:has(#cloudLogout){padding:9px 12px!important}
-  .cloud-account-actions button{min-height:42px!important}
-  #closeCloudAccount{min-width:84px!important}
-  .cloud-account-advanced{margin-right:16px;margin-bottom:12px;margin-left:16px}
-}
-@media(max-width:360px){
-  .cloud-account-heading{padding-right:13px;padding-left:13px}
-  .cloud-account-status{margin-right:13px!important;margin-left:13px!important}
-  .cloud-account-dialog>label{margin-right:13px!important;margin-left:13px!important}
-  .cloud-account-dialog>input{width:calc(100% - 26px)!important;margin-right:13px!important;margin-left:13px!important}
-  .cloud-account-actions{padding-right:13px!important;padding-left:13px!important}
-  .cloud-account-actions:has(#cloudLogout){gap:4px!important;padding-right:9px!important;padding-left:9px!important}
-  #cloudLogout{padding-inline:5px!important;font-size:.74rem!important}
-  #closeCloudAccount{min-width:76px!important;padding-inline:8px!important}
-  .cloud-account-advanced{margin-right:13px;margin-left:13px}
-}
-@media(max-height:520px) and (orientation:landscape){
-  .cloud-account-dialog{max-height:calc(100dvh - 16px)}
-  .cloud-account-heading{padding-top:12px;padding-bottom:11px}
-  .cloud-account-status{margin-top:10px!important;margin-bottom:9px!important}
-  .cloud-account-advanced{margin-bottom:10px}
-}
-@media(prefers-reduced-motion:reduce){
-  .cloud-account-actions button,.cloud-account-advanced summary::after{transition:none}
-}
   </style>
   <style id="release-1-22-11-tablet-safe-area">
     @media (pointer:coarse) and (min-width:601px) {
@@ -3847,94 +3669,92 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       }
     }
   </style>
-  <style id="release-1-23-5-cloud-dialog">
-    /* Account dialog: clearer, more distinctive connected workspace state. */
-    .cloud-account-dialog:has(#cloudLogin[hidden]){
-      border-color:#cbd8e5!important;
-      box-shadow:0 28px 76px rgba(15,34,53,.30),0 5px 18px rgba(15,34,53,.12)!important;
+  <style id="workspace-sync-panel">
+    #cloudAccountDialog {
+      padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+      background:rgba(13,34,55,.42);backdrop-filter:blur(8px);
     }
-    .cloud-account-dialog:has(#cloudLogin[hidden]) .cloud-account-heading{
-      position:relative;isolation:isolate;overflow:hidden;
-      min-height:112px;padding:22px 24px 20px!important;
-      border:0!important;border-radius:19px 19px 0 0;
-      background:linear-gradient(118deg,#1c3045 0%,#263f59 58%,#315f91 100%)!important;
+    #cloudAccountDialog [hidden]{display:none!important}
+    .sync-panel{
+      --space:22px;--rule:#e4ebf3;width:min(454px,100%);max-height:100%;margin:auto;
+      background:white;color:#1c3753;box-shadow:0 20px 70px #0f233e40,0 4px 12px #0f233e14;
+      border-radius:21px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;
+      font:500 14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
     }
-    .cloud-account-dialog:has(#cloudLogin[hidden]) .cloud-account-heading::after{
-      content:"";position:absolute;z-index:-1;right:-44px;top:-82px;width:205px;height:205px;
-      border:1px solid rgba(255,255,255,.11);border-radius:50%;
-      box-shadow:0 0 0 22px rgba(255,255,255,.035),0 0 0 46px rgba(255,255,255,.025);
+    .sync-panel svg{display:block;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+    .sync-head{
+      display:flex;align-items:center;gap:13px;padding:21px var(--space);color:white;
+      background:linear-gradient(112deg,#18334e,#244e77 74%,#315f8a);
     }
-    .cloud-account-dialog:has(#cloudLogin[hidden]) .cloud-account-icon{
-      flex-basis:48px;width:48px;height:48px;border-color:rgba(255,255,255,.28)!important;
-      border-radius:15px;background:rgba(255,255,255,.12)!important;color:#fff!important;
-      box-shadow:inset 0 1px 0 rgba(255,255,255,.16)!important;
+    .sync-head>div{min-width:0;flex:1}
+    .sync-head h2{color:inherit;font:700 19px/1.25 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:-.4px;margin:0}
+    #syncIdentity{margin:4px 0 0;color:#d9e8f7;font-size:13px;overflow-wrap:anywhere}
+    #syncIdentity:empty,#cloudAccountStatus:empty{display:none}
+    .sync-cloud{width:44px;height:44px;flex:none;display:grid;place-items:center;border:1px solid #ffffff38;background:#ffffff14;border-radius:14px}
+    .sync-cloud svg{width:25px;height:25px}
+    #syncBadge{display:inline-flex;align-items:center;gap:7px;color:#edfff8;font-size:12px;font-weight:600;white-space:nowrap}
+    #syncBadge::before{content:"";width:7px;height:7px;border-radius:50%;background:#79e3bc;box-shadow:0 0 0 4px #76efb417}
+    #syncBadge[data-offline]::before{background:#ffcf80;box-shadow:0 0 0 4px #ffcf8022}
+    .sync-content{padding:10px var(--space) 0}
+    #syncSections{margin-bottom:15px}
+    .sync-row{display:flex;align-items:center;gap:11px;min-height:51px;line-height:1.25;font-weight:600}
+    .sync-row+.sync-row{border-top:1px solid var(--rule)}
+    .sync-symbol{display:grid;place-items:center;width:32px;height:32px;flex:none;color:#33699d;background:#eef5fc;border-radius:10px}
+    .sync-row:nth-child(2) .sync-symbol{color:#17766e;background:#e8f7f3}
+    .sync-row:nth-child(3) .sync-symbol{color:#95631f;background:#fdf4e4}
+    .sync-row:nth-child(4) .sync-symbol{color:#6b5b9c;background:#f3f0fb}
+    .sync-row [data-sync-section]{margin-left:auto;font-size:12.5px;font-weight:550;display:flex;align-items:center;gap:7px;text-align:right;color:#5a7289}
+    .sync-row [data-sync-section]::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:currentColor}
+    .sync-row [data-state=ok]{color:#217456}
+    .sync-row [data-state=ok]::before{background:transparent;border-radius:0;width:10px;height:5px;border:solid currentColor;border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg)}
+    .sync-row [data-state=busy]{color:#295e99}
+    .sync-row [data-state=busy]::before{background:transparent;width:11px;height:11px;border:2px solid #c0d8f0;border-top-color:currentColor}
+    .sync-row [data-state=error]{color:#a03939}
+    .sync-row [data-state=pending]{color:#946116}
+    #cloudAccountStatus{padding:0;margin:6px 0 16px;font-size:13px;line-height:1.55;color:#4a6680;overflow-wrap:anywhere}
+    #cloudAccountStatus[data-tone=warning]{padding:10px 12px;border-radius:10px;background:#fff6e8;color:#825119}
+    #cloudAccountDialog button,#syncAdvanced summary{
+      font:600 14px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+      border-radius:11px;display:flex;align-items:center;justify-content:center;gap:9px;min-height:44px;
+      cursor:pointer;box-shadow:none;padding:9px 14px;touch-action:manipulation;transition:background .15s,filter .15s
     }
-    .cloud-account-dialog:has(#cloudLogin[hidden]) .cloud-account-icon svg{filter:drop-shadow(0 1px 2px rgba(0,0,0,.18))}
-    .cloud-account-dialog:has(#cloudLogin[hidden]) .cloud-account-heading h2{color:#fff!important;font-size:1.3rem!important}
-    .cloud-account-dialog:has(#cloudLogin[hidden]) .cloud-account-heading p{color:#d1deeb!important}
-    .cloud-account-dialog:has(#cloudLogin[hidden]) .cloud-account-heading>div::after{
-      content:"CONT CONECTAT";display:inline-flex;align-items:center;gap:6px;margin-top:9px;
-      color:#c9f1d8;font-size:.61rem;font-weight:800;letter-spacing:.12em;line-height:1;
+    #cloudAccountDialog :is(button,summary):focus-visible{outline:3px solid #79b2ea;outline-offset:2px}
+    #cloudAccountDialog :is(#cloudSyncNow,#cloudLogin){
+      width:100%;color:white;background:#2c6093;border:1px solid #25588c;min-height:46px;box-shadow:0 3px 6px #15395715
     }
-    .cloud-account-dialog:has(#cloudLogin[hidden]) .cloud-account-heading>div::before{
-      content:"";display:inline-block;width:6px;height:6px;margin-right:6px;vertical-align:1px;
-      border-radius:50%;background:#78d89b;box-shadow:0 0 0 3px rgba(120,216,155,.14);
+    #cloudAccountDialog button:not(:disabled):hover{filter:brightness(.95)}
+    #cloudAccountDialog button:not(:disabled):active{filter:brightness(.89)}
+    #cloudAccountDialog button:disabled{opacity:.64;cursor:default}
+    #syncAdvanced{margin:3px 0 4px}
+    #syncAdvanced summary{justify-content:space-between;font-size:13px;padding-inline:2px;color:#4f6b87;list-style:none}
+    #syncAdvanced summary::-webkit-details-marker{display:none}
+    #syncAdvanced summary svg{width:17px}
+    #syncAdvanced[open] svg{transform:rotate(180deg)}
+    #cloudAccountDialog #cloudUploadDevice{width:100%;font-size:13px;background:#f3f8fd;border:1px solid #d6e5f2;color:#255784;margin-bottom:14px}
+    .sync-content:has(#syncAdvanced[hidden]){padding-bottom:18px}
+    .sync-footer{display:flex;align-items:center;gap:8px;justify-content:flex-end;background:#f7f9fc;padding:11px var(--space);border-top:1px solid var(--rule)}
+    #cloudAccountDialog #cloudLogout{margin-right:auto;background:transparent;border:none;color:#a33c48;font-size:13px;padding-inline:2px}
+    #cloudAccountDialog #closeCloudAccount{background:white;border:1px solid #d2e0ef;color:#22476c;min-width:96px}
+    @keyframes sync-turn{to{transform:rotate(360deg)}}
+    @media(prefers-reduced-motion:no-preference){
+      #cloudSyncNow[aria-busy=true] svg,.sync-row [data-state=busy]::before{animation:sync-turn 1s linear infinite}
     }
-    .cloud-account-dialog:has(#cloudLogin[hidden]) .cloud-account-status{
-      display:flex;align-items:center;min-height:54px;margin:18px 24px 16px!important;
-      padding:12px 16px 12px 48px!important;border:1px solid #c7e5d2!important;
-      border-radius:13px!important;background:linear-gradient(100deg,#eff9f2,#f7fbf8)!important;
-      color:#3e654d!important;font-weight:600;
+    @media(max-width:460px),(max-height:540px){
+      .sync-panel{--space:16px;border-radius:17px}
+      .sync-head{padding-block:15px;gap:10px}
+      .sync-head h2{font-size:17px}
+      .sync-cloud{width:37px;height:37px;border-radius:11px}
+      .sync-cloud svg{width:21px;height:21px}
+      .sync-row{min-height:45px}
+      .sync-footer{padding-block:8px}
     }
-    .cloud-account-dialog:has(#cloudLogin[hidden]) .cloud-account-status::before{
-      left:15px;width:22px;height:22px;border-radius:8px;background:#d9f0e1!important;
-      color:#26814b!important;font-size:13px;
+    @media(max-width:400px){#syncBadge{font-size:0;gap:0;margin-right:4px}.sync-row{gap:8px}.sync-row [data-sync-section]{font-size:12px}}
+    @media(max-height:460px) and (min-width:560px){
+      .sync-panel{width:min(650px,100%)}
+      #syncSections{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px;margin-bottom:8px}
+      .sync-row:nth-child(2){border:0}
+      .sync-head{padding-block:10px}
     }
-    .cloud-account-dialog:has(#cloudLogin[hidden]) #cloudSyncNow{
-      min-height:48px!important;border:1px solid #315f91!important;border-radius:12px!important;
-      background:linear-gradient(135deg,#3d75ad,#285783)!important;
-      box-shadow:0 7px 16px rgba(40,87,135,.20)!important;font-size:.87rem!important;
-    }
-    .cloud-account-dialog:has(#cloudLogin[hidden]) .cloud-account-advanced{
-      margin:0 24px 16px!important;border-color:#d6e1eb!important;border-radius:13px!important;
-      background:#f6f9fc!important;
-    }
-    .cloud-account-dialog:has(#cloudLogin[hidden]) .cloud-account-advanced summary{
-      min-height:43px;padding-inline:14px;color:#334e68!important;font-size:.78rem;
-    }
-    .cloud-account-dialog:has(#cloudLogin[hidden]) #cloudUploadDevice{
-      min-height:42px!important;margin:0 9px 9px!important;width:calc(100% - 18px);
-      border-color:#ccdae7!important;border-radius:10px!important;background:#fff!important;
-      color:#294e72!important;
-    }
-    .cloud-account-dialog:has(#cloudLogin[hidden]) .cloud-account-actions:has(#cloudLogout){
-      min-height:70px;margin-top:2px!important;padding:12px 24px!important;
-      border-top:1px solid #e4eaf0;background:#f7f9fb!important;
-    }
-    .cloud-account-dialog:has(#cloudLogin[hidden]) #cloudLogout{
-      min-height:40px!important;padding-inline:12px!important;border:1px solid transparent!important;
-      border-radius:10px!important;background:transparent!important;color:#a13b48!important;
-      font-size:.79rem!important;
-    }
-    .cloud-account-dialog:has(#cloudLogin[hidden]) #closeCloudAccount{
-      min-width:96px!important;min-height:42px!important;border-color:#d4dfe8!important;
-      border-radius:10px!important;background:#fff!important;color:#354d64!important;
-    }
-    @media(max-width:600px){
-      .cloud-account-dialog:has(#cloudLogin[hidden]) .cloud-account-heading{min-height:100px;padding:17px 17px 15px!important}
-      .cloud-account-dialog:has(#cloudLogin[hidden]) .cloud-account-icon{flex-basis:42px;width:42px;height:42px}
-      .cloud-account-dialog:has(#cloudLogin[hidden]) .cloud-account-heading h2{font-size:1.12rem!important}
-      .cloud-account-dialog:has(#cloudLogin[hidden]) .cloud-account-status{min-height:48px;margin:14px 16px 12px!important;padding:10px 12px 10px 42px!important;font-size:.79rem!important}
-      .cloud-account-dialog:has(#cloudLogin[hidden]) .cloud-account-status::before{left:12px}
-      .cloud-account-dialog:has(#cloudLogin[hidden]) .cloud-account-advanced{margin:0 16px 12px!important}
-      .cloud-account-dialog:has(#cloudLogin[hidden]) .cloud-account-actions:has(#cloudLogout){min-height:62px;padding:9px 14px!important}
-    }
-    @media(max-width:360px){
-      .cloud-account-dialog:has(#cloudLogin[hidden]) .cloud-account-heading{padding-inline:13px!important}
-      .cloud-account-dialog:has(#cloudLogin[hidden]) .cloud-account-status{margin-right:13px!important;margin-left:13px!important}
-      .cloud-account-dialog:has(#cloudLogin[hidden]) .cloud-account-actions:has(#cloudLogout){padding-inline:9px!important}
-    }
-    @media(prefers-reduced-motion:reduce){.cloud-account-dialog *{scroll-behavior:auto!important}}
   </style>
   <style id="notes-account-redesign">
     #workspaceNotes .workspace-notes-heading {
@@ -4141,22 +3961,32 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
     </section>
   </div>
   <div id="cloudAccountDialog" class="save-dialog-backdrop" hidden>
-    <div class="save-dialog cloud-account-dialog" role="dialog" aria-modal="true" aria-labelledby="cloudAccountDialogTitle">
-      <div class="cloud-account-heading"><span class="cloud-account-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 7h-3.2A6 6 0 0 0 5.4 9.2 4.5 4.5 0 0 0 6.5 18H18a4 4 0 0 0 2-7.5"></path><path d="m8 13 2.2 2.2L15.5 10"></path></svg></span><div><h2 id="cloudAccountDialogTitle">Cont și sincronizare</h2><p>Același spațiu de lucru pe toate dispozitivele tale.</p></div></div>
-      <p id="cloudAccountStatus" class="cloud-account-status">Intră în cont pentru a-ți sincroniza proiectele între PC și tabletă.</p>
-      <label for="cloudEmail">E-mail</label>
-      <input id="cloudEmail" type="email" autocomplete="email" inputmode="email" placeholder="nume@email.ro">
-      <label for="cloudPassword">Parolă</label>
-      <input id="cloudPassword" type="password" autocomplete="current-password" placeholder="Parola contului">
-      <div class="save-dialog-actions cloud-account-actions">
-        <button class="ui-action ui-action-primary" type="button" id="cloudLogin">Intră în cont</button>
-        <button class="ui-action ui-action-primary" type="button" id="cloudSyncNow">Sincronizează acum</button>
+    <div class="sync-panel" role="dialog" aria-modal="true" aria-labelledby="cloudAccountDialogTitle">
+      <header class="sync-head">
+        <span class="sync-cloud" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 18H6a4.5 4.5 0 0 1-1-8.9A7 7 0 0 1 18.5 8a5 5 0 0 1 0 10H17"/><path d="m8 14 4-4 4 4m-4-4v11"/></svg></span>
+        <div><h2 id="cloudAccountDialogTitle">Cont și sincronizare</h2><p id="syncIdentity"></p></div>
+        <span id="syncBadge" hidden></span>
+      </header>
+      <div class="sync-content">
+        <div id="syncSections" hidden aria-label="Starea sincronizării" role="list">
+          <div class="sync-row" role="listitem"><span class="sync-symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7v11a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8L9 4H5a2 2 0 0 0-2 2v1Zm0 3h18"/></svg></span>Proiecte<span data-sync-section="projects"></span></div>
+          <div class="sync-row" role="listitem"><span class="sync-symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM8.5 7h7m-7 4h.3m3.1 0h.3m3.1 0h.3m-7.1 3.3h.3m3.1 0h.3m3.1 0h.3m-7.1 3.3h.3m3.1 0h.3m3.1 0h.3"/></svg></span>Devize<span data-sync-section="estimates"></span></div>
+          <div class="sync-row" role="listitem"><span class="sync-symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm3 5h6m-6 4h4M3 7h4m-4 5h4m-4 5h4"/></svg></span>Notițe<span data-sync-section="notes"></span></div>
+          <div class="sync-row" role="listitem"><span class="sync-symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 7 9-5 9 5v10l-9 5-9-5V7Zm0 0 9 5 9-5m-9 5v10M7.5 4.5l9 5"/></svg></span>Inventar<span data-sync-section="inventory"></span></div>
+        </div>
+        <p id="cloudAccountStatus" role="status" aria-live="polite"></p>
+        <label for="cloudEmail" hidden>E-mail</label>
+        <input id="cloudEmail" type="email" autocomplete="email" inputmode="email" hidden>
+        <label for="cloudPassword" hidden>Parolă</label>
+        <input id="cloudPassword" type="password" autocomplete="current-password" hidden>
+        <button type="button" id="cloudLogin">Conectează Google</button>
+        <button type="button" id="cloudSyncNow" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 5v6h-6M4 19v-6h6M4 9a8.3 8.3 0 0 1 14.8-2L20 11M4 13l1.2 4A8.3 8.3 0 0 0 20 15"/></svg><span>Sincronizează acum</span></button>
+        <details id="syncAdvanced" hidden><summary>Opțiuni avansate<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><button type="button" id="cloudUploadDevice" hidden>Încarcă datele acestui dispozitiv</button></details>
       </div>
-      <details class="cloud-account-advanced"><summary>Opțiuni avansate</summary><button type="button" id="cloudUploadDevice" hidden>Încarcă datele acestui dispozitiv</button></details>
-      <div class="save-dialog-actions cloud-account-actions">
-        <button type="button" id="cloudLogout">Ieși din cont</button>
-        <button class="ui-action ui-action-secondary" type="button" id="closeCloudAccount">Închide</button>
-      </div>
+      <footer class="sync-footer">
+        <button type="button" id="cloudLogout" hidden>Deconectează contul</button>
+        <button type="button" id="closeCloudAccount">Închide</button>
+      </footer>
     </div>
   </div>
   <div id="saveProjectDialog" class="save-dialog-backdrop" hidden>
@@ -4982,7 +4812,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       const firebaseProjectBaseKey = id => 'firebase-project-base-v1:' + id;
       const deferredProjectConflicts = new Set();
       const projectVersion = 2;
-      const APP_VERSION = '1.40.2';
+      const APP_VERSION = '1.40.3';
       const projectMigrationMetaKey = 'project-migration-v1';
       const floatingToolbarStorageKey = 'fisa-atelier-fullscreen-palette-position';
       const fullscreenDockStorageKey = 'fisa-atelier-fullscreen-draw-position-v2';
@@ -5058,7 +4888,93 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
               : 'Descărcarea proiectelor nu s-a încheiat. Cele deja salvate sunt păstrate; aplicația va reîncerca automat.';
         updateCloudAccountUi();
       }
-      function getCloudStatusMessage() { if(firebaseInitialized&&!firebaseAuthReady)return 'Se restabilește sesiunea Google… Datele locale sunt păstrate.';if(firebaseSessionError)return firebaseSessionError; if (firebaseUser) { const account=firebaseUser.email?`Cont Google: ${firebaseUser.email}. `:'';return account+(firebaseSyncError()||window.atelierNotes?.manager?.syncError||window.atelierEstimates?.error||(!firebaseProjectsChecked?'Cont conectat. Se verifică proiectele din cloud…':firebaseSyncInProgress||pendingFirebaseRecords.size||firebasePendingDeletionCount?'Datele locale se încarcă în cloud.':firebaseCloudProjectCount===0?'Nu există încă proiecte în cloud pentru acest cont. Pe dispozitivul unde apar, deschide Opțiuni avansate → Încarcă datele acestui dispozitiv.':'Proiectele din cloud au fost verificate. Sincronizarea este activă.')); } if (firebaseInitialized) return 'Conectează același cont Google pe tabletă și PC pentru a sincroniza proiectele, devizele, notițele și inventarul.'; if (!googleDriveConnected) return 'Conectează același cont Google pe PC și tabletă pentru sincronizare live.'; return googleDriveAuthorizationNeeded ? 'Google Drive este configurat. Apasă „Sincronizează acum” pentru a reîmprospăta accesul.' : 'Google Drive este conectat. Proiectele se salvează local și se actualizează automat între tabletă și PC.'; }
+      const syncIssues=new Map();
+      let syncRun=null, syncAccountId=null;
+      window.addEventListener('atelier-sync-account',()=>{
+        syncIssues.clear();syncRun=null;
+        window.dispatchEvent(new Event('atelier-project-sync-idle'));
+      });
+      const syncParts=['projects','estimates','notes','inventory'];
+      const partLabels={ok:'Sincronizat',busy:'În curs',pending:'În așteptare',error:'De verificat',idle:'Automat',offline:'Offline'};
+      function accountPartState(part){
+        if(navigator.onLine===false)return 'offline';
+        const run=syncRun?.states?.[part];
+        if(run==='busy')return run;
+        if(part==='projects'){
+          if(firebaseRunning||firebaseSyncInProgress)return 'busy';
+          if(firebaseSyncError())return 'error';
+          if(!firebaseProjectsChecked||pendingFirebaseRecords.size||firebasePendingDeletionCount||firebasePendingRemote)return 'pending';
+        }
+        if(part==='estimates'){
+          const estimates=window.atelierEstimates;
+          if(!estimates)return 'error';
+          if(estimates.error)return 'error';
+          if(estimates.busy)return 'busy';
+          if(estimates.pending)return 'pending';
+        }
+        if(part==='notes'){
+          const notes=window.atelierNotes?.manager;
+          if(!notes)return 'error';
+          if(notes.syncing)return 'busy';
+          if(notes.syncError)return 'error';
+          if(notes.syncState&&notes.syncState!=='ok')return notes.syncState;
+        }
+        if(part==='inventory'){
+          const inventory=window.atelierInventory;
+          if(!inventory)return 'error';
+          if(inventory.syncState&&inventory.syncState!=='ok')return inventory.syncState;
+        }
+        return run||syncIssues.get(part)||'ok';
+      }
+      function getCloudStatusMessage(){
+        if(firebaseInitialized&&!firebaseAuthReady)return 'Se restabilește sesiunea Google…';
+        if(firebaseSessionError)return firebaseSessionError;
+        if(navigator.onLine===false)return 'Ești offline. Sincronizarea se reia automat când revine internetul.';
+        if(firebaseUser){
+          if(syncRun)return 'Se verifică datele de pe acest dispozitiv și din cloud…';
+          const error=firebaseSyncError()||window.atelierEstimates?.error||window.atelierNotes?.manager?.syncError;
+          if(error)return error;
+          if(window.atelierInventory?.syncState==='error')return 'Inventarul nu s-a sincronizat complet. Aplicația va reîncerca automat.';
+          if(window.atelierEstimates?.waiting)return 'Revino la lista de devize pentru a primi modificările din cloud.';
+          if(syncIssues.size)return 'Unele date sunt încă în așteptare. Verifică secțiunile de mai sus și reîncearcă.';
+          if(window.atelierEstimates?.streaming)return 'Unele fișiere ale devizelor sunt disponibile doar online.';
+          return '';
+        }
+        if(syncIssues.has('drive'))return 'Nu am putut sincroniza cu Google Drive. Verifică accesul și încearcă din nou.';
+        if(googleDriveConnected&&!firebaseInitialized)return googleDriveAuthorizationNeeded?'Reînnoiește accesul la Google Drive.':'Google Drive sincronizează doar proiectele.';
+        return firebaseInitialized?'Folosește același cont Google pe toate dispozitivele pentru proiecte, devize, notițe și inventar.':'Conectează Google Drive pentru proiecte. Pentru toate secțiunile, reîncearcă atunci când serviciul de sincronizare este disponibil.';
+      }
+      function renderSyncPanel(){
+        const user=firebaseUser,connected=Boolean(user||!firebaseInitialized&&googleDriveConnected);
+        const offline=navigator.onLine===false;
+        const id=user?.uid||(connected?'drive':null);
+        if(syncAccountId!==id){syncAccountId=id;syncRun=null;syncIssues.clear();}
+        const badge=document.getElementById('syncBadge');
+        badge.hidden=!connected;
+        badge.textContent=offline?'Offline':'Conectat';
+        badge.toggleAttribute('data-offline',offline);
+        document.getElementById('syncIdentity').textContent=user?.email||user?.displayName||(connected?'Google Drive':'');
+        const list=document.getElementById('syncSections');
+        list.hidden=!user;
+        let warning=offline||!!firebaseSessionError;
+        if(user)for(const row of list.querySelectorAll('[data-sync-section]')){
+          const state=accountPartState(row.dataset.syncSection);
+          if(state==='error')warning=true;
+          if(row.dataset.state===state)continue;
+          row.dataset.state=state;
+          row.textContent=partLabels[state];
+        }
+        const text=getCloudStatusMessage();
+        if(cloudAccountStatus.textContent!==text)cloudAccountStatus.textContent=text;
+        cloudAccountStatus.dataset.tone=warning?'warning':'';
+        const busy=!!syncRun;
+        cloudSyncNowButton.disabled=offline||busy||cloudUploadDeviceButton.disabled;
+        cloudSyncNowButton.setAttribute('aria-busy',String(busy));
+        const label=cloudSyncNowButton.querySelector('span');
+        label.textContent=busy?'Se sincronizează…':'Sincronizează acum';
+        cloudLogoutButton.disabled=busy||cloudUploadDeviceButton.disabled;
+        document.getElementById('syncAdvanced').hidden=!connected||busy;
+      }
       function getEmptyProjectsMessage(){
         if(!firebaseUser)return 'Nu există proiecte încă. Creează un proiect nou sau importă un fișier existent.';
         return firebaseSyncError()||(!firebaseProjectsChecked||firebaseRunning?'Se descarcă proiectele din cloud…':firebaseCloudProjectCount===0?'Contul este conectat, dar încă nu sunt proiecte în cloud. Verifică sincronizarea pe dispozitivul unde apar proiectele.':'Proiectele din cloud vor fi afișate după descărcare. Apasă „Sincronizează acum” pentru a reîncerca.');
@@ -5086,10 +5002,10 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         if(firebaseInitialized&&!firebaseAuthReady){status='Se verifică sesiunea Google';state='syncing';}
         else if (user && navigator.onLine === false) {
           status = 'Offline · salvat local';
-        } else if (user && (firebaseSyncError()||window.atelierNotes?.manager?.syncError||window.atelierEstimates?.error)) {
+        } else if (user && (syncIssues.size||window.atelierInventory?.syncState==='error'||firebaseSyncError()||window.atelierNotes?.manager?.syncError||window.atelierEstimates?.error)) {
           status = 'Verifică sincronizarea';
           state = 'warning';
-        } else if (user && (!firebaseProjectsChecked || firebaseRunning || firebaseSyncInProgress || pendingFirebaseRecords.size || firebasePendingDeletionCount || window.atelierEstimates?.pending)) {
+        } else if (user && (syncRun||!firebaseProjectsChecked || firebaseRunning || firebaseSyncInProgress || pendingFirebaseRecords.size || firebasePendingDeletionCount || window.atelierEstimates?.pending)) {
           status = 'Se actualizează acum';
           state = 'syncing';
         } else if (user) {
@@ -5125,20 +5041,26 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       }
       function updateCloudAccountUi() {
         if (!editorView.hidden) syncEditorProjectHeader();
-        if (cloudAccountStatus) cloudAccountStatus.textContent = getCloudStatusMessage();
+        if(!cloudAccountDialog.hidden||syncRun)renderSyncPanel();
         updateWorkspaceNotesAccountUi();
         if(projectEmptyState&&!projectEmptyState.hidden&&selectedProjectStatusFilter==='all'&&!projectSearch.value.trim())projectEmptyState.textContent=getEmptyProjectsMessage();
         if (cloudAccountButton && !workspaceSyncName) cloudAccountButton.innerHTML = '<span>Cont și sincronizare</span>';
-        if (cloudLoginButton) { cloudLoginButton.hidden = Boolean(firebaseUser) || (googleDriveConnected && !googleDriveAuthorizationNeeded); cloudLoginButton.disabled=firebaseInitialized&&!firebaseAuthReady; cloudLoginButton.textContent = firebaseInitialized ? 'Conectează Google pentru sincronizare live' : (googleDriveConnected ? 'Reîmprospătează accesul Google Drive' : 'Conectează Google Drive'); }
+        if (cloudLoginButton) { cloudLoginButton.hidden = Boolean(firebaseUser) || (googleDriveConnected && !googleDriveAuthorizationNeeded); cloudLoginButton.disabled=firebaseInitialized&&!firebaseAuthReady; cloudLoginButton.textContent = firebaseInitialized ? 'Conectează Google' : (googleDriveConnected ? 'Reîmprospătează accesul Google Drive' : 'Conectează Google Drive'); }
         if (cloudSyncNowButton) cloudSyncNowButton.hidden = firebaseInitialized ? !firebaseUser : !googleDriveConnected;
         if (cloudUploadDeviceButton) cloudUploadDeviceButton.hidden = firebaseInitialized ? !firebaseUser : !googleDriveConnected;
-        if (cloudLogoutButton) { cloudLogoutButton.hidden = !(firebaseUser || googleDriveConnected); cloudLogoutButton.textContent = firebaseUser ? 'Deconectează sincronizarea' : 'Deconectează Google Drive'; }
+        if (cloudLogoutButton) { cloudLogoutButton.hidden = !(firebaseUser || googleDriveConnected); cloudLogoutButton.textContent = firebaseUser ? 'Deconectează contul' : 'Deconectează Google Drive'; }
         [cloudEmailInput, cloudPasswordInput, document.querySelector('label[for="cloudEmail"]'), document.querySelector('label[for="cloudPassword"]')].forEach((el) => { if (el) el.hidden = true; });
       }
-      window.addEventListener('atelier-notes-sync-status',updateCloudAccountUi);
-      window.addEventListener('atelier-estimates-status',updateCloudAccountUi);
-      function openCloudAccountDialog() { updateCloudAccountUi(); cloudAccountDialog.hidden = false; }
-      function closeCloudAccountDialog() { cloudAccountDialog.hidden = true; }
+      for(const [event,key] of [['atelier-notes-sync-status','notes'],['atelier-estimates-status','estimates'],['atelier-inventory-sync-status','inventory'],['atelier-project-sync-idle','projects']]){
+        window.addEventListener(event,()=>{
+          if(key!=='projects'||firebaseProjectsChecked&&!firebaseSyncError()&&!firebaseRunning&&!firebaseSyncInProgress)syncIssues.delete(key);
+          updateCloudAccountUi();
+        });
+      }
+      window.addEventListener('offline',updateCloudAccountUi);
+      window.addEventListener('online',updateCloudAccountUi);
+      function openCloudAccountDialog() { cloudAccountDialog.hidden = false; updateCloudAccountUi(); }
+      function closeCloudAccountDialog() { cloudAccountDialog.hidden = true; document.getElementById('syncAdvanced').open=false; }
 
       function getRecordUpdatedAt(record) {
         const value = record?.payload?.updatedAt || record?.updatedAt || record?.updated_at || 0;
@@ -5584,7 +5506,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         if (!firebaseUser || !firebaseDb) throw new Error('AUTH_REQUIRED');
         const manifestRef = firebaseManifestRef || firebaseDb.collection(firebaseSyncCollection).doc(firebaseUser.uid).collection('state').doc('manifest');
         firebaseManifestRef = manifestRef;
-        const snapshot = await manifestRef.get();
+        const snapshot = await manifestRef.get({source:'server'});
         const remote = snapshot.exists ? snapshot.data() : { inventory: {}, inventoryTombstones: {} };
         const inventory = remote.inventory || {};
         const changed = Object.values(inventory).filter(meta => String(localVersions[meta.id] || '') !== String(meta.updatedAt || ''));
@@ -5643,7 +5565,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         if (!firebaseUser || !firebaseDb) throw new Error('AUTH_REQUIRED');
         const manifestRef = firebaseManifestRef || firebaseDb.collection(firebaseSyncCollection).doc(firebaseUser.uid).collection('state').doc('manifest');
         firebaseManifestRef = manifestRef;
-        const snapshot = await manifestRef.get();
+        const snapshot = await manifestRef.get({source:'server'});
         const remote = snapshot.exists ? snapshot.data() : { inventoryFolders: {}, inventoryFolderTombstones: {} };
         const folders = remote.inventoryFolders || {};
         const changed = Object.values(folders).filter(meta => String(localVersions[meta.id] || '') !== String(meta.updatedAt || ''));
@@ -5836,9 +5758,9 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           }await done;return applied;
         }finally{database.close();}
       }
-      async function firebaseReconcile(remote) {
+      async function firebaseReconcile(remote,{manual=false}={}) {
         if (!firebaseUser || !remote) return false;
-        if(hasOpenWorkspaceEditor()||isNotesWorkspaceActive()||document.hidden||isContinuousInteractionActive()){deferFirebaseReconcile(remote);return false;}
+        if(hasOpenWorkspaceEditor()||(!manual&&isNotesWorkspaceActive())||document.hidden||isContinuousInteractionActive()){deferFirebaseReconcile(remote);return false;}
         if (firebaseRunning) {
           firebasePendingRemote = remote;
           return false;
@@ -5856,7 +5778,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           const protectedOfflineIds = await getPendingFirebaseRecordIds();
           const protectedDeletionIds = await getPendingFirebaseDeletionIds();
           for (const [id, deletedAt] of Object.entries(remote.tombstones || {})) {
-            if(isContinuousInteractionActive()||document.hidden||hasOpenWorkspaceEditor()||isNotesWorkspaceActive()){deferFirebaseReconcile(remote);return false;}
+            if(isContinuousInteractionActive()||document.hidden||hasOpenWorkspaceEditor()||(!manual&&isNotesWorkspaceActive())){deferFirebaseReconcile(remote);return false;}
             if (protectedOfflineIds.has(id)||firebaseProjectProtected(id)) continue;
             const localRecord=localMap.get(id);
             const base=localRecord?await getMetaValue(firebaseProjectBaseKey(id)):null;
@@ -5873,7 +5795,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
             }
           }
           for (const meta of Object.values(remote.records || {})) {
-            if(isContinuousInteractionActive()||document.hidden||hasOpenWorkspaceEditor()||isNotesWorkspaceActive()){deferFirebaseReconcile(remote);return false;}
+            if(isContinuousInteractionActive()||document.hidden||hasOpenWorkspaceEditor()||(!manual&&isNotesWorkspaceActive())){deferFirebaseReconcile(remote);return false;}
             if (protectedOfflineIds.has(meta.id) || protectedDeletionIds.has(meta.id) || firebaseProjectProtected(meta.id)) continue;
             const localRecord=localMap.get(meta.id);
             const base=localRecord?await getMetaValue(firebaseProjectBaseKey(meta.id)):null;
@@ -5888,7 +5810,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
               }
               try{
                 const remoteRecord = await firebaseLoadRecord(meta);
-                if(isContinuousInteractionActive()||document.hidden||hasOpenWorkspaceEditor()||isNotesWorkspaceActive()){deferFirebaseReconcile(remote);return false;}
+                if(isContinuousInteractionActive()||document.hidden||hasOpenWorkspaceEditor()||(!manual&&isNotesWorkspaceActive())){deferFirebaseReconcile(remote);return false;}
                 if(!remoteRecord)throw new Error('SYNC_MISSING_CHUNK');
                 if (localRecord) {
                   const full=await readProjectRecord(meta.id);if(full&&JSON.stringify(full)!==JSON.stringify(remoteRecord))await createProjectBackup(full, 'firebase-merge-recovery');
@@ -5901,7 +5823,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           }
           const refreshed = await readProjectSummaries();
           for (const localRecord of refreshed) {
-            if(isContinuousInteractionActive()||document.hidden||hasOpenWorkspaceEditor()||isNotesWorkspaceActive()){deferFirebaseReconcile(remote);return false;}
+            if(isContinuousInteractionActive()||document.hidden||hasOpenWorkspaceEditor()||(!manual&&isNotesWorkspaceActive())){deferFirebaseReconcile(remote);return false;}
             if(failedDownloads.has(localRecord.id)||firebaseProjectProtected(localRecord.id))continue;
             if (protectedOfflineIds.has(localRecord.id) || protectedDeletionIds.has(localRecord.id)) continue;
             const remoteMeta = remote.records?.[localRecord.id];
@@ -5920,6 +5842,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         }catch(error){noteFirebaseDownloadFailure(error);throw error;}
         finally {
           firebaseRunning = false;
+          window.dispatchEvent(new Event('atelier-project-sync-idle'));
           if(!isContinuousInteractionActive()&&!hasOpenWorkspaceEditor()&&!projectManagerView.hidden)await renderProjectCards();else projectManagerNeedsRefresh=true;
           updateCloudAccountUi();
           const pendingRemote = firebasePendingRemote;
@@ -6084,7 +6007,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           console.warn('Coada Firebase nu a putut fi procesată.', error);
         } finally {
           firebaseSyncInProgress = false;
-          updateCloudAccountUi();
+          window.dispatchEvent(new Event('atelier-project-sync-idle'));
           if (pendingFirebaseRecords.size && navigator.onLine !== false && canUploadProjectSnapshots()) {
             window.clearTimeout(firebaseSyncTimer);
             firebaseSyncTimer = window.setTimeout(() => flushPendingFirebaseRecords(), 5000);
@@ -6246,6 +6169,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           if(firebaseManifestUnsubscribe){firebaseManifestUnsubscribe();firebaseManifestUnsubscribe=null;}
           stopFirebaseRealtimeSignal();clearInterval(firebaseLiveRefreshTimer);clearInterval(firebaseManagerRefreshTimer);clearTimeout(firebaseReconcileIdleTimer);firebasePendingRemote=null;
           firebaseManifest=null;firebaseManifestRef=null;firebaseLastRemoteUpdatedAt='';updateCloudAccountUi();notifyA4NotesCloudChange();notifyInventoryCloudChange();
+          window.dispatchEvent(new Event('atelier-sync-account'));
           window.dispatchEvent(new CustomEvent('atelier-estimates-account'));
           if(!firebaseUser||!firebaseDb)return;
           const ref=firebaseDb.collection(firebaseSyncCollection).doc(uid).collection('state').doc('manifest');firebaseManifestRef=ref;
@@ -6617,7 +6541,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         } catch (error) {
           console.warn('Proiectele nu au putut fi descărcate din cloud.', error);
           if (cloudAccountStatus) {
-            cloudAccountStatus.textContent = 'Cont conectat, dar proiectele nu s-au descărcat încă. Apasă „Sincronizează acum”.';
+            cloudAccountStatus.textContent = 'Descărcarea nu s-a încheiat. Reîncearcă sincronizarea.';
           }
         }
         subscribeToCloudProjects();
@@ -13387,44 +13311,83 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       workspaceNotesAccountButton?.addEventListener('click', openCloudAccountDialog);
       closeCloudAccountButton.addEventListener('click', closeCloudAccountDialog);
       cloudLoginButton.addEventListener('click', signInToCloud);
-      cloudSyncNowButton.addEventListener('click', async () => {
-        try {
-          const estimateJob=firebaseUser?window.atelierEstimates?.sync?.():null;
-          if (firebaseInitialized && !firebaseUser) {
-            throw new Error('AUTH_REQUIRED');
-          } else if (firebaseUser) {
-            const completed = await flushPendingFirebaseRecords({allowWorkspace:true});
-            if (!completed) throw new Error('SYNC_PENDING');
-            const remoteRef = firebaseManifestRef || firebaseDb.collection(firebaseSyncCollection).doc(firebaseUser.uid).collection('state').doc('manifest');
-            firebaseManifestRef = remoteRef;
-            const remote = await remoteRef.get();
-            const received=await firebaseReconcile(remote.data() || { version: 1, records: {}, tombstones: {} });
-            if(received===false||firebaseSyncError())throw new Error('SYNC_PENDING');
-          } else if (googleDriveConnected) {
-            await googleDriveTokenFor(true);
-            googleDriveAuthorizationNeeded = false;
-            await googleDriveSync();
-          } else {
-            await synchronizeCloudProjects();
-          }
-          const notesCompleted=await window.atelierNotes?.sync?.().catch((error)=>{console.warn('Sincronizarea notițelor va reîncerca.',error);return false;});
-          const inventoryCompleted=await window.atelierInventory?.sync?.().catch((error)=>{console.warn('Sincronizarea inventarului va reîncerca.',error);return false;});
-          updateCloudAccountUi();
-          if((await estimateJob)===false||notesCompleted===false||inventoryCompleted===false){cloudAccountStatus.textContent=window.atelierEstimates?.error||window.atelierNotes?.manager?.syncError||'Sincronizarea este încă în curs. Datele locale sunt păstrate; aplicația va reîncerca.';return;}
-          showSaveToast('Proiectele, devizele, notițele și inventarul sunt sincronizate.');
-          closeCloudAccountDialog();
-        } catch (error) {
-          if(firebaseUser&&error?.message!=='SYNC_PENDING')noteFirebaseDownloadFailure(error);
-          googleDriveAuthorizationNeeded = googleDriveConnected;
-          updateCloudAccountUi();
-          cloudAccountStatus.textContent = error?.message === 'AUTH_REQUIRED'
-            ? 'Conectarea Google nu este încă activă. Apasă „Conectează Google pentru sincronizare live”, alege contul Google și încearcă din nou.'
-            : (firebaseSyncError() || 'Nu am putut sincroniza acum. Proiectele locale nu au fost modificate. Verifică internetul și încearcă din nou.');
-          console.warn('Sincronizarea manuală a eșuat.', error);
+      async function syncAccountProjects(current){
+        // Wait for an existing background pass instead of starting a second writer.
+        if(firebaseSyncInProgress||firebaseRunning){
+          await new Promise(resolve=>{
+            const done=()=>{
+              if(current()&&(firebaseSyncInProgress||firebaseRunning))return;
+              window.removeEventListener('atelier-project-sync-idle',done);
+              resolve();
+            };
+            window.addEventListener('atelier-project-sync-idle',done);
+            done();
+          });
         }
-      });
+        if(!current()||hasOpenWorkspaceEditor()||isContinuousInteractionActive())return false;
+        if(!await flushPendingFirebaseRecords({allowWorkspace:true})||!current())return false;
+        const ref=firebaseManifestRef||firebaseDb.collection(firebaseSyncCollection).doc(firebaseUser.uid).collection('state').doc('manifest');
+        firebaseManifestRef=ref;
+        const deferredBeforeRead=firebasePendingRemote;
+        let snapshot;
+        try{snapshot=await ref.get({source:'server'});}
+        catch(error){if(current())noteFirebaseDownloadFailure(error);throw error;}
+        if(!current()||snapshot.metadata?.fromCache)return false;
+        // Do not discard a newer snapshot received while the server read was in flight.
+        if(firebasePendingRemote===deferredBeforeRead)firebasePendingRemote=null;
+        const ok=await firebaseReconcile(snapshot.data()||{version:1,records:{},tombstones:{}},{manual:true});
+        return ok&&!firebaseSyncError();
+      }
+      async function syncWholeAccount(){
+        if(syncRun||navigator.onLine===false||cloudUploadDeviceButton.disabled)return;
+        const uid=firebaseUser?.uid, generation=firebaseAuthGeneration;
+        const run={states:{}};
+        const current=()=>syncRun===run&&generation===firebaseAuthGeneration&&uid===firebaseUser?.uid;
+        const jobs=uid?{
+          projects:()=>syncAccountProjects(current),
+          estimates:()=>window.atelierEstimates?.sync(),
+          notes:()=>window.atelierNotes?.sync(),
+          inventory:()=>window.atelierInventory?.sync({manual:true})
+        }:{
+          drive:async()=>{
+            if(firebaseInitialized||!googleDriveConnected)throw Error('AUTH_REQUIRED');
+            if(googleDriveRunning)return false;
+            await googleDriveTokenFor(true);
+            googleDriveAuthorizationNeeded=false;
+            await googleDriveSync();
+            return !googleDriveAuthorizationNeeded;
+          }
+        };
+        syncRun=run;
+        syncIssues.clear();
+        for(const key of Object.keys(jobs))run.states[key]='busy';
+        updateCloudAccountUi();
+        try{
+          // A failure in one collection must not prevent the others from running.
+          await Promise.allSettled(Object.entries(jobs).map(async([key,job])=>{
+            let result;
+            try{result=await job()===true?'ok':'pending';}
+            catch(error){result='error';console.warn('Sincronizare incompletă',key,error);}
+            if(!current())return;
+            run.states[key]=result;
+            if(result!=='ok')syncIssues.set(key,result);
+            renderSyncPanel();
+          }));
+        }finally{
+          if(syncRun===run){
+            syncRun=null;
+            updateCloudAccountUi();
+            if(generation===firebaseAuthGeneration&&uid===firebaseUser?.uid&&navigator.onLine!==false&&!syncIssues.size&&(!uid||syncParts.every(part=>accountPartState(part)==='ok'))){
+              showSaveToast('Sincronizare încheiată.');
+            }
+          }
+        }
+      }
+      cloudSyncNowButton.addEventListener('click',syncWholeAccount);
       cloudUploadDeviceButton.addEventListener('click', async () => {
+        if(syncRun||cloudUploadDeviceButton.disabled)return;
         cloudUploadDeviceButton.disabled = true;
+        renderSyncPanel();
         try {
           if (firebaseUser) {
             await forceUploadFirebaseFromThisDevice();
@@ -13436,9 +13399,11 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           console.warn('Încărcarea de recuperare a eșuat.', error);
           cloudAccountStatus.textContent = error?.message === 'AUTH_REQUIRED'
             ? 'Conectează același cont Google pentru sincronizare și încearcă din nou.'
-            : 'Nu am putut trimite proiectele. Proiectele locale nu au fost modificate; verifică internetul și încearcă din nou.';
+            : 'Încărcarea nu s-a încheiat. Verifică internetul și încearcă din nou.';
         } finally {
           cloudUploadDeviceButton.disabled = false;
+          cloudLogoutButton.disabled=false;
+          cloudSyncNowButton.disabled=navigator.onLine===false;
         }
       });
       cloudLogoutButton.addEventListener('click', async () => {
@@ -13881,9 +13846,9 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
   </script>
 
 <script src="notes/pdf-lib.min.js"></script>
-<script src="notes/notes-editor.js?v=1.40.2"></script>
+<script src="notes/notes-editor.js?v=1.40.3"></script>
 <link rel="stylesheet" href="inventory/inventory.css?v=1.24.10">
-<script src="inventory/inventory.js?v=1.40.2"></script>
+<script src="inventory/inventory.js?v=1.40.3"></script>
 
 <style id="workspace-account-notes-layout-v1238">
   #workspaceNotes .workspace-notes-heading {
@@ -14039,73 +14004,6 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
   .project-manager-actions .ui-action,
   .workspace-notes-actions .ui-action {min-height:44px;white-space:nowrap;}
 
-  /* Account panel: richer visual hierarchy, compact fields, clearer action zones. */
-  .cloud-account-dialog {
-    width:min(520px,calc(100vw - 32px))!important;max-width:520px!important;
-    max-height:min(88dvh,760px);overflow:auto!important;
-    padding:0!important;border:1px solid rgba(201,216,229,.94)!important;
-    border-radius:24px!important;background:#fff!important;
-    box-shadow:0 34px 90px rgba(14,34,53,.30),0 5px 16px rgba(14,34,53,.12)!important;
-  }
-  .cloud-account-heading {
-    position:relative;isolation:isolate;overflow:hidden;
-    display:flex;align-items:center;gap:15px;
-    margin:0!important;padding:25px 28px 23px!important;
-    color:#fff;background:linear-gradient(118deg,#1e344a 0%,#294d6d 68%,#356a9b 100%);
-  }
-  .cloud-account-heading::after {
-    content:"";position:absolute;z-index:-1;right:-42px;top:-100px;width:230px;height:230px;
-    border:1px solid rgba(255,255,255,.13);border-radius:50%;
-    box-shadow:0 0 0 21px rgba(255,255,255,.035),0 0 0 43px rgba(255,255,255,.025);
-  }
-  .cloud-account-heading .cloud-account-icon {
-    flex:0 0 50px;width:50px;height:50px;border:1px solid rgba(255,255,255,.26);
-    border-radius:16px;background:rgba(255,255,255,.11);color:#fff;
-    box-shadow:inset 0 1px rgba(255,255,255,.13);
-  }
-  .cloud-account-heading h2 {margin:0 0 5px!important;color:#fff!important;font-size:1.32rem!important;letter-spacing:-.02em;}
-  .cloud-account-heading p {margin:0!important;color:rgba(239,246,252,.78)!important;font-size:.83rem;line-height:1.45;}
-  .cloud-account-status {
-    position:relative;margin:20px 24px 16px!important;padding:14px 16px 14px 46px!important;
-    border:1px solid #d8e5ef!important;border-radius:14px!important;background:#f3f7fb!important;
-    color:#496177!important;font-size:.85rem!important;line-height:1.5!important;
-  }
-  .cloud-account-status::before {
-    left:15px!important;width:21px!important;height:21px!important;border-radius:50%!important;
-    background:#e1edf7!important;color:#356b9e!important;
-  }
-  .cloud-account-dialog > label {
-    display:block;margin:12px 24px 6px!important;color:#526a80!important;
-    font-size:.75rem!important;font-weight:750!important;letter-spacing:.035em;
-  }
-  .cloud-account-dialog > input {
-    display:block;width:calc(100% - 48px)!important;min-height:46px!important;
-    margin:0 24px 10px!important;padding:11px 14px!important;
-    border:1px solid #d4e0ea!important;border-radius:12px!important;
-    background:#fbfcfd!important;color:#263d52!important;box-shadow:inset 0 1px 2px rgba(30,52,74,.03)!important;
-  }
-  .cloud-account-dialog > input:focus {border-color:#6d9ac2!important;box-shadow:0 0 0 3px rgba(76,133,184,.14)!important;}
-  .cloud-account-dialog .cloud-account-actions {gap:10px!important;margin:13px 24px 18px!important;}
-  .cloud-account-dialog .cloud-account-actions button {
-    min-height:46px!important;border-radius:12px!important;font-size:.82rem!important;
-    box-shadow:none!important;transition:transform .16s ease,box-shadow .16s ease,background .16s ease;
-  }
-  .cloud-account-dialog .cloud-account-actions button:hover:not(:disabled) {transform:translateY(-1px);box-shadow:0 6px 15px rgba(30,58,84,.12)!important;}
-  #cloudSyncNow {background:linear-gradient(135deg,#3977ad,#285985)!important;border-color:#2b5d8b!important;}
-  #cloudLogin:not([hidden]) {grid-column:1/-1;}
-  .cloud-account-dialog:has(#cloudEmail[hidden]) .cloud-account-advanced {margin-top:0;}
-  .cloud-account-advanced {
-    margin:0 24px 16px!important;border:1px solid #d9e4ed!important;border-radius:13px!important;
-    background:#f7f9fb!important;
-  }
-  .cloud-account-advanced summary {min-height:42px!important;padding:10px 14px!important;color:#49627a!important;font-size:.78rem!important;}
-  #cloudUploadDevice {min-height:42px!important;border-radius:10px!important;}
-  .cloud-account-dialog .cloud-account-actions:last-child {
-    display:flex!important;justify-content:space-between;align-items:center;
-    margin:0!important;padding:15px 24px!important;border-top:1px solid #e0e7ed;background:#f6f8fa;
-  }
-  #cloudLogout {justify-self:start;color:#a53e4a!important;}
-  #closeCloudAccount {min-width:100px!important;}
   @media(max-width:1100px) {
     .project-manager-content > .project-manager-heading,
     #workspaceNotes > .workspace-notes-heading {
@@ -14123,7 +14021,6 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       display:flex;flex-wrap:wrap;max-width:100%;
     }
     .manager-view-controls {justify-self:end!important;}
-    .cloud-account-dialog {width:min(500px,calc(100vw - 28px))!important;}
   }
   @media(max-width:650px) {
     .project-manager-content > .project-manager-heading,
@@ -14139,14 +14036,6 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
     .manager-notes-filters,.project-status-filters {gap:6px!important;}
     .manager-view-controls {width:100%;justify-content:flex-end;flex-wrap:wrap;}
     .cloud-account-dialog {width:calc(100vw - 20px)!important;max-height:calc(100dvh - 20px);}
-    .cloud-account-heading {padding:20px 19px 18px!important;gap:12px;}
-    .cloud-account-heading .cloud-account-icon {flex-basis:44px;width:44px;height:44px;}
-    .cloud-account-status {margin:16px 16px 12px!important;padding:12px 13px 12px 42px!important;}
-    .cloud-account-dialog > label {margin:10px 16px 5px!important;}
-    .cloud-account-dialog > input {width:calc(100% - 32px)!important;margin:0 16px 8px!important;}
-    .cloud-account-dialog .cloud-account-actions {margin:12px 16px 14px!important;}
-    .cloud-account-advanced {margin:0 16px 14px!important;}
-    .cloud-account-dialog .cloud-account-actions:last-child {padding:13px 16px!important;}
   }
   @media(max-width:390px) {
     .project-manager-heading > .project-manager-actions #pmImportProject span {display:none;}
@@ -15041,9 +14930,9 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
 <link rel="stylesheet" href="./notes/text-selection.css?v=1.29.7">
   <link rel="stylesheet" href="./fullscreen-editor.css?v=1.29.20">
   <link rel="stylesheet" href="./atelier-ui.css?v=1.29.22">
-  <link rel="stylesheet" href="./devize/devize.css?v=1.40.2">
-  <script src="./devize/sync.js?v=1.40.2"></script>
-  <script src="./devize/devize.js?v=1.40.2"></script>
+  <link rel="stylesheet" href="./devize/devize.css?v=1.40.3">
+  <script src="./devize/sync.js?v=1.40.3"></script>
+  <script src="./devize/devize.js?v=1.40.3"></script>
 </body>
 </html>
 

@@ -448,7 +448,7 @@ window.createEstimateSync=function({readList,files,storage,light,restoreLight,fr
   }
   function friendly(err){
     if(err?.code==='permission-denied')return 'Acces refuzat la sincronizarea devizelor. Verifică contul.';
-    if(err?.name==='QuotaExceededError')return 'Nu pot salva local. Eliberează spațiu pe dispozitiv, apoi apasă „Sincronizează acum”.';
+    if(err?.name==='QuotaExceededError')return 'Nu pot salva local. Eliberează spațiu pe dispozitiv, apoi reîncearcă din „Cont și sincronizare”.';
     if(err?.message==='INCOMPLETE')return 'Deviz incomplet la transfer. Reîncerc automat.';
     if(err?.code==='resource-exhausted')return 'Limită de transfer atinsă. Sincronizarea va reîncerca.';
     return 'Sincronizare devize întreruptă. Reîncerc automat.';
@@ -565,6 +565,7 @@ window.createEstimateSync=function({readList,files,storage,light,restoreLight,fr
   window.addEventListener('atelier-estimate-external',()=>{changed();schedule(500);});
   storage.startup.then(()=>{changed();draw();});
   const api={allowed,claim,stream,hydrateModels,remove:localDelete,mark,blocked:id=>installs.has(id),sync:manual,
+    get busy(){return busy;},get waiting(){return waiting.size>0;},get streaming(){return !!session?.streaming;},
     get pending(){return busy||pending||storage.writing;},get error(){return storage.error?friendly(storage.error):message;},
     refresh(){draw();if(waiting.size||!checked)schedule(400);},
     get editing(){return editing();},get count(){return readList().length;}};
