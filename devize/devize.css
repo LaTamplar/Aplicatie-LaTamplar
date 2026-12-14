@@ -615,3 +615,10 @@
   #workspaceEstimates [data-dv=large] header>button{padding-inline:7px}
 }
 
+
+#workspaceEstimates .dv-cloud{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:-6px 0 14px;color:#496783;font-size:13px}
+#workspaceEstimates .dv-cloud [data-dv=cloudLabel]{display:flex;align-items:center;gap:7px;line-height:1.5}
+#workspaceEstimates .dv-cloud [data-dv=cloudLabel]::before{content:"";width:8px;height:8px;border-radius:50%;background:#c78d36;flex:none}
+#workspaceEstimates .dv-cloud [data-state=ok]::before{background:#30816c}
+#workspaceEstimates .dv-cloud [data-state=error]::before{background:#bd4d35}
+#workspaceEstimates .dv-cloud button{font-size:13px;background:#fff}

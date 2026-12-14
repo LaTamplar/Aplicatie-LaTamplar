@@ -45,6 +45,7 @@
         const raw=localStorage.getItem(k);
         try {
           const item=JSON.parse(raw);
+          if(sync&&!sync.allowed(item.id))continue;
           item.title=String(item.title??'');
           for(const row of item.rows){
             for(const field of ['name','qty','price'])row[field]=String(row[field]??'');
@@ -74,7 +75,8 @@
       }
       // Stamp legacy prices before changing a title or a different line in an older quote.
       for(const row of doc.rows)if(!row.front&&row.price&&row.priceUpdated==null)row.priceUpdated=doc.updated||0;
-      doc.updated=Date.now();
+      sync?.claim(doc.id);
+      doc.updated=Math.max(Date.now(),Number(doc.updated||0)+1);
       const raw=JSON.stringify(doc);
       localStorage.setItem(key+doc.id,raw);
       saved=raw;
@@ -82,6 +84,7 @@
       localStorage.setItem(lastKey,doc.id);
       get('status').textContent=storageError?'Salvat local · verifică lista de devize':'Salvat pe acest dispozitiv';
       get('status').classList.remove('warn');
+      sync?.mark(doc.id);
       return true;
     } catch {
       get('status').textContent='Salvarea locală a eșuat. Păstrează pagina deschisă și exportă PDF.';
@@ -937,6 +940,9 @@
           <label class="dv-lookup">${icon('search')}<input data-dv="find" type="search" aria-label="Caută în devize" placeholder="Caută nume sau tip"></label>
           <button data-dv="new" class="dv-primary">${icon('add')}Deviz nou</button>
         </header>
+        <div class="dv-cloud"><span data-dv="cloudLabel" role="status"></span>
+          <button data-dv="sync" hidden>${glyph('M20 6v5h-5M4 18v-5h5M4 9a8 8 0 0 1 15-1l1 3M20 15a8 8 0 0 1-15 1l-1-3')}Sincronizează acum</button>
+        </div>
         <div data-dv="saved"></div>
       </section>
       <section data-dv="work" hidden>
@@ -1019,12 +1025,14 @@
       totals();save();
     };
     get('new').onclick=newEstimate;
+    get('sync').onclick=()=>sync?.sync();
     get('close').onclick=()=>get('dialog').close();
-    get('list').onclick=library;
+    get('list').onclick=()=>library();
     get('delete').onclick=()=>{
-      if(!confirm('Ștergi devizul „'+displayName(doc)+'” de pe acest dispozitiv?'))return;
+      if(!confirm('Ștergi devizul „'+displayName(doc)+'” și fișierele lui? Ștergerea se va aplica și pe dispozitivele sincronizate.'))return;
       try {
         if(localStorage.getItem(key+doc.id)!==(saved??null))return alert('Deviz modificat în altă fereastră. Redeschide-l înainte de ștergere.');
+        sync?.remove(doc.id);
         localStorage.removeItem(key+doc.id);
       }catch{return alert('Nu am putut șterge devizul.');}
       mediaStore(doc.id,[],()=>({models:null,gallery:null,photo:null,view:null,card:null})).catch(reportMedia);
@@ -1106,13 +1114,17 @@
     const db=await mediaDb();
     return new Promise((resolve,reject)=>{
       const tx=db.transaction('files',change?'readwrite':'readonly'),store=tx.objectStore('files');
-      const data={};let remaining=keys.length;
-      tx.oncomplete=()=>resolve(data);
+      const data={};let remaining=keys.length,mediaEdited=false;
+      tx.oncomplete=()=>{
+        resolve(data);
+        if(mediaEdited&&localStorage.getItem(key+target))sync?.mark(target);
+      };
       tx.onabort=()=>reject(tx.error||Error('Salvarea nu a reușit.'));
       function commit(){
         if(!change)return;
         let patch;
         try{patch=change(data);}catch(err){tx.abort();reject(err);return;}
+        mediaEdited=!!patch&&('gallery' in patch||'models' in patch)&&!('base' in patch);
         for(const [key,value] of Object.entries(patch||{})){
           if(value==null)store.delete(target+':'+key);
           else store.put(value,target+':'+key);
@@ -1455,7 +1467,7 @@
         const photo={...await picture(blob),id:freshId(),capture:true};
         await appendFrames(target.id,[photo],{isNew});
         if(isNew){
-          try{target.updated=Date.now();localStorage.setItem(key+target.id,JSON.stringify(target));}
+          try{target.updated=Date.now();sync?.claim(target.id);localStorage.setItem(key+target.id,JSON.stringify(target));sync?.mark(target.id);}
           catch(error){await mediaStore(target.id,[],()=>({gallery:null,card:null}));throw error;}
         }
         if(initialized)await showReference(target.id);
@@ -1599,10 +1611,11 @@
     render();
     drawLinks(true);
     showReference(doc.id);
+    sync?.refresh();
     panel.scrollIntoView({block:'start'});
     getRate();
   }
-  function library(){
+  function library(quiet=false){
     if(doc&&get('status').classList.contains('warn')&&!save())return;
     releaseReference();inGallery=true;
     get('work').hidden=true;get('gallery').hidden=false;
@@ -1649,6 +1662,7 @@
     results.onclick=e=>{
       const b=e.target.closest('[data-open]');if(!b)return;
       const id=entries[b.dataset.open].item.id;
+      if(sync?.blocked(id))return;
       const entry=loadList().find(record=>record.item.id===id);
       if(!entry)return library();
       select(entry);
@@ -1656,7 +1670,7 @@
       enterEstimate();
     };
     show();
-    panel.scrollIntoView({block:'start'});
+    if(!quiet){sync?.refresh();panel.scrollIntoView({block:'start'});}
   }
 
   function newEstimate(){
@@ -2237,6 +2251,32 @@
     }catch(error){console.error(error);alert('Exportul PDF a eșuat. Verifică dacă aplicația s-a încărcat complet.');}
     finally{canvas.width=canvas.height=1;if(doc&&!inGallery)totals();}
   }
+  let syncRefreshTimer;
+  const sync=window.atelierEstimates=window.createEstimateSync?.({
+    readList:loadList,files:mediaStore,frameKeys,framesFrom,framePatch,key,
+    view:id=>!!(doc?.id===id&&!inGallery&&!panel.hidden),
+    changed(){
+      clearTimeout(syncRefreshTimer);
+      syncRefreshTimer=setTimeout(()=>{
+        if(initialized&&inGallery&&!panel.hidden)library(true);
+      },120);
+    },
+    validate(item,id){
+      if(!item||item.id!==id||typeof item.title!=='string'||!Object.hasOwn(templates,item.type)||!Array.isArray(item.rows))return false;
+      if(item.links&&(!Array.isArray(item.links)||item.links.some(l=>!l?.id||!['note','project'].includes(l.type))))return false;
+      try{summary(item);return true;}catch{return false;}
+    },
+    status({text,error,notice,connected,busy,pending}){
+      if(!initialized)return;
+      const label=get('cloudLabel'),button=get('sync');
+      label.textContent=notice&&!error&&!pending?notice:text;
+      label.dataset.state=error?'error':connected&&!pending&&!busy&&navigator.onLine!==false?'ok':'local';
+      button.hidden=!connected;button.disabled=busy||navigator.onLine===false;
+      if(!get('status').classList.contains('warn'))get('status').textContent=text;
+    }
+  });
+
+
   nav.addEventListener('click',()=>{
     for(const el of [document.querySelector('#projectManagerView>.project-manager-content'),...['workspaceNotes','workspaceInventory','workspaceHandles','workspaceAbout'].map(byId)])el.hidden=true;
     otherNavs.forEach(n=>n.removeAttribute('aria-current'));

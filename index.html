@@ -4135,7 +4135,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       </div>
       <section class="about-sync-card" aria-labelledby="aboutSyncTitle">
         <span class="about-sync-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .3-8A6 6 0 0 0 6 9a4.5 4.5 0 0 0 1 9Z"/><path d="m9 13 2 2 4-4"/></svg></span>
-        <div><h3 id="aboutSyncTitle">Salvare și sincronizare</h3><p>Lucrează local pe dispozitiv sau conectează același cont Google pe PC și tabletă pentru a sincroniza proiectele, notițele și inventarul. Verifică starea conexiunii din „Spațiul tău de lucru”, în meniul lateral.</p></div>
+        <div><h3 id="aboutSyncTitle">Salvare și sincronizare</h3><p>Lucrează local pe dispozitiv sau conectează același cont Google pe PC și tabletă pentru a sincroniza proiectele, devizele, notițele și inventarul. Verifică starea conexiunii din „Spațiul tău de lucru”, în meniul lateral.</p></div>
       </section>
       <p class="about-footer-note">Aplicația este gândită să păstreze informațiile atelierului clare, accesibile și ușor de găsit.</p>
     </section>
@@ -4981,7 +4981,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       const firebaseProjectBaseKey = id => 'firebase-project-base-v1:' + id;
       const deferredProjectConflicts = new Set();
       const projectVersion = 2;
-      const APP_VERSION = '1.39.0';
+      const APP_VERSION = '1.40.0';
       const projectMigrationMetaKey = 'project-migration-v1';
       const floatingToolbarStorageKey = 'fisa-atelier-fullscreen-palette-position';
       const fullscreenDockStorageKey = 'fisa-atelier-fullscreen-draw-position-v2';
@@ -5057,7 +5057,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
               : 'Descărcarea proiectelor nu s-a încheiat. Cele deja salvate sunt păstrate; aplicația va reîncerca automat.';
         updateCloudAccountUi();
       }
-      function getCloudStatusMessage() { if(firebaseInitialized&&!firebaseAuthReady)return 'Se restabilește sesiunea Google… Datele locale sunt păstrate.';if(firebaseSessionError)return firebaseSessionError; if (firebaseUser) { const account=firebaseUser.email?`Cont Google: ${firebaseUser.email}. `:'';return account+(firebaseSyncError()||window.atelierNotes?.manager?.syncError||(!firebaseProjectsChecked?'Cont conectat. Se verifică proiectele din cloud…':firebaseSyncInProgress||pendingFirebaseRecords.size||firebasePendingDeletionCount?'Datele locale se încarcă în cloud.':firebaseCloudProjectCount===0?'Nu există încă proiecte în cloud pentru acest cont. Pe dispozitivul unde apar, deschide Opțiuni avansate → Încarcă datele acestui dispozitiv.':'Proiectele din cloud au fost verificate. Sincronizarea este activă.')); } if (firebaseInitialized) return 'Conectează același cont Google pe tabletă și PC pentru a sincroniza proiectele, notițele și inventarul.'; if (!googleDriveConnected) return 'Conectează același cont Google pe PC și tabletă pentru sincronizare live.'; return googleDriveAuthorizationNeeded ? 'Google Drive este configurat. Apasă „Sincronizează acum” pentru a reîmprospăta accesul.' : 'Google Drive este conectat. Proiectele se salvează local și se actualizează automat între tabletă și PC.'; }
+      function getCloudStatusMessage() { if(firebaseInitialized&&!firebaseAuthReady)return 'Se restabilește sesiunea Google… Datele locale sunt păstrate.';if(firebaseSessionError)return firebaseSessionError; if (firebaseUser) { const account=firebaseUser.email?`Cont Google: ${firebaseUser.email}. `:'';return account+(firebaseSyncError()||window.atelierNotes?.manager?.syncError||window.atelierEstimates?.error||(!firebaseProjectsChecked?'Cont conectat. Se verifică proiectele din cloud…':firebaseSyncInProgress||pendingFirebaseRecords.size||firebasePendingDeletionCount?'Datele locale se încarcă în cloud.':firebaseCloudProjectCount===0?'Nu există încă proiecte în cloud pentru acest cont. Pe dispozitivul unde apar, deschide Opțiuni avansate → Încarcă datele acestui dispozitiv.':'Proiectele din cloud au fost verificate. Sincronizarea este activă.')); } if (firebaseInitialized) return 'Conectează același cont Google pe tabletă și PC pentru a sincroniza proiectele, devizele, notițele și inventarul.'; if (!googleDriveConnected) return 'Conectează același cont Google pe PC și tabletă pentru sincronizare live.'; return googleDriveAuthorizationNeeded ? 'Google Drive este configurat. Apasă „Sincronizează acum” pentru a reîmprospăta accesul.' : 'Google Drive este conectat. Proiectele se salvează local și se actualizează automat între tabletă și PC.'; }
       function getEmptyProjectsMessage(){
         if(!firebaseUser)return 'Nu există proiecte încă. Creează un proiect nou sau importă un fișier existent.';
         return firebaseSyncError()||(!firebaseProjectsChecked||firebaseRunning?'Se descarcă proiectele din cloud…':firebaseCloudProjectCount===0?'Contul este conectat, dar încă nu sunt proiecte în cloud. Verifică sincronizarea pe dispozitivul unde apar proiectele.':'Proiectele din cloud vor fi afișate după descărcare. Apasă „Sincronizează acum” pentru a reîncerca.');
@@ -5065,8 +5065,8 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       function getSyncIndicatorLabel() {
         if (firebaseUser) {
           if (navigator.onLine === false) return '💾 Salvat local';
-          if (firebaseSyncError()||window.atelierNotes?.manager?.syncError) return '⚠️ Verifică sincronizarea';
-          return !firebaseProjectsChecked || firebaseRunning || firebaseSyncInProgress || pendingFirebaseRecords.size || firebasePendingDeletionCount ? '↻ Se sincronizează' : '☁️ Sincronizat';
+          if (firebaseSyncError()||window.atelierNotes?.manager?.syncError||window.atelierEstimates?.error) return '⚠️ Verifică sincronizarea';
+          return !firebaseProjectsChecked || firebaseRunning || firebaseSyncInProgress || pendingFirebaseRecords.size || firebasePendingDeletionCount || window.atelierEstimates?.pending ? '↻ Se sincronizează' : '☁️ Sincronizat';
         }
         if (googleDriveConnected && !googleDriveAuthorizationNeeded) {
           if (navigator.onLine === false) return '💾 Salvat local';
@@ -5085,10 +5085,10 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         if(firebaseInitialized&&!firebaseAuthReady){status='Se verifică sesiunea Google';state='syncing';}
         else if (user && navigator.onLine === false) {
           status = 'Offline · salvat local';
-        } else if (user && (firebaseSyncError()||window.atelierNotes?.manager?.syncError)) {
+        } else if (user && (firebaseSyncError()||window.atelierNotes?.manager?.syncError||window.atelierEstimates?.error)) {
           status = 'Verifică sincronizarea';
           state = 'warning';
-        } else if (user && (!firebaseProjectsChecked || firebaseRunning || firebaseSyncInProgress || pendingFirebaseRecords.size || firebasePendingDeletionCount)) {
+        } else if (user && (!firebaseProjectsChecked || firebaseRunning || firebaseSyncInProgress || pendingFirebaseRecords.size || firebasePendingDeletionCount || window.atelierEstimates?.pending)) {
           status = 'Se actualizează acum';
           state = 'syncing';
         } else if (user) {
@@ -5135,6 +5135,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         [cloudEmailInput, cloudPasswordInput, document.querySelector('label[for="cloudEmail"]'), document.querySelector('label[for="cloudPassword"]')].forEach((el) => { if (el) el.hidden = true; });
       }
       window.addEventListener('atelier-notes-sync-status',updateCloudAccountUi);
+      window.addEventListener('atelier-estimates-status',updateCloudAccountUi);
       function openCloudAccountDialog() { updateCloudAccountUi(); cloudAccountDialog.hidden = false; }
       function closeCloudAccountDialog() { cloudAccountDialog.hidden = true; }
 
@@ -5647,6 +5648,9 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         const changed = Object.values(folders).filter(meta => String(localVersions[meta.id] || '') !== String(meta.updatedAt || ''));
         return { folders: changed, metas: folders, tombstones: { ...(remote.inventoryFolderTombstones || {}) } };
       }
+      window.atelierEstimateAccount=()=>firebaseUser&&firebaseDb?{
+        uid:firebaseUser.uid,db:firebaseDb,root:firebaseDb.collection(firebaseSyncCollection).doc(firebaseUser.uid)
+      }:null;
       window.atelierInventoryCloud = {
         connected: () => Boolean(firebaseUser && firebaseDb),
         save: item => firebaseUploadInventoryItem(item),
@@ -5801,7 +5805,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         const records = await readAllProjectRecords();
         const a4Notes = await window.atelierNotes?.manager?.store?.all?.() || [];
         const inventoryItems = await window.atelierInventory?.all?.() || [];
-        if (!records.length && !a4Notes.length && !inventoryItems.length) throw new Error('Nu există proiecte, notițe sau materiale locale de trimis.');
+        if (!records.length && !a4Notes.length && !inventoryItems.length&&!window.atelierEstimates?.count) throw new Error('Nu există proiecte, devize, notițe sau materiale locale de trimis.');
         let acceptedProjects=0,acceptedNotes=0;
         for(const record of records){if(await firebaseUploadRecord(record))acceptedProjects++;}
         for(const note of a4Notes){if(await firebaseUploadA4Note(note)===true)acceptedNotes++;}
@@ -5809,6 +5813,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         await renderProjectCards();
         await window.atelierNotes?.sync?.().catch(() => {});
         await window.atelierInventory?.sync?.().catch(() => {});
+        await window.atelierEstimates?.sync?.();
         showSaveToast(`${acceptedProjects}/${records.length} proiecte și ${acceptedNotes}/${a4Notes.length} notițe verificate în cloud. Materialele și versiunile în așteptare rămân păstrate local.`);
       }
 
@@ -6234,6 +6239,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           if(firebaseManifestUnsubscribe){firebaseManifestUnsubscribe();firebaseManifestUnsubscribe=null;}
           stopFirebaseRealtimeSignal();clearInterval(firebaseLiveRefreshTimer);clearInterval(firebaseManagerRefreshTimer);clearTimeout(firebaseReconcileIdleTimer);firebasePendingRemote=null;
           firebaseManifest=null;firebaseManifestRef=null;firebaseLastRemoteUpdatedAt='';updateCloudAccountUi();notifyA4NotesCloudChange();notifyInventoryCloudChange();
+          window.dispatchEvent(new CustomEvent('atelier-estimates-account'));
           if(!firebaseUser||!firebaseDb)return;
           const ref=firebaseDb.collection(firebaseSyncCollection).doc(uid).collection('state').doc('manifest');firebaseManifestRef=ref;
           try{await resumePendingFirebaseSync({reloadQueue:true});}catch(error){noteFirebaseSyncFailure(error);}
@@ -13356,6 +13362,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       cloudLoginButton.addEventListener('click', signInToCloud);
       cloudSyncNowButton.addEventListener('click', async () => {
         try {
+          const estimateJob=firebaseUser?window.atelierEstimates?.sync?.():null;
           if (firebaseInitialized && !firebaseUser) {
             throw new Error('AUTH_REQUIRED');
           } else if (firebaseUser) {
@@ -13376,8 +13383,8 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           const notesCompleted=await window.atelierNotes?.sync?.().catch((error)=>{console.warn('Sincronizarea notițelor va reîncerca.',error);return false;});
           const inventoryCompleted=await window.atelierInventory?.sync?.().catch((error)=>{console.warn('Sincronizarea inventarului va reîncerca.',error);return false;});
           updateCloudAccountUi();
-          if(notesCompleted===false||inventoryCompleted===false){cloudAccountStatus.textContent=window.atelierNotes?.manager?.syncError||'Sincronizarea este încă în curs. Datele locale sunt păstrate; aplicația va reîncerca.';return;}
-          showSaveToast('Proiectele, notițele și inventarul sunt sincronizate.');
+          if((await estimateJob)===false||notesCompleted===false||inventoryCompleted===false){cloudAccountStatus.textContent=window.atelierEstimates?.error||window.atelierNotes?.manager?.syncError||'Sincronizarea este încă în curs. Datele locale sunt păstrate; aplicația va reîncerca.';return;}
+          showSaveToast('Proiectele, devizele, notițele și inventarul sunt sincronizate.');
           closeCloudAccountDialog();
         } catch (error) {
           if(firebaseUser&&error?.message!=='SYNC_PENDING')noteFirebaseDownloadFailure(error);
@@ -15006,8 +15013,9 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
 <link rel="stylesheet" href="./notes/text-selection.css?v=1.29.7">
   <link rel="stylesheet" href="./fullscreen-editor.css?v=1.29.20">
   <link rel="stylesheet" href="./atelier-ui.css?v=1.29.22">
-  <link rel="stylesheet" href="./devize/devize.css?v=1.39.0">
-  <script src="./devize/devize.js?v=1.39.0"></script>
+  <link rel="stylesheet" href="./devize/devize.css?v=1.40.0">
+  <script src="./devize/sync.js?v=1.40.0"></script>
+  <script src="./devize/devize.js?v=1.40.0"></script>
 </body>
 </html>
 
