@@ -98,7 +98,15 @@ window.createEstimateSync=function({readList,files,storage,light,restoreLight,fr
   const installs=new Set(),waiting=new Set();
   let edits=0;
   const validId=id=>typeof id==='string'&&/^[\w-]{1,125}$/.test(id)&&!Object.hasOwn(Object.prototype,id);
-  const own=id=>JSON.parse(storage.getItem(ownerKey+id)||'{}');
+  function own(id){
+    const raw=storage.getItem(ownerKey+id);
+    if(raw===null)return {};
+    let state;
+    try{state=JSON.parse(raw);}catch{throw Error('BAD_OWNER');}
+    if(!state||typeof state.uid!=='string'||!state.uid||
+        (state.remove!==undefined&&typeof state.remove!=='boolean'))throw Error('BAD_OWNER');
+    return state;
+  }
   const owner=(id,data)=>storage.setItem(ownerKey+id,JSON.stringify(data));
   const rawOf=id=>storage.getItem(key+id);
   const stamp=raw=>raw?JSON.parse(raw).updated||1:0;
@@ -377,6 +385,11 @@ window.createEstimateSync=function({readList,files,storage,light,restoreLight,fr
     sessionGuard(s);
     await files(id,['intent'],({intent})=>intent?.rev===receipt.rev?{base:receipt,intent:null}:null);
   }
+  // Timestamps differ when two devices enter the same values offline.
+  // Compare all actual fields, including labor, links and the client offer.
+  function content({updated,rows,...quote}){
+    return JSON.stringify({...quote,rows:rows.map(({priceUpdated,...row})=>row)});
+  }
   async function reconcile(s,id,remote){
     checkWork(s);
     if(!validId(id))throw Error('INCOMPLETE');
@@ -423,7 +436,7 @@ window.createEstimateSync=function({readList,files,storage,light,restoreLight,fr
       if(!protect(id))return;
       const text=remote.deleted||!base||!pointerEqual(remote.d,base.d);
       const media=remote.deleted||!base||!pointerEqual(remote.m,base.m);
-      const sameText=dirtyText&&text&&!remote.deleted&&JSON.stringify(await getJson(s,remote.d))===raw;
+      const sameText=dirtyText&&text&&!remote.deleted&&content(await getJson(s,remote.d))===content(local);
       const sameMedia=dirtyMedia&&media&&!version&&(!remote.m||!base);
       const conflict=(dirtyText&&text&&!sameText)||(dirtyMedia&&media&&!sameMedia);
       if(conflict)await preserve(s,id,raw,version,base);
@@ -449,6 +462,7 @@ window.createEstimateSync=function({readList,files,storage,light,restoreLight,fr
   function friendly(err){
     if(err?.code==='permission-denied')return 'Acces refuzat la sincronizarea devizelor. Verifică contul.';
     if(err?.name==='QuotaExceededError')return 'Nu pot salva local. Eliberează spațiu pe dispozitiv, apoi reîncearcă din „Cont și sincronizare”.';
+    if(err?.message==='BAD_OWNER')return 'Nu pot verifica proprietarul unui deviz local. L-am păstrat separat și continui sincronizarea celorlalte devize.';
     if(err?.message==='INCOMPLETE')return 'Deviz incomplet la transfer. Reîncerc automat.';
     if(err?.code==='resource-exhausted')return 'Limită de transfer atinsă. Sincronizarea va reîncerca.';
     return 'Sincronizare devize întreruptă. Reîncerc automat.';
@@ -461,12 +475,23 @@ window.createEstimateSync=function({readList,files,storage,light,restoreLight,fr
     checkWork(s);
     const entries=snapshot.data()?.entries||{};
     const local=readList().map(row=>row.item.id);
-    const deleted=storage.keys().filter(k=>k.startsWith(ownerKey)).map(k=>k.slice(ownerKey.length))
-      .filter(id=>{const state=own(id);return state.uid===s.uid&&state.remove;});
+    const deleted=[],invalid=new Set();
+    let error=null,n=0;
+    for(const k of storage.keys()){
+      if(!k.startsWith(ownerKey))continue;
+      const id=k.slice(ownerKey.length);
+      try{
+        const state=own(id);
+        if(state.uid===s.uid&&state.remove)deleted.push(id);
+      }catch(err){
+        if(err.message!=='BAD_OWNER')throw err;
+        // Never reassign or remove a document when its owner cannot be verified.
+        invalid.add(id);error=err;
+      }
+    }
     const ids=new Set([...deleted,...local,...Object.keys(entries)]);
     for(const id of waiting)if(!view(id))waiting.delete(id);
-    const targets=[...ids].filter(id=>!entries[id]?.deleted||rawOf(id)||own(id).remove);
-    let error=null,n=0;
+    const targets=[...ids].filter(id=>!invalid.has(id)&&(!entries[id]?.deleted||rawOf(id)||own(id).remove));
     for(const id of targets){
       checkWork(s);
       try{
@@ -479,7 +504,6 @@ window.createEstimateSync=function({readList,files,storage,light,restoreLight,fr
       }
     }
     await storage.flush();
-    if(error)throw error;
     if(s.restore){
       s.restore=false;
       for(const id of targets){
@@ -488,6 +512,7 @@ window.createEstimateSync=function({readList,files,storage,light,restoreLight,fr
         try{await restoreLight(id);}catch(e){if(e?.name!=='QuotaExceededError')throw e;}
       }
     }
+    if(error)throw error;
     s.streaming=targets.some(id=>allowed(id)&&light(id)?.base?.m);
   }
   async function sync(){

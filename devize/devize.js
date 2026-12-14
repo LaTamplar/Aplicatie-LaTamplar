@@ -1042,7 +1042,7 @@
       library();
     };
     get('title').oninput=e=>{doc.title=e.target.value;save();};
-    get('title').onchange=()=>{get('title').title=displayName(doc);};
+    get('title').onchange=()=>{if(doc)get('title').title=displayName(doc);};
     get('rows').onclick=e=>{
       const b=e.target.closest('button');
       if(!b)return;
@@ -1107,7 +1107,13 @@
       const req=indexedDB.open('atelier-devize-media',1);
       req.onupgradeneeded=()=>req.result.createObjectStore('files');
       req.onerror=()=>reject(req.error);
-      req.onsuccess=()=>{req.result.onversionchange=()=>{req.result.close();dbPromise=null;};resolve(req.result);};
+      req.onsuccess=()=>{
+        const db=req.result,connection=dbPromise;
+        const forget=()=>{if(dbPromise===connection)dbPromise=null;};
+        db.onclose=forget;
+        db.onversionchange=()=>{db.close();forget();};
+        resolve(db);
+      };
     }).catch(err=>{dbPromise=null;throw err;});
     return dbPromise;
   }
@@ -1178,9 +1184,19 @@
   }
   async function dbFiles(id,keys,change,target=id){
 
-    const db=await mediaDb();
+    const connection=mediaDb(),mode=change?'readwrite':'readonly';
+    const db=await connection;
+    let tx;
+    try{tx=db.transaction('files',mode);}
+    catch(error){
+      // A suspended tab can resume with a closed connection. Only retry
+      // transaction creation, never a write which may already have run.
+      if(error.name!=='InvalidStateError')throw error;
+      if(dbPromise===connection)dbPromise=null;
+      tx=(await mediaDb()).transaction('files',mode);
+    }
     return new Promise((resolve,reject)=>{
-      const tx=db.transaction('files',change?'readwrite':'readonly'),store=tx.objectStore('files');
+      const store=tx.objectStore('files');
       const data={};let remaining=keys.length,mediaEdited=false;
       tx.oncomplete=()=>{
         resolve(data);
@@ -2383,6 +2399,26 @@
     }
   });
 
+
+  // A different signed-in account must not inherit the open estimate or its dialogs.
+  window.addEventListener('atelier-estimates-account',()=>{
+    if(!initialized||!sync||!window.atelierEstimateAccount?.()?.uid)return;
+    let available=false;
+    try{available=!doc||sync.allowed(doc.id);}catch{storageError=true;}
+    if(!available){
+      resumeId=null;linkRevision++;
+      if(!inGallery){
+        if(get('large').open)get('large').close();
+        if(get('dialog').open)get('dialog').close();
+        document.querySelector('#atelierModels[open] [data-close]')?.click();
+        releaseReference();inGallery=true;
+        get('work').hidden=true;get('gallery').hidden=false;
+        get('status').classList.remove('warn');
+      }
+      doc=null;saved=null;
+    }
+    if(inGallery&&!panel.hidden)library(true);
+  });
 
   nav.addEventListener('click',()=>{
     for(const el of [document.querySelector('#projectManagerView>.project-manager-content'),...['workspaceNotes','workspaceInventory','workspaceHandles','workspaceAbout'].map(byId)])el.hidden=true;
