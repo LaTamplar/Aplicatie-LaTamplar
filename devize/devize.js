@@ -36,13 +36,17 @@
     const rows = [];
     return {id:freshId(),type,title:title.trim(),rows};
   }
+  const storage=window.createEstimateStorage?.()||{
+    getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v),
+    removeItem:k=>localStorage.removeItem(k),keys:()=>Object.keys(localStorage),ready:true
+  };
   let doc, saved, initialized=false, storageError=false;
   const get = name => panel.querySelector('[data-dv="'+name+'"]');
   function loadList(){
     const items=[];
     try {
-      for(const k of Object.keys(localStorage).filter(k=>k.startsWith(key))){
-        const raw=localStorage.getItem(k);
+      for(const k of storage.keys().filter(k=>k.startsWith(key))){
+        const raw=storage.getItem(k);
         try {
           const item=JSON.parse(raw);
           if(sync&&!sync.allowed(item.id))continue;
@@ -65,7 +69,7 @@
   }
   function save(){
     try {
-      const current=localStorage.getItem(key+doc.id);
+      const current=storage.getItem(key+doc.id);
       let previous;
       if(current!==saved && saved!=null){
         previous=doc.id;doc.id=freshId();
@@ -78,10 +82,10 @@
       sync?.claim(doc.id);
       doc.updated=Math.max(Date.now(),Number(doc.updated||0)+1);
       const raw=JSON.stringify(doc);
-      localStorage.setItem(key+doc.id,raw);
+      storage.setItem(key+doc.id,raw);
       saved=raw;
       if(previous)copyReferences(previous,doc.id);
-      localStorage.setItem(lastKey,doc.id);
+      try{localStorage.setItem(lastKey,doc.id);}catch{}
       get('status').textContent=storageError?'Salvat local · verifică lista de devize':'Salvat pe acest dispozitiv';
       get('status').classList.remove('warn');
       sync?.mark(doc.id);
@@ -1031,9 +1035,10 @@
     get('delete').onclick=()=>{
       if(!confirm('Ștergi devizul „'+displayName(doc)+'” și fișierele lui? Ștergerea se va aplica și pe dispozitivele sincronizate.'))return;
       try {
-        if(localStorage.getItem(key+doc.id)!==(saved??null))return alert('Deviz modificat în altă fereastră. Redeschide-l înainte de ștergere.');
-        sync?.remove(doc.id);
-        localStorage.removeItem(key+doc.id);
+        if(storage.getItem(key+doc.id)!==(saved??null))return alert('Deviz modificat în altă fereastră. Redeschide-l înainte de ștergere.');
+        const id=doc.id;
+        sync?.remove(id);
+        storage.removeItem(key+id);
       }catch{return alert('Nu am putut șterge devizul.');}
       mediaStore(doc.id,[],()=>({models:null,gallery:null,photo:null,view:null,card:null})).catch(reportMedia);
       doc=null;saved=null;
@@ -1110,24 +1115,95 @@
     }).catch(err=>{dbPromise=null;throw err;});
     return dbPromise;
   }
+  // A full media database must not make an otherwise valid quote disappear.
+  // Keep the receipt and journal, never a partial file or an empty replacement.
+  const lightKey=id=>'atelier:estimate-stream:'+id;
+  function light(id){return JSON.parse(storage.getItem(lightKey(id))||'null');}
+  async function saveLight(id,old,patch){
+    if(!patch)return;
+    const value={...old};
+    for(const k of ['base','card','intent','stage']){
+      if(k in patch)value[k]=patch[k];
+    }
+    if(value.card){const {count,ids,revision,active}=value.card;value.card={count,ids,revision,active};}
+    if(!value.base)storage.removeItem(lightKey(id));
+    else storage.setItem(lightKey(id),JSON.stringify(value));
+    await storage.flush();
+  }
   async function mediaStore(id,keys,change,target=id){
+    await storage.startup;
+    const entry=light(id);
+    if(entry){
+      const full=keys.includes('gallery')||keys.includes('models');
+      let state=entry;
+      if(full&&entry.base?.m&&(!change||target!==id)){
+        const patch=await sync.stream(entry.base,keys.includes('gallery'));
+        state={...entry,...patch,card:{...patch.card,...entry.card}};
+      }
+      if(!change)return state;
+      if(target!==id)return dbFiles(target,[],()=>change(Object.fromEntries(keys.map(k=>[k,state[k]]))));
+      const patch=change(state);
+      if(!patch)return state;
+      if('base' in patch||'stage' in patch||'intent' in patch)await saveLight(id,entry,patch);
+      else if('gallery' in patch||'models' in patch){
+        if(!storage.getItem(key+id)&&!patch.models&&!patch.gallery)return state;
+        throw Error('Fișierele sunt online. Eliberează spațiu și apasă „Sincronizează acum” înainte de a le modifica.');
+      }else if(patch.card)await saveLight(id,entry,patch);
+      return state;
+    }
+    let download;
+    try{
+      return await dbFiles(id,keys,change&&((data)=>{
+        const patch=change(data);
+        if(patch?.stage&&patch.base&&!patch.base.deleted&&'gallery' in patch)download=patch;
+        return patch;
+      }),target);
+    }catch(e){
+      if(!download||e?.name!=='QuotaExceededError'||target!==id)throw e;
+      // The failed IndexedDB transaction was aborted in full. Retain the old
+      // local files until a complete copy can be written on a subsequent retry.
+      if(storage.getItem(key+id)!==download.stage.before||light(id))throw Error('RETRY');
+      await saveLight(id,null,download);
+    }
+  }
+  async function restoreLight(id){
+    const entry=light(id);
+    if(!entry||entry.stage||entry.intent||!entry.base||entry.base.deleted)return;
+    const before=storage.getItem(lightKey(id));
+    const patch=await sync.stream(entry.base,true);
+    patch.card={...patch.card,...entry.card};
+    await dbFiles(id,[],()=>{
+      if(before!==storage.getItem(lightKey(id)))throw Error('RETRY');
+      return {...patch,base:entry.base,stage:null,intent:null};
+    });
+    if(before===storage.getItem(lightKey(id)))storage.removeItem(lightKey(id));
+    await storage.flush();
+    if(inGallery&&initialized)await showReference(id);
+  }
+  async function dbFiles(id,keys,change,target=id){
+
     const db=await mediaDb();
     return new Promise((resolve,reject)=>{
       const tx=db.transaction('files',change?'readwrite':'readonly'),store=tx.objectStore('files');
       const data={};let remaining=keys.length,mediaEdited=false;
       tx.oncomplete=()=>{
         resolve(data);
-        if(mediaEdited&&localStorage.getItem(key+target))sync?.mark(target);
+        if(mediaEdited&&storage.getItem(key+target))sync?.mark(target);
       };
-      tx.onabort=()=>reject(tx.error||Error('Salvarea nu a reușit.'));
+      let failure;
+      tx.onerror=e=>{failure=e.target?.error;};
+      tx.onabort=()=>reject(failure||tx.error||Error('Salvarea nu a reușit.'));
       function commit(){
         if(!change)return;
         let patch;
         try{patch=change(data);}catch(err){tx.abort();reject(err);return;}
-        mediaEdited=!!patch&&('gallery' in patch||'models' in patch)&&!('base' in patch);
+        mediaEdited=!!patch&&!patch.cacheOnly&&('gallery' in patch||'models' in patch)&&!('base' in patch);
         for(const [key,value] of Object.entries(patch||{})){
-          if(value==null)store.delete(target+':'+key);
-          else store.put(value,target+':'+key);
+          if(key==='cacheOnly')continue;
+          try{
+            if(value==null)store.delete(target+':'+key);
+            else store.put(value,target+':'+key);
+          }catch(err){tx.abort();reject(err);return;}
         }
       }
       if(!remaining)commit();
@@ -1185,7 +1261,7 @@
   }
   function appendFrames(id,added,{isNew=false,replaceId,auto=false,modelId}={}){
     return mediaStore(id,frameKeys,data=>{
-      if(!isNew&&!localStorage.getItem(key+id))throw Error('Devizul a fost șters.');
+      if(!isNew&&!storage.getItem(key+id))throw Error('Devizul a fost șters.');
       const {frames,active,card}=framesFrom(data);
       if(modelId&&!card?.ids?.includes(modelId))throw Error('Modelul nu mai este în deviz.');
       if(auto&&frames.some(f=>f.modelId===modelId))return;
@@ -1260,6 +1336,13 @@
       if(token!==mediaRevision||doc?.id!==id)return;
       album={id,...framesFrom(data)};
       get('mediaStatus').hidden=true;
+      if(light(id)?.base?.m){
+        get('mediaStatus').textContent='Fișiere online. Pentru acces offline, eliberează spațiu și apasă „Sincronizează acum”.';
+        get('mediaStatus').hidden=false;
+      }else if(data.card?.onlineModels){
+        get('mediaStatus').textContent='Modelul 3D se descarcă la prima deschidere.';
+        get('mediaStatus').hidden=false;
+      }
       get('modelsLabel').textContent=data.card?.count?'Modele 3D · '+data.card.count:'Model 3D';
       paintFrame();
     }catch(err){if(token===mediaRevision)reportMedia(err);}
@@ -1271,7 +1354,7 @@
     const next=frames[(frames.indexOf(state.active)+delta+frames.length)%frames.length];
     state.active=next;paintFrame(delta);
     mediaStore(id,['card'],({card})=>{
-      if(!localStorage.getItem(key+id))return;
+      if(!storage.getItem(key+id))return;
       if(card?.revision!==revision)throw Error('Galeria s-a schimbat în altă fereastră. Redeschide devizul.');
       return {card:{...card,active:next.id,thumb:next.thumb}};
     }).catch(err=>{if(state===album)reportMedia(err);});
@@ -1344,8 +1427,19 @@
     button.disabled=true;
     try{
       window.dispatchEvent(new CustomEvent('atelier-heavy-view-open'));
-      const [viewer,{models=[],card}]=await Promise.all([import('../models/viewer.js?v=1.37.0'),mediaStore(id,['models','card'])]);
+      const [viewer,initial]=await Promise.all([import('../models/viewer.js?v=1.37.0'),mediaStore(id,['models','card'])]);
       if(doc?.id!==id||inGallery||panel.hidden)return;
+      const card=initial.card;
+      const records=initial.models||[];
+      if(records.some(m=>m.cloudFile))get('modelsLabel').textContent='Se încarcă…';
+      const models=sync?await sync.hydrateModels(id,records):records;
+      if(doc?.id!==id||inGallery||panel.hidden)return;
+      if(records.some(m=>m.cloudFile)&&!light(id)){
+        const local=await mediaStore(id,['card']);
+        if(doc?.id!==id||inGallery||panel.hidden)return;
+        get('mediaStatus').hidden=!local.card?.onlineModels;
+        if(local.card?.onlineModels)get('mediaStatus').textContent='Model 3D disponibil online. Nu a încăput pe dispozitiv.';
+      }
       let ids=models.map(m=>m.id);
       async function snapshot({blob,model},auto){
         if(!ids.includes(model.id))return;
@@ -1359,7 +1453,7 @@
           const nextIds=next.map(m=>m.id);
           await mediaStore(id,frameKeys,data=>{
             const {frames,active,card}=framesFrom(data);
-            if(!localStorage.getItem(key+id)||JSON.stringify(card?.ids||[])!==JSON.stringify(ids))throw Error('Devizul s-a modificat în altă fereastră. Redeschide-l.');
+            if(!storage.getItem(key+id)||JSON.stringify(card?.ids||[])!==JSON.stringify(ids))throw Error('Devizul s-a modificat în altă fereastră. Redeschide-l.');
             const kept=frames.filter(f=>!f.auto||nextIds.includes(f.modelId));
             return {models:next,...framePatch(kept,active,{count:next.length,ids:nextIds})};
           });
@@ -1367,7 +1461,10 @@
         }
       });
     }catch(err){if(doc?.id===id)reportMedia(err);}
-    finally{button.disabled=false;}
+    finally{
+      button.disabled=false;
+      if(get('modelsLabel').textContent==='Se încarcă…')get('modelsLabel').textContent=album?.card?.count?'Modele 3D · '+album.card.count:'Model 3D';
+    }
   }
   async function attach(files,replaceId){
     if(!files.length||savingPhoto)return;
@@ -1413,7 +1510,7 @@
       const {id,active}=state;
       try{
         await mediaStore(id,frameKeys,data=>{
-          if(!localStorage.getItem(key+id))return;
+          if(!storage.getItem(key+id))return;
           const {frames,card}=framesFrom(data);
           const i=frames.findIndex(f=>f.id===active.id);
           if(i<0)return;
@@ -1467,7 +1564,7 @@
         const photo={...await picture(blob),id:freshId(),capture:true};
         await appendFrames(target.id,[photo],{isNew});
         if(isNew){
-          try{target.updated=Date.now();sync?.claim(target.id);localStorage.setItem(key+target.id,JSON.stringify(target));sync?.mark(target.id);}
+          try{target.updated=Date.now();sync?.claim(target.id);storage.setItem(key+target.id,JSON.stringify(target));await storage.flush?.();sync?.mark(target.id);}
           catch(error){await mediaStore(target.id,[],()=>({gallery:null,card:null}));throw error;}
         }
         if(initialized)await showReference(target.id);
@@ -2253,7 +2350,7 @@
   }
   let syncRefreshTimer;
   const sync=window.atelierEstimates=window.createEstimateSync?.({
-    readList:loadList,files:mediaStore,frameKeys,framesFrom,framePatch,key,
+    readList:loadList,files:mediaStore,storage,light,restoreLight,frameKeys,framesFrom,framePatch,key,
     view:id=>!!(doc?.id===id&&!inGallery&&!panel.hidden),
     changed(){
       clearTimeout(syncRefreshTimer);
@@ -2284,6 +2381,15 @@
     window.atelierNotes?.manager?.suspendPreviews?.(true);
     window.dispatchEvent(new CustomEvent('atelier-notes-inactive'));
     if(!initialized){mount();initialized=true;}
+    if(!storage.ready&&storage.startup){
+      get('saved').textContent='Se încarcă devizele…';
+      get('new').disabled=true;
+      storage.startup.then(()=>{
+        get('new').disabled=false;
+        if(!panel.hidden&&inGallery)library();
+      });
+      return;
+    }
     if(resumeId){
       const previous=loadList().find(record=>record.item.id===resumeId);
       resumeId=null;

@@ -1,14 +1,106 @@
 'use strict';
+// Small estimate documents normally use Web Storage. Its quota is independent of
+// the IndexedDB quota. Keep a durable overflow store without evicting user data.
+window.createEstimateStorage=function(){
+  const overflow=new Map(),dirty=new Map();
+  let db,job,error,ready=false,channel;
+  const signal=()=>window.dispatchEvent(new Event('atelier-estimate-storage'));
+  function open(){
+    if(db)return Promise.resolve(db);
+    return new Promise((resolve,reject)=>{
+      const req=indexedDB.open('atelier-devize-text',1);
+      req.onupgradeneeded=()=>req.result.createObjectStore('overflow');
+      req.onerror=()=>reject(req.error);
+      req.onsuccess=()=>{
+        db=req.result;
+        db.onversionchange=()=>{db.close();db=null;};
+        db.onclose=()=>{db=null;};
+        resolve(db);
+      };
+    });
+  }
+  async function load(){
+    const database=await open();
+    const loaded=new Map();
+    await new Promise((resolve,reject)=>{
+      const tx=database.transaction('overflow'),cursor=tx.objectStore('overflow').openCursor();
+      cursor.onsuccess=()=>{const row=cursor.result;if(row){loaded.set(row.key,row.value);row.continue();}};
+      tx.oncomplete=resolve;
+      tx.onabort=()=>reject(tx.error);
+    });
+    for(const [k,v] of loaded)if(!dirty.has(k))overflow.set(k,v);
+    ready=true;
+  }
+  const startup=load().catch(e=>{error=e;});
+  try{
+    channel=new BroadcastChannel('atelier-devize-overflow-v1');
+    channel.onmessage=async e=>{
+      await startup;
+      for(const [k,v] of e.data)if(!dirty.has(k)){
+        if(v==null)overflow.delete(k);else overflow.set(k,v);
+      }
+      window.dispatchEvent(new Event('atelier-estimate-external'));
+    };
+  }catch{}
+  async function write(){
+    await startup;
+    if(!ready)await load();
+    while(dirty.size){
+      const database=await open(),batch=[...dirty];
+      await new Promise((resolve,reject)=>{
+        const tx=database.transaction('overflow','readwrite'),os=tx.objectStore('overflow');
+        tx.oncomplete=resolve;
+        tx.onabort=()=>reject(tx.error);
+        try{
+          for(const [k,v] of batch){if(v==null)os.delete(k);else os.put(v,k);}
+        }catch(e){tx.abort();reject(e);}
+      });
+      for(const [k,v] of batch){
+        if(dirty.get(k)!==v)continue;
+        dirty.delete(k);
+        if(v==null)overflow.delete(k);
+      }
+      channel?.postMessage(batch);
+    }
+    error=null;
+  }
+  function queue(){
+    if(!job)job=write().catch(e=>{error=e;}).finally(()=>{job=null;signal();});
+    return job;
+  }
+  async function flush(){
+    await startup;
+    if(dirty.size||job||error||!ready)await queue();
+    if(error)throw error;
+    if(dirty.size)await flush();
+  }
+  function setItem(k,v){
+    if(!overflow.has(k)){
+      try{localStorage.setItem(k,v);return;}
+      catch(e){if(e.name!=='QuotaExceededError')throw e;}
+    }
+    overflow.set(k,v);dirty.set(k,v);queue();
+  }
+  function removeItem(k){
+    localStorage.removeItem(k);
+    if(overflow.has(k)){overflow.set(k,null);dirty.set(k,null);queue();}
+  }
+  function getItem(k){return overflow.has(k)?overflow.get(k):localStorage.getItem(k);}
+  const keys=()=>[...new Set([...Object.keys(localStorage),...overflow.keys()])].filter(k=>overflow.get(k)!==null);
+  return {startup,flush,getItem,setItem,removeItem,keys,get ready(){return ready;},
+    get writing(){return !!dirty.size;},get error(){return error;}};
+};
+
 // Devize · Firebase per account. Keep the existing local document and media stores
 // usable offline. Only the small index is live. Files are immutable until publication.
-window.createEstimateSync=function({readList,files,frameKeys,framesFrom,framePatch,key,view,changed,status,validate}){
+window.createEstimateSync=function({readList,files,storage,light,restoreLight,frameKeys,framesFrom,framePatch,key,view,changed,status,validate}){
   const ownerKey='atelier:estimate-owner:',account=()=>window.atelierEstimateAccount?.()||null;
   const installs=new Set(),waiting=new Set();
   let edits=0;
   const validId=id=>typeof id==='string'&&/^[\w-]{1,125}$/.test(id)&&!Object.hasOwn(Object.prototype,id);
-  const own=id=>JSON.parse(localStorage.getItem(ownerKey+id)||'{}');
-  const owner=(id,data)=>localStorage.setItem(ownerKey+id,JSON.stringify(data));
-  const rawOf=id=>localStorage.getItem(key+id);
+  const own=id=>JSON.parse(storage.getItem(ownerKey+id)||'{}');
+  const owner=(id,data)=>storage.setItem(ownerKey+id,JSON.stringify(data));
+  const rawOf=id=>storage.getItem(key+id);
   const stamp=raw=>raw?JSON.parse(raw).updated||1:0;
   const mediaVersion=card=>card?.revision||(card?.thumb||card?.count?'legacy':'');
   const accountId=()=>account()?.uid||'';
@@ -36,7 +128,11 @@ window.createEstimateSync=function({readList,files,frameKeys,framesFrom,framePat
       message||progress||(busy?'Se sincronizează…':pending||!checked?'Salvat local · sincronizare în așteptare':
       'Sincronizat');
     if(connected&&!offline&&waiting.size&&!busy&&!message)text='Actualizare disponibilă · revino la lista de devize';
-    status({text,error:message,notice,connected,busy,pending});
+    const issue=storage.error?'Salvarea locală a eșuat. Păstrează aplicația deschisă și verifică spațiul disponibil.':'';
+    if(issue)text=issue;
+    else if(storage.writing)text='Se salvează pe dispozitiv…';
+    else if(session?.streaming&&!busy&&!message&&!pending)text=offline?'Offline · fișierele mari necesită internet':'Devize sincronizate · unele fișiere sunt disponibile online';
+    status({text,error:issue||message,notice,connected,busy,pending:pending||storage.writing});
     window.dispatchEvent(new CustomEvent('atelier-estimates-status'));
   }
   function schedule(delay=1600){
@@ -128,32 +224,75 @@ window.createEstimateSync=function({readList,files,frameKeys,framesFrom,framePat
       const file=old?.file||await put(s,blob);
       out.frames.push({...info,file});
     }
-    for(const {dataUrl,...info} of models){
-      if(!dataUrl)throw Error('INCOMPLETE');
+    for(const {dataUrl,cloudFile,cloudOwner,...info} of models){
+      if(!dataUrl&&!cloudFile)throw Error('INCOMPLETE');
+      if(cloudFile){checkRef(cloudFile);if(cloudOwner!==s.uid)throw Error('ACCOUNT_CHANGED');}
       const old=previous?.models.find(m=>m.id===info.id);
-      const file=old?.file||await put(s,dataUrl);
+      const file=old?.file||cloudFile||await put(s,dataUrl);
       out.models.push({...info,file});
     }
     return putJson(s,out);
   }
-  async function getMedia(s,ref,id,base,version){
+  function verifyModel(dataUrl){
+    if(typeof dataUrl!=='string'||!/^data:[^,]*;base64,/.test(dataUrl))throw Error('INCOMPLETE');
+    return dataUrl;
+  }
+  async function getMedia(s,ref,id,base,version,includePhotos=true){
     const data=ref?await getJson(s,ref):{frames:[],models:[]};
     const frames=[],models=[];
-    const reuse=ref&&base&&version===base.media&&base.m;
+    const reuse=ref&&base&&version===base.media&&base.m&&!light(id);
     const old=reuse?await files(id,[...frameKeys,'models']):null;
     const local=old?framesFrom(old).frames:[];
-    for(const {file,...info} of data.frames){
+    for(const {file,...info} of includePhotos?data.frames:[]){
       const blob=local.find(f=>f.id===info.id)?.blob||await get(s,file,true);
       if(!blob.size||!/^data:image\/(jpeg|png|webp);base64,/.test(info.thumb))throw Error('INCOMPLETE');
       frames.push({...info,blob});
     }
-    for(const {file,...info} of data.models){
-      const dataUrl=old?.models?.find(m=>m.id===info.id)?.dataUrl||await get(s,file);
-      if(!/^data:[^,]*;base64,/.test(dataUrl))throw Error('INCOMPLETE');
-      models.push({...info,dataUrl});
+    for(const {file,cloudFile,cloudOwner,dataUrl:unused,...info} of data.models){
+      checkRef(file);
+      const cached=old?.models?.find(m=>m.id===info.id);
+      // First sync on iPad transfers the quote, its gallery and model references.
+      // Keep geometry that is already available offline. Fetch the rest on open.
+      const defer=/iPad|iPhone|iPod/.test(navigator.userAgent)||
+        (navigator.maxTouchPoints>1&&/Mac/.test(navigator.platform))||!id;
+      if(!cached?.dataUrl&&defer)models.push({...info,cloudFile:file,cloudOwner:s.uid});
+      else models.push({...info,dataUrl:verifyModel(cached?.dataUrl||await get(s,file))});
     }
     const patch=framePatch(frames,frames.find(f=>f.id===data.active),{count:models.length,ids:models.map(m=>m.id)});
+    patch.card.onlineModels=models.some(m=>m.cloudFile);
     return {...patch,models:models.length?models:null};
+  }
+  function forUser(uid){
+    if(navigator.onLine===false)throw Error('Conectează-te la internet pentru a descărca fișierele din deviz.');
+    if(!session||session.uid!==uid||accountId()!==uid)throw Error('Conectează contul Google al devizului pentru a descărca fișierele.');
+    return session;
+  }
+  async function stream(base,photos){
+    const s=forUser(base.uid);
+    const patch=await getMedia(s,base.m,null,null,null,photos);
+    sessionGuard(s);
+    return patch;
+  }
+  async function hydrateModels(id,models){
+    if(!models.some(m=>m.cloudFile))return models;
+    const full=[];
+    for(const {cloudOwner,cloudFile,...model} of models){
+      if(cloudFile){
+        const s=forUser(cloudOwner);
+        model.dataUrl=verifyModel(await get(s,cloudFile));
+        sessionGuard(s);
+      }
+      full.push(model);
+    }
+    if(!light(id)){
+      try{
+        await files(id,['card','models'],current=>{
+          if(JSON.stringify(current.models?.map(m=>m.id))!==JSON.stringify(full.map(m=>m.id)))return;
+          return {models:full,card:{...current.card,onlineModels:false},cacheOnly:true};
+        });
+      }catch(e){if(e?.name!=='QuotaExceededError')throw e;}
+    }
+    return full;
   }
   // Publish one pointer only after every part has reached the server. Retries compare
   // the exact base revision, never the clocks on two devices.
@@ -177,16 +316,17 @@ window.createEstimateSync=function({readList,files,frameKeys,framesFrom,framePat
     sessionGuard(s);
     const raw=rawOf(id);
     if(raw===stage.before||raw===stage.after){
-      if(stage.after===null)localStorage.removeItem(key+id);
-      else localStorage.setItem(key+id,stage.after);
+      if(stage.after===null)storage.removeItem(key+id);
+      else storage.setItem(key+id,stage.after);
     }else if(raw!==null&&stage.after!==null){
       // A second tab changed the text mid-install. Keep it as a new local edit.
       const copy=JSON.parse(raw);
       copy.updated=Math.max(Date.now(),stage.base.stamp+1);
-      localStorage.setItem(key+id,JSON.stringify(copy));
+      storage.setItem(key+id,JSON.stringify(copy));
     }
+    await storage.flush();
     await files(id,['stage'],current=>current.stage?.token===stage.token?{stage:null}:null);
-    changed();waiting.delete(id);
+    await storage.flush();changed();waiting.delete(id);
   }
   async function install(s,id,remote,base,raw,version,{text,media}){
     if(!protect(id))return;
@@ -229,9 +369,9 @@ window.createEstimateSync=function({readList,files,frameKeys,framesFrom,framePat
       return data;
     },forkId);
     sessionGuard(s);
-    localStorage.setItem(key+forkId,JSON.stringify(copy));
+    storage.setItem(key+forkId,JSON.stringify(copy));
     notice='Am păstrat ambele versiuni ale unui deviz modificat pe două dispozitive.';
-    changed();mark(forkId);
+    await storage.flush();changed();mark(forkId);
   }
   async function accept(s,id,receipt){
     sessionGuard(s);
@@ -245,6 +385,7 @@ window.createEstimateSync=function({readList,files,frameKeys,framesFrom,framePat
     const initial=rawOf(id);
     if(!initial&&remote?.deleted&&!ownerInfo.remove)return;
     claim(id,s.uid);
+    await storage.flush();
     let {base,card,intent,stage}=await files(id,['base','card','intent','stage']);
     sessionGuard(s);
     if(base&&base.uid!==s.uid)throw Error('ACCOUNT_CHANGED');
@@ -260,13 +401,13 @@ window.createEstimateSync=function({readList,files,frameKeys,framesFrom,framePat
       if(!remote||remote.deleted||remote.rev===base?.rev){
         if(remote&&!remote.deleted)await commit(s,id,remote,{rev:token(),deleted:true});
         sessionGuard(s);
-        localStorage.removeItem(key+id);
+        storage.removeItem(key+id);
         await files(id,[],()=>({gallery:null,view:null,photo:null,models:null,card:null,base:null,intent:null,stage:null}));
-        localStorage.removeItem(ownerKey+id);
+        storage.removeItem(ownerKey+id);
         changed();return;
       }
       // A version the deleting device never saw wins over a stale delete.
-      owner(id,{uid:s.uid});localStorage.removeItem(key+id);raw=null;
+      owner(id,{uid:s.uid});storage.removeItem(key+id);raw=null;
       notice='Un deviz modificat pe alt dispozitiv după ultima sincronizare a fost păstrat.';
     }
     const version=mediaVersion(card);
@@ -301,12 +442,13 @@ window.createEstimateSync=function({readList,files,frameKeys,framesFrom,framePat
       if(own(id).remove||rawOf(id)!==raw||mediaVersion(current.card)!==version||current.base?.rev!==base?.rev)throw Error('RETRY');
       return {intent:receipt};
     });
+    await storage.flush();
     await commit(s,id,remote,next);
     await accept(s,id,receipt);
   }
   function friendly(err){
     if(err?.code==='permission-denied')return 'Acces refuzat la sincronizarea devizelor. Verifică contul.';
-    if(err?.name==='QuotaExceededError')return 'Spațiu local insuficient pentru devize.';
+    if(err?.name==='QuotaExceededError')return 'Nu pot salva local. Eliberează spațiu pe dispozitiv, apoi apasă „Sincronizează acum”.';
     if(err?.message==='INCOMPLETE')return 'Deviz incomplet la transfer. Reîncerc automat.';
     if(err?.code==='resource-exhausted')return 'Limită de transfer atinsă. Sincronizarea va reîncerca.';
     return 'Sincronizare devize întreruptă. Reîncerc automat.';
@@ -314,11 +456,12 @@ window.createEstimateSync=function({readList,files,frameKeys,framesFrom,framePat
 
   async function pass(s){
     checkWork(s);
+    await storage.flush();
     const snapshot=await s.index.get({source:'server'});
     checkWork(s);
     const entries=snapshot.data()?.entries||{};
     const local=readList().map(row=>row.item.id);
-    const deleted=Object.keys(localStorage).filter(k=>k.startsWith(ownerKey)).map(k=>k.slice(ownerKey.length))
+    const deleted=storage.keys().filter(k=>k.startsWith(ownerKey)).map(k=>k.slice(ownerKey.length))
       .filter(id=>{const state=own(id);return state.uid===s.uid&&state.remove;});
     const ids=new Set([...deleted,...local,...Object.keys(entries)]);
     const targets=[...ids].filter(id=>!entries[id]?.deleted||rawOf(id)||own(id).remove);
@@ -334,7 +477,17 @@ window.createEstimateSync=function({readList,files,frameKeys,framesFrom,framePat
         if(!error||error.message==='RETRY')error=err;
       }
     }
+    await storage.flush();
     if(error)throw error;
+    if(s.restore){
+      s.restore=false;
+      for(const id of targets){
+        if(!light(id)||!allowed(id)||view(id))continue;
+        checkWork(s);
+        try{await restoreLight(id);}catch(e){if(e?.name!=='QuotaExceededError')throw e;}
+      }
+    }
+    s.streaming=targets.some(id=>allowed(id)&&light(id)?.base?.m);
   }
   async function sync(){
     if(!session||!accountId()||document.hidden||navigator.onLine===false){draw();return false;}
@@ -372,6 +525,7 @@ window.createEstimateSync=function({readList,files,frameKeys,framesFrom,framePat
   async function manual(){
     if(!accountId())return false;
     if(running)await running;
+    if(session)session.restore=true;
     const completed=await sync();
     if(!completed&&pending&&!message&&!waiting.size&&timer&&retry===3000)return sync();
     return completed;
@@ -386,7 +540,7 @@ window.createEstimateSync=function({readList,files,frameKeys,framesFrom,framePat
     if(!a){draw();return;}
     const s=session={...a,index:a.root.collection('state').doc('estimatesV1'),chunks:a.root.collection('chunks')};
     try{
-      for(const {item} of readList())claim(item.id,a.uid);
+      if(storage.ready)for(const {item} of readList())claim(item.id,a.uid);
       changed();
       unsubscribe=s.index.onSnapshot(snapshot=>{
         if(s!==session||snapshot.metadata?.fromCache||snapshot.metadata?.hasPendingWrites)return;
@@ -406,8 +560,11 @@ window.createEstimateSync=function({readList,files,frameKeys,framesFrom,framePat
   });
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule(450);});
   window.addEventListener('atelier-editor-idle',()=>{if(pending)schedule(900);});
-  const api={allowed,claim,remove:localDelete,mark,blocked:id=>installs.has(id),sync:manual,
-    get pending(){return busy||pending;},get error(){return message;},
+  window.addEventListener('atelier-estimate-storage',draw);
+  window.addEventListener('atelier-estimate-external',()=>{changed();schedule(500);});
+  storage.startup.then(()=>{changed();draw();});
+  const api={allowed,claim,stream,hydrateModels,remove:localDelete,mark,blocked:id=>installs.has(id),sync:manual,
+    get pending(){return busy||pending||storage.writing;},get error(){return storage.error?friendly(storage.error):message;},
     refresh(){draw();if(waiting.size||!checked)schedule(400);},
     get count(){return readList().length;}};
   queueMicrotask(connect);
