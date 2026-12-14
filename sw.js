@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fisa-atelier-v398';
+const CACHE_NAME = 'fisa-atelier-v399';
 const AUTH_SCRIPTS=['firebase-app-compat.js','firebase-auth-compat.js','firebase-firestore-compat.js'].map(name=>'https://www.gstatic.com/firebasejs/10.14.1/'+name);
 const APP_FILES = [
   './',
@@ -11,18 +11,18 @@ const APP_FILES = [
   './handles/handles.js?v=1.30.0',
   './handles/catalog.json?v=1.28.0',
   './handles/legs.json?v=1.29.0',
-  './sw.js?v=1.40.1',
-  './devize/devize.css?v=1.40.1',
-  './devize/sync.js?v=1.40.1',
-  './devize/devize.js?v=1.40.1',
+  './sw.js?v=1.40.2',
+  './devize/devize.css?v=1.40.2',
+  './devize/sync.js?v=1.40.2',
+  './devize/devize.js?v=1.40.2',
   './atelier-ui.css?v=1.29.22',
   './notes/notes-editor.css?v=1.26.13',
   './notes/toolbar-layout.css?v=1.29.21',
   './notes/text-selection.css?v=1.29.7',
   './fullscreen-editor.css?v=1.29.20',
-  './notes/notes-editor.js?v=1.29.22',
+  './notes/notes-editor.js?v=1.40.2',
   './inventory/inventory.css?v=1.24.10',
-  './inventory/inventory.js?v=1.29.13',
+  './inventory/inventory.js?v=1.40.2',
   './models/viewer.css?v=1.27.0',
   './models/viewer.js?v=1.37.0',
   './models/sticky.js?v=1.29.13',
@@ -36,7 +36,7 @@ const APP_FILES = [
   './pdfjs-6.3.289.min.mjs',
   './pdfjs-worker-6.3.289.min.mjs',
   './notes/pdf-lib.min.js',
-  './manifest.webmanifest',
+  './manifest.webmanifest?v=1.23.0',
   './icon-180.png?v=1.23.0',
   './icon-192.png?v=1.23.0',
   './icon-512.png?v=1.23.0',...AUTH_SCRIPTS
@@ -87,7 +87,24 @@ self.addEventListener('fetch', (event) => {
       if(cached)return cached;return response;
     }catch{
       if(cached)return cached;
-      if(event.request.mode==='navigate'){let fallback;try{fallback=await cache?.match('./index.html');}catch{}return fallback||new Response('<h1>Offline</h1>',{headers:{'Content-Type':'text/html; charset=utf-8'},status:503});}
+      if(event.request.mode==='navigate'){
+        // An interrupted install can leave only one of the two entry URLs.
+        async function entry(store){
+          for(const path of ['./index.html','./']){
+            try{const response=await store?.match(path);if(response)return response;}catch{}
+          }
+        }
+        const current=await entry(cache);
+        if(current)return current;
+        try{
+          const older=(await caches.keys()).filter(key=>key.startsWith('fisa-atelier-v')&&key!==CACHE_NAME);
+          for(const key of older){
+            const previous=await entry(await caches.open(key));
+            if(previous)return previous;
+          }
+        }catch{}
+        return new Response('<h1>Offline</h1>',{headers:{'Content-Type':'text/html; charset=utf-8'},status:503});
+      }
       return Response.error();
     }
   })());

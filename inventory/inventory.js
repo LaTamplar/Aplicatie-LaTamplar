@@ -19,6 +19,9 @@
   const folderIconPaths={folder:['M3.5 7.5A1.5 1.5 0 0 1 5 6h4l2 2h8A1.5 1.5 0 0 1 20.5 9.5v8A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z','M4 10h16'],panels:['M5 4.5h12.5A1.5 1.5 0 0 1 19 6v13.5H5z','M8 7.5h8M8 10.5h8M8 13.5h8','M5 7H3.5v13h13v-1'],wood:['M4 5.5h16v13H4z','M5 9c4-2 9 2 14 0M5 14c4-2 9 2 14 0'],cabinet:['M5 4.5h14v15H5z','M5 10h14M12 4.5v15','M10 7v1M14 7v1M10 13v1M14 13v1'],furniture:['M6 11V8a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v3','M5 11h14v4H5z','M7 15v4M17 15v4'],tools:['M14 6a4 4 0 0 0-5 5l-5.5 5.5a1.8 1.8 0 0 0 2.5 2.5l5.5-5.5a4 4 0 0 0 5-5l-2.5 2.5-3-3z'],hardware:['M8 4.5v4l2 2v8M16 4.5v4l-2 2v8M6 4.5h4M14 4.5h4M8 15h8'],finish:['M5 18.5 16.5 7l2.5 2.5L7.5 21H5z','m14 9 2.5 2.5','M4 4.5h8v3H4z','M6 7.5v5']};
   const folderIconNames={folder:'Dosar',panels:'Plăci',wood:'Lemn',cabinet:'Fronturi',furniture:'Mobilier',tools:'Scule',hardware:'Accesorii',finish:'Finisaje'};
   function folderIconGraphic(key,className='inventory-folder-icon'){const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.classList.add(className);for(const d of folderIconPaths[key]||folderIconPaths.folder){const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d',d);svg.append(path);}return svg;}
+  // A synced folder removal can arrive before an offline material upload.
+  // Show the material as unfiled while preserving the original folder id in storage.
+  const visibleFolder=id=>folders.some(group=>group.id===id)?id:'unfiled';
   const category=id=>folders.find(item=>item.id===id)||(id==='unfiled'?unfiled:{id:'unfiled',name:'Fără dosar',description:'Materialele au fost scoase din dosarul șters.'});
   const announce=(message,error=false)=>{status.textContent=message;status.classList.toggle('is-error',error);};
   const timestamp=value=>typeof value==='number'&&Number.isFinite(value)?value:(Date.parse(value||'')||0);
@@ -35,7 +38,7 @@
   const writeLocalTombstone=(id,deletedAt)=>new Promise((resolve,reject)=>{const tx=db.transaction([storeName,tombstoneStore],'readwrite');tx.objectStore(storeName).delete(id);tx.objectStore(tombstoneStore).put({id,deletedAt:toIso(deletedAt)});tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error||Error('Ștergerea nu a putut fi salvată.'));tx.onabort=()=>reject(tx.error||Error('Operația nu a putut fi finalizată.'));});
   const writeLocalFolder=(folder,pendingLocal=true)=>new Promise((resolve,reject)=>{const tx=db.transaction(['folders','folderTombstones'],'readwrite');tx.objectStore('folders').put({...folder, pendingLocal});tx.objectStore('folderTombstones').delete(folder.id);tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error||Error('Dosarul nu a putut fi salvat.'));tx.onabort=()=>reject(tx.error||Error('Operația nu a putut fi finalizată.'));});
   const save=async item=>{await writeLocalItem(item);scheduleCloudSync();};
-  const remove=async id=>{const deletedAt=new Date().toISOString();await writeLocalTombstone(id,deletedAt);scheduleCloudSync();};
+  const remove=async id=>{const deletedAt=nextUpdatedAt(items.find(item=>item.id===id));await writeLocalTombstone(id,deletedAt);scheduleCloudSync();};
   const saveFolder=async folder=>{await writeLocalFolder(folder);scheduleCloudSync();};
   async function removeFolder(id){
     const moved = await new Promise((resolve,reject)=>{
@@ -61,7 +64,10 @@
     scheduleCloudSync();
     return moved;
   }
-  async function ensureDefaultFolders(){const existing=new Set((await allFolders()).map(folder=>folder.id)),deleted=new Set((await allFolderTombstones()).map(folder=>folder.id));for(const folder of defaultFolders)if(!existing.has(folder.id)&&!deleted.has(folder.id))await writeLocalFolder({...folder,updatedAt:new Date().toISOString()},false);folders=await allFolders();}
+  function untouchedDefault(folder){
+    return folder&&!folder.pendingLocal&&defaultFolders.some(f=>f.id===folder.id&&f.name===folder.name&&f.description===folder.description&&f.icon===folder.icon);
+  }
+  async function ensureDefaultFolders(){const existing=new Set((await allFolders()).map(folder=>folder.id)),deleted=new Set((await allFolderTombstones()).map(folder=>folder.id));for(const folder of defaultFolders)if(!existing.has(folder.id)&&!deleted.has(folder.id))await writeLocalFolder({...folder,updatedAt:new Date(1).toISOString()},false);folders=await allFolders();}
   function blobToDataUrl(blob){return new Promise((resolve,reject)=>{if(typeof blob==='string'){resolve(blob);return;}const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||''));reader.onerror=()=>reject(Error('Imaginea materialului nu a putut fi pregătită pentru sincronizare.'));reader.readAsDataURL(blob);});}
   function dataUrlToBlob(value){if(typeof value!=='string'||!value.startsWith('data:'))return value;const [header,data]=value.split(',',2),mime=header.match(/^data:([^;]+)/)?.[1]||'image/jpeg',binary=atob(data||''),bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);return new Blob([bytes],{type:mime});}
   function fromLocalRecord(record){const {pendingLocal,...fields}=record;return fields;}
@@ -103,7 +109,23 @@
       const local=localById.get(id),remoteFolder=remoteById.get(id),remoteMeta=remoteMetaById.get(id),localDeleted=localDeleteById.get(id),remoteDeleted=remoteDeleteById.get(id);
       const localAt=timestamp(local?.updatedAt),remoteAt=timestamp(remoteMeta?.updatedAt||remoteFolder?.updatedAt),localDeleteAt=timestamp(localDeleted),remoteDeleteAt=timestamp(remoteDeleted);
       const localWinsDelete=Boolean(localDeleted)&&localDeleteAt>=Math.max(remoteAt,remoteDeleteAt),remoteWinsDelete=Boolean(remoteDeleted)&&remoteDeleteAt>=Math.max(localAt,localDeleteAt);
-      if(localWinsDelete){if(local)await applyRemoteRecord({id,deletedAt:localDeleted,local,localDeleted,folder:true});if(localDeleteAt>remoteDeleteAt)await cloud.removeFolder(id,toIso(localDeleted));continue;}
+      if(localWinsDelete){
+        if(local)await applyRemoteRecord({id,deletedAt:localDeleted,local,localDeleted,folder:true});
+        if(localDeleteAt>remoteDeleteAt&&await cloud.removeFolder(id,toIso(localDeleted))===false)rejectedFolder=true;
+        continue;
+      }
+      // A new installation's placeholder is not a user edit. A server deletion
+      // or a renamed folder takes precedence even with a slower device clock.
+      if(untouchedDefault(local)){
+        if(remoteDeleted&&remoteDeleteAt>=remoteAt){
+          await applyRemoteRecord({id,deletedAt:remoteDeleted,local,localDeleted,folder:true});
+          continue;
+        }
+        if(remoteMeta){
+          if(remoteFolder&&remoteAt!==localAt)await applyRemoteRecord({id,value:remoteFolder,local,localDeleted,folder:true});
+          continue;
+        }
+      }
       if(remoteWinsDelete){if(local||!localDeleted||localDeleteAt<remoteDeleteAt)await applyRemoteRecord({id,deletedAt:remoteDeleted,local,localDeleted,folder:true,preserveLocal:true});continue;}
       if(local&&(!remoteMeta||localAt>remoteAt)){
         if(await cloud.saveFolder({...fromLocalRecord(local),updatedAt:toIso(local.updatedAt)})===false)rejectedFolder=true;
@@ -113,7 +135,7 @@
       if(remoteMeta&&(!local||remoteAt>localAt)&&remoteFolder)await applyRemoteRecord({id,value:{...remoteFolder,updatedAt:toIso(remoteFolder.updatedAt)},local,localDeleted,folder:true,preserveLocal:true});
       else if(local&&remoteMeta&&localAt===remoteAt)await confirmCloudUpload(local,true);
     }
-    folders=await allFolders();if(activeCategory&&!folders.some(folder=>folder.id===activeCategory)){activeCategory=null;search.value='';query='';}
+    folders=await allFolders();if(activeCategory&&activeCategory!=='unfiled'&&!folders.some(folder=>folder.id===activeCategory)){activeCategory=null;search.value='';query='';}
     return {rejectedFolder};
   }
   async function syncInventory(){
@@ -138,7 +160,7 @@
         const localAt=timestamp(local?.updatedAt),remoteAt=timestamp(remoteMeta?.updatedAt||remoteItem?.updatedAt),localDeleteAt=timestamp(localDeleted),remoteDeleteAt=timestamp(remoteDeleted);
         const localWinsDelete=Boolean(localDeleted)&&localDeleteAt>=Math.max(remoteAt,remoteDeleteAt);
         const remoteWinsDelete=Boolean(remoteDeleted)&&remoteDeleteAt>=Math.max(localAt,localDeleteAt);
-        if(localWinsDelete){if(local)await applyRemoteRecord({id,deletedAt:localDeleted,local,localDeleted});if(localDeleteAt>remoteDeleteAt)await cloud.remove(id,toIso(localDeleted));continue;}
+        if(localWinsDelete){if(local)await applyRemoteRecord({id,deletedAt:localDeleted,local,localDeleted});if(localDeleteAt>remoteDeleteAt&&await cloud.remove(id,toIso(localDeleted))===false)failures.add(id);continue;}
         if(remoteWinsDelete){if(local||!localDeleted||localDeleteAt<remoteDeleteAt)await applyRemoteRecord({id,deletedAt:remoteDeleted,local,localDeleted,preserveLocal:true});continue;}
         if(local&&(!remoteMeta||localAt>remoteAt)){
           if(await cloud.save(await cloudItem(local))===false){failures.add(id);continue;}
@@ -168,13 +190,14 @@
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')scheduleCloudSync();});
   window.atelierInventory={all:()=>all(),folders:()=>allFolders(),sync:()=>syncInventory()};
   const showSection=()=>{projectPanel.hidden=true;notesPanel.hidden=true;panel.hidden=false;for(const id of ['workspaceProjectsNav','workspaceNotesNav'])document.getElementById(id)?.removeAttribute('aria-current');nav.setAttribute('aria-current','page');document.title='Inventar | La-Tâmplar';render();};
-  const leaveInventory=()=>{panel.hidden=true;nav.removeAttribute('aria-current');};
+  const leaveInventory=()=>{if(!panel.hidden)revokeCards();panel.hidden=true;nav.removeAttribute('aria-current');};
   document.getElementById('workspaceProjectsNav')?.addEventListener('click',leaveInventory,{capture:true});
   document.getElementById('workspaceNotesNav')?.addEventListener('click',leaveInventory,{capture:true});
+  for(const id of ['workspaceEstimatesNav','workspaceHandlesNav','workspaceAboutNav'])document.getElementById(id)?.addEventListener('click',leaveInventory,{capture:true});
   nav.addEventListener('click',showSection);
   search.addEventListener('input',()=>{query=search.value.trim().toLocaleLowerCase('ro-RO');render();});
   for(const input of [lengthFilter,widthFilter,dimensionMode]){input?.addEventListener('input',render);input?.addEventListener('change',render);}
-  function deleteFolderFromUi(group,button){button.disabled=true;const amount=items.filter(item=>item.category===group.id).length,warning=amount?`Dosarul conține ${amount} ${amount===1?'material':'materiale'}. Acestea vor rămâne în „Toate materialele”, fără dosar. Continui?`:`Ștergi dosarul „${group.name}”?`;if(!confirm(warning)){button.disabled=false;return;}removeFolder(group.id).then(moved=>{render();announce(moved?`Dosarul a fost șters. ${moved} ${moved===1?'material a rămas':'materiale au rămas'} în Toate materialele${scope()}.`:`Dosarul „${group.name}” a fost șters${scope()}.`);}).catch(error=>{announce(error.message,true);button.disabled=false;});}
+  function deleteFolderFromUi(group,button){button.disabled=true;const amount=items.filter(item=>visibleFolder(item.category)===group.id).length,warning=amount?`Dosarul conține ${amount} ${amount===1?'material':'materiale'}. Acestea vor rămâne în „Toate materialele”, fără dosar. Continui?`:`Ștergi dosarul „${group.name}”?`;if(!confirm(warning)){button.disabled=false;return;}removeFolder(group.id).then(moved=>{render();announce(moved?`Dosarul a fost șters. ${moved} ${moved===1?'material a rămas':'materiale au rămas'} în Toate materialele${scope()}.`:`Dosarul „${group.name}” a fost șters${scope()}.`);}).catch(error=>{announce(error.message,true);button.disabled=false;});}
   const formatDimension=value=>value?`${value} mm`:'';
   function dimensionCriteria(){const length=Number(lengthFilter?.value)||0,width=Number(widthFilter?.value)||0,pair=!length&&!width?query.match(/^(\d+(?:[.,]\d+)?)\s*[x×]\s*(\d+(?:[.,]\d+)?)$/):null;return{length:length||Number(pair?.[1]?.replace(',','.'))||0,width:width||Number(pair?.[2]?.replace(',','.'))||0,mode:dimensionMode?.value||'below',fromQuery:Boolean(pair)};}
   function matchesDimensions(item){const criteria=dimensionCriteria();if(!criteria.length&&!criteria.width)return true;const length=Number(item.height)||0,width=Number(item.width)||0;if(criteria.length&&!length||criteria.width&&!width)return false;const compare=(actual,target)=>criteria.mode==='exact'?actual===target:criteria.mode==='above'?actual>=target:actual<=target;return(!criteria.length||compare(length,criteria.length))&&(!criteria.width||compare(width,criteria.width));}
@@ -183,8 +206,9 @@
   function render(){
     revokeCards();
     if(breadcrumb){breadcrumb.hidden=!activeCategory;if(activeCategory){breadcrumbTitle.textContent=category(activeCategory).name;search.placeholder=`Caută în ${category(activeCategory).name} după nume sau dimensiuni...`;search.setAttribute('aria-label',`Caută în ${category(activeCategory).name} după nume sau dimensiuni`);}else{breadcrumbTitle.textContent='Toate materialele';search.placeholder='Caută după nume sau dimensiuni...';search.setAttribute('aria-label','Caută materiale după nume sau dimensiuni');}}
-    if(folderTabs){folderTabs.replaceChildren();const allWrap=el('div','inventory-folder-tab'),allButton=el('button','inventory-folder-tab-open',`Toate materialele · ${items.length}`);allButton.type='button';allButton.setAttribute('aria-pressed',String(!activeCategory));allButton.addEventListener('click',()=>{activeCategory=null;render();});allWrap.append(allButton);folderTabs.append(allWrap);const unfiledCount=items.filter(item=>item.category==='unfiled').length;if(unfiledCount){const wrap=el('div','inventory-folder-tab'),open=el('button','inventory-folder-tab-open','Fără dosar'),count=el('span','inventory-folder-tab-count',String(unfiledCount));open.type='button';open.setAttribute('aria-pressed',String(activeCategory==='unfiled'));open.prepend(folderIconGraphic('folder','inventory-folder-tab-icon'));open.append(count);open.addEventListener('click',()=>{activeCategory='unfiled';render();});wrap.append(open);folderTabs.append(wrap);}for(const group of folders){const count=items.filter(item=>item.category===group.id).length,kind=folderIconPaths[group.icon]?group.icon:({pal:'panels',mdf:'cabinet',blaturi:'wood'}[group.id]||'folder'),wrap=el('div','inventory-folder-tab'),open=el('button','inventory-folder-tab-open'),removeButton=el('button','inventory-folder-tab-delete','×');open.type=removeButton.type='button';open.setAttribute('aria-pressed',String(activeCategory===group.id));open.setAttribute('aria-label',`${group.name}, ${count} ${count===1?'material':'materiale'}`);open.append(folderIconGraphic(kind,'inventory-folder-tab-icon'),el('span','inventory-folder-tab-name',group.name),el('span','inventory-folder-tab-count',String(count)));open.addEventListener('click',()=>{activeCategory=group.id;render();});removeButton.setAttribute('aria-label',`Șterge dosarul ${group.name}`);removeButton.title=`Șterge dosarul ${group.name}`;removeButton.addEventListener('click',()=>deleteFolderFromUi(group,removeButton));wrap.append(open,removeButton);folderTabs.append(wrap);}const create=el('button','inventory-folder-create','+ Dosar');create.type='button';create.addEventListener('click',openFolderForm);folderTabs.append(create);}
-    const rows=items.filter(item=>(!activeCategory||item.category===activeCategory)&&match(item));
+    if(folderTabs){folderTabs.replaceChildren();const allWrap=el('div','inventory-folder-tab'),allButton=el('button','inventory-folder-tab-open',`Toate materialele · ${items.length}`);allButton.type='button';allButton.setAttribute('aria-pressed',String(!activeCategory));allButton.addEventListener('click',()=>{activeCategory=null;render();});allWrap.append(allButton);folderTabs.append(allWrap);const unfiledCount=items.filter(item=>visibleFolder(item.category)==='unfiled').length;if(unfiledCount){const wrap=el('div','inventory-folder-tab'),open=el('button','inventory-folder-tab-open','Fără dosar'),count=el('span','inventory-folder-tab-count',String(unfiledCount));open.type='button';open.setAttribute('aria-pressed',String(activeCategory==='unfiled'));open.prepend(folderIconGraphic('folder','inventory-folder-tab-icon'));open.append(count);open.addEventListener('click',()=>{activeCategory='unfiled';render();});wrap.append(open);folderTabs.append(wrap);}for(const group of folders){const count=items.filter(item=>visibleFolder(item.category)===group.id).length,kind=folderIconPaths[group.icon]?group.icon:({pal:'panels',mdf:'cabinet',blaturi:'wood'}[group.id]||'folder'),wrap=el('div','inventory-folder-tab'),open=el('button','inventory-folder-tab-open'),removeButton=el('button','inventory-folder-tab-delete','×');open.type=removeButton.type='button';open.setAttribute('aria-pressed',String(activeCategory===group.id));open.setAttribute('aria-label',`${group.name}, ${count} ${count===1?'material':'materiale'}`);open.append(folderIconGraphic(kind,'inventory-folder-tab-icon'),el('span','inventory-folder-tab-name',group.name),el('span','inventory-folder-tab-count',String(count)));open.addEventListener('click',()=>{activeCategory=group.id;render();});removeButton.setAttribute('aria-label',`Șterge dosarul ${group.name}`);removeButton.title=`Șterge dosarul ${group.name}`;removeButton.addEventListener('click',()=>deleteFolderFromUi(group,removeButton));wrap.append(open,removeButton);folderTabs.append(wrap);}const create=el('button','inventory-folder-create','+ Dosar');create.type='button';create.addEventListener('click',openFolderForm);folderTabs.append(create);}
+    if(!activeCategory)return;
+    const rows=items.filter(item=>visibleFolder(item.category)===activeCategory&&match(item));
     const subject=activeCategory?`în ${category(activeCategory).name}`:'în toate materialele';announce(`${rows.length} ${rows.length===1?'material':'materiale'} ${subject}${scope()}`);
     if(!rows.length){const hasFilters=Boolean(query||lengthFilter?.value||widthFilter?.value),empty=el('div','inventory-empty'),message=el('p','',hasFilters?'Nu am găsit materiale care să corespundă filtrelor.':activeCategory?'Dosarul este pregătit pentru primul material.':'Inventarul este pregătit. Adaugă primul material sau creează un dosar.');empty.append(message);if(!hasFilters){const button=el('button','inventory-empty-add','Adaugă un material');button.type='button';button.addEventListener('click',()=>openForm(null,activeCategory));empty.append(button);}list.append(empty);return;}
     rows.forEach(item=>list.append(makeItemCard(item,!activeCategory)));
@@ -211,7 +235,7 @@
   function openForm(item,initialCategory){
     const dialog=document.createElement('dialog');dialog.className='inventory-dialog';dialog.setAttribute('aria-labelledby','inventoryDialogTitle');
     const form=el('form','inventory-dialog-form');form.method='dialog';const head=el('div','inventory-dialog-heading'),copy=el('div'),title=el('h3','',item?'Editează materialul':'Adaugă un material'),desc=el('p','',item?'Actualizează dosarul, imaginea sau dimensiunile.':'Alege un dosar și completează detaliile materialului.');title.id='inventoryDialogTitle';copy.append(title,desc);const close=el('button','inventory-dialog-close','×');close.type='button';close.setAttribute('aria-label','Închide');close.addEventListener('click',()=>dialog.close());head.append(copy,close);
-    const categorySelect=document.createElement('select');for(const group of [unfiled,...folders]){const option=document.createElement('option');option.value=group.id;option.textContent=group.name;categorySelect.append(option);}categorySelect.value=item?.category||initialCategory||'unfiled';const categoryField=el('label','inventory-field','Dosar');categoryField.append(categorySelect);
+    const categorySelect=document.createElement('select');for(const group of [unfiled,...folders]){const option=document.createElement('option');option.value=group.id;option.textContent=group.name;categorySelect.append(option);}categorySelect.value=visibleFolder(item?.category||initialCategory);const categoryField=el('label','inventory-field','Dosar');categoryField.append(categorySelect);
     const name=document.createElement('input');name.type='text';name.maxLength=120;name.required=true;name.placeholder='De exemplu: Stejar Halifax natur';name.value=item?.name||'';const nameField=el('label','inventory-field','Nume material');nameField.append(name);const supplier=document.createElement('input');supplier.type='text';supplier.maxLength=100;supplier.autocomplete='organization';supplier.placeholder='De exemplu: Egger, Kastamon';supplier.value=item?.supplier||'';const supplierField=el('label','inventory-field','Furnizor (opțional)');supplierField.append(supplier);
     const dims=el('div','inventory-dimensions');const dimensionInputs={};for(const [key,label] of [['height','Lungime (mm)'],['width','Lățime (mm)'],['depth','Grosime (mm)']]){const input=document.createElement('input');input.type='number';input.min='0';input.max='99999';input.step='1';input.inputMode='numeric';input.placeholder='—';input.value=item?.[key]||'';input.setAttribute('aria-label',label);dimensionInputs[key]=input;const field=el('label','inventory-field',label);field.append(input);dims.append(field);}
     const file=document.createElement('input');file.type='file';file.accept='image/*';file.className='inventory-file-input';file.setAttribute('aria-label','Alege imaginea materialului');const upload=el('label','inventory-field','Imagine');const uploadBox=el('span','inventory-upload'),preview=el('img','inventory-upload-preview'),uploadCopy=el('span','inventory-upload-copy');preview.alt='Previzualizare imagine';let selectedFile=null,previewUrl='';const updatePreview=blob=>{if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=blob?URL.createObjectURL(blob):'';preview.src=previewUrl||'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2282%22 height=%2258%22 viewBox=%220 0 82 58%22%3E%3Crect width=%2282%22 height=%2258%22 rx=%228%22 fill=%22%23e5ebf1%22/%3E%3Cpath d=%22M17 43l13-15 9 10 9-12 17 17H17z%22 fill=%22%23b8c7d5%22/%3E%3Ccircle cx=%2254%22 cy=%2218%22 r=%226%22 fill=%22%23b8c7d5%22/%3E%3C/svg%3E';};updatePreview(item?.image);const uploadStrong=el('strong','',item?'Schimbă imaginea':'Alege o imagine'),uploadInfo=el('span','',item?'Poți păstra imaginea actuală.':'JPG, PNG sau alt format de imagine');uploadCopy.append(uploadStrong,uploadInfo);uploadBox.append(preview,uploadCopy,file);upload.append(uploadBox);file.addEventListener('change',()=>{selectedFile=file.files?.[0]||null;if(selectedFile){updatePreview(selectedFile);uploadInfo.textContent=selectedFile.name;}});uploadBox.addEventListener('click',event=>{if(event.target!==file){event.preventDefault();file.click();}});
@@ -236,12 +260,11 @@
       ?'Deschide un dosar PAL, MDF sau Blaturi pentru a vedea imaginile și dimensiunile.'
       :'Materialele din dosarul '+category(activeCategory).name+' apar aici; caută și filtrează dimensiunile în acest dosar.';
     if(!inFolders)return;
-    revokeCards();
     const groups=[...folders];
-    const unfiledCount=items.filter(item=>item.category==='unfiled').length;
+    const unfiledCount=items.filter(item=>visibleFolder(item.category)==='unfiled').length;
     if(unfiledCount)groups.push(unfiled);
     for(const group of groups){
-      const count=items.filter(item=>item.category===group.id).length;
+      const count=items.filter(item=>visibleFolder(item.category)===group.id).length;
       const icon=group.icon||({pal:'panels',mdf:'cabinet',blaturi:'wood'}[group.id]||'folder');
       const card=el('article','inventory-folder-card');
       const open=el('button','inventory-folder-open');

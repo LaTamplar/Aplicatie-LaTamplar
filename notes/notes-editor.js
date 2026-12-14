@@ -664,7 +664,7 @@
       for(const type of ['selectstart','dragstart'])this.root.addEventListener(type,event=>{if(!editable(event.target))event.preventDefault();},{signal});
       for(const type of ['touchstart','touchmove'])this.board.addEventListener(type,event=>{if(!editable(event.target)&&event.cancelable)event.preventDefault();},{passive:false,signal});
       this.root.addEventListener('keydown',event=>this.key(event),{signal});document.addEventListener('selectionchange',()=>this.captureTextRange(),{signal});this.toolbar.node.addEventListener('pointerdown',event=>{this.captureTextRange();if(this.textEditor&&event.target.closest('button,summary'))event.preventDefault();},{signal});
-      window.addEventListener('beforeunload',event=>{if(this.dirty||this.textInputDirty||this.gesture?.kind==='draw'){this.flush().catch(()=>{});event.preventDefault();event.returnValue='';}},{signal});
+      window.addEventListener('beforeunload',event=>{if(this.pendingImports||this.dirty||this.textInputDirty||this.gesture?.kind==='draw'){this.flush().catch(()=>{});event.preventDefault();event.returnValue='';}},{signal});
       document.addEventListener('visibilitychange',()=>{if(document.hidden)this.flush().catch(()=>{});else{this.imageRetryAfter.clear();this.requestPaint();if(this.dirty)this.scheduleSave();}},{signal});
       window.addEventListener('pagehide',()=>this.flush().catch(()=>{}),{signal});
       window.addEventListener('offline',()=>{if(this.dirty)this.scheduleSave();},{signal});
@@ -722,10 +722,17 @@
     }
     async close(){
       if(this.closing)return this.closing;
+      if(this.pendingImports){this.status('Așteaptă finalizarea importului înainte de a închide notița.');return false;}
       this.backButton.disabled=true;
       this.closing=(async()=>{
         this.cancelCrop();this.endText();clearTimeout(this.pagesTimer);
-        try{await this.flush();}catch{return false;}
+        // A late edit can arrive while IndexedDB commits the preceding revision.
+        try{
+          do{
+            await this.flush();
+            if(this.pendingImports||this.gesture||this.textComposing)return false;
+          }while(this.dirty||this.textInputDirty);
+        }catch{return false;}
         clearTimeout(this.surfaceTimer);this.clearLiveStroke();this.pages.destroy();this.images.clear();this.imageRetryAfter.clear();ImageObject.retain([]);this.toolbar.destroy();this.abort.abort();this.resize.disconnect();cancelAnimationFrame(this.frame);this.root.remove();this.canvas.width=this.canvas.height=this.liveCanvas.width=this.liveCanvas.height=1;document.body.style.overflow=this.oldOverflow;
         if(this.manager.editor===this)this.manager.editor=null;
         window.dispatchEvent(new CustomEvent('atelier-editor-idle'));
@@ -855,10 +862,10 @@
     duplicate(){const o=this.object;if(!o)return;this.cancelCrop();this.endText();this.snapshot();const n=copy(o);n.id=uid();n.x+=18;n.y+=18;n.locked=false;this.page.objects.push(n);this.selected=n.id;this.changed();this.toolbar.render();this.selection.render();this.pages.render();}
     removeObject(){const o=this.object;if(!o||o.locked)return;this.edit(()=>{this.page.objects=this.page.objects.filter(n=>n.id!==o.id);});}
     order(direction){const o=this.object;if(!o||o.locked)return;this.snapshot();this.page.objects=this.page.objects.filter(n=>n!==o);if(direction>0)this.page.objects.push(o);else this.page.objects.unshift(o);this.changed();this.pages.render();}
-    chooseImage(replaceId){this.cancelCrop();const picker=input('','file');picker.accept='image/*';picker.className='an-file-input';picker.tabIndex=-1;document.body.append(picker);const cleanup=()=>picker.remove();picker.addEventListener('cancel',cleanup,{once:true});picker.addEventListener('change',async()=>{try{if(!picker.files[0])return;this.status('Se pregătește imaginea…');const o=await ImageObject.fromFile(picker.files[0]);this.endText();this.snapshot();const previous=this.page.objects.find(n=>n.id===replaceId);if(previous){previous.src=o.src;previous.crop=o.crop;previous.h=previous.w*o.h/o.w;this.selected=previous.id;}else{const [w,h]=size(this.page);if(o.h>h-120){o.w*= (h-120)/o.h;o.h=h-120;}o.x=(w-o.w)/2;o.y=60;this.page.objects.push(o);this.selected=o.id;}this.tool='select';this.changed();this.refresh();}catch(error){this.status(error.message,true);}finally{cleanup();}},{once:true});picker.click();}
+    chooseImage(replaceId){this.cancelCrop();const picker=input('','file');picker.accept='image/*';picker.className='an-file-input';picker.tabIndex=-1;document.body.append(picker);const cleanup=()=>picker.remove();picker.addEventListener('cancel',cleanup,{once:true});picker.addEventListener('change',async()=>{if(this.closing||!this.root.isConnected){cleanup();return;}this.pendingImports=(this.pendingImports||0)+1;try{if(!picker.files[0])return;this.status('Se pregătește imaginea…');const o=await ImageObject.fromFile(picker.files[0]);this.endText();this.snapshot();const previous=this.page.objects.find(n=>n.id===replaceId);if(previous){previous.src=o.src;previous.crop=o.crop;previous.h=previous.w*o.h/o.w;this.selected=previous.id;}else{const [w,h]=size(this.page);if(o.h>h-120){o.w*= (h-120)/o.h;o.h=h-120;}o.x=(w-o.w)/2;o.y=60;this.page.objects.push(o);this.selected=o.id;}this.tool='select';this.changed();this.refresh();}catch(error){this.status(error.message,true);}finally{this.pendingImports--;cleanup();}},{once:true});picker.click();}
     choosePdf(){
       this.cancelCrop();const picker=input('','file');picker.accept='application/pdf,.pdf';picker.className='an-file-input';picker.tabIndex=-1;document.body.append(picker);const cleanup=()=>picker.remove();picker.addEventListener('cancel',cleanup,{once:true});
-      picker.addEventListener('change',async()=>{let pdf;try{
+      picker.addEventListener('change',async()=>{if(this.closing||!this.root.isConnected){cleanup();return;}this.pendingImports=(this.pendingImports||0)+1;let pdf;try{
         const file=picker.files[0];if(!file)return;if(file.size>60*1024*1024)throw Error('PDF-ul depășește 60 MB. Împarte-l în documente mai mici și încearcă din nou.');
         this.status('Se pregătește importul PDF…');const pdfjs=await loadPdfRenderer(),bytes=new Uint8Array(await file.arrayBuffer()),loading=pdfjs.getDocument({data:bytes,useWasm:false,isEvalSupported:false});pdf=await loading.promise;
         if(!pdf.numPages)throw Error('PDF-ul nu conține pagini.');if(pdf.numPages>80)throw Error('PDF-ul are peste 80 de pagini. Împarte-l în documente mai mici pentru o editare sigură pe tabletă.');
@@ -870,7 +877,7 @@
           const orientation=base.width>base.height?'landscape':'portrait',page=pageData(orientation,'blank'),[pageWidth,pageHeight]=size(page);page.title=`${baseName} · ${index}`;page.objects.push({id:uid(),type:'image',x:0,y:0,w:pageWidth,h:pageHeight,rotation:0,opacity:1,locked:true,src,crop:{x:0,y:0,w:1,h:1},source:'pdf'});imported.push(page);canvas.width=canvas.height=1;sourcePage.cleanup();
         }
         this.endText();this.snapshot();const replaceBlank=this.note.pages.length===1&&this.page.objects.length===0&&this.page.paper==='blank',insertAt=replaceBlank?0:this.pageIndex+1;if(replaceBlank)this.note.pages.splice(0,1,...imported);else this.note.pages.splice(insertAt,0,...imported);this.pageIndex=insertAt;this.selected=null;this.tool='select';this.changed(0);this.refresh();requestAnimationFrame(()=>this.fit());this.status(`${imported.length} ${imported.length===1?'pagină importată':'pagini importate'} din PDF.`);
-      }catch(error){const protectedPdf=error?.name==='PasswordException';this.status(protectedPdf?'PDF-ul este protejat cu parolă. Salvează o copie fără parolă și încearcă din nou.':`Import PDF nereușit: ${error.message||'Fișierul nu poate fi citit.'}`,true);}finally{try{await pdf?.destroy();}catch{}cleanup();}
+      }catch(error){const protectedPdf=error?.name==='PasswordException';this.status(protectedPdf?'PDF-ul este protejat cu parolă. Salvează o copie fără parolă și încearcă din nou.':`Import PDF nereușit: ${error.message||'Fișierul nu poate fi citit.'}`,true);}finally{this.pendingImports--;try{await pdf?.destroy();}catch{}cleanup();}
       },{once:true});picker.click();
     }
     cancelCrop(){if(!this.cropSession)return;this.cropSession.stage.remove();this.cropSession.actions.remove();this.cropSession=null;this.selection.render();this.requestPaint();}

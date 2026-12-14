@@ -4842,6 +4842,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       let projectRenderToken = 0;
       let currentProjectUpdatedAt = null;
       let activeProjectId = null;
+      let projectOpenRequest = 0;
       let pendingProjectNameAction = null;
       let pendingDeleteProjectId = null;
       let interactiveNotes = [];
@@ -4981,7 +4982,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       const firebaseProjectBaseKey = id => 'firebase-project-base-v1:' + id;
       const deferredProjectConflicts = new Set();
       const projectVersion = 2;
-      const APP_VERSION = '1.40.1';
+      const APP_VERSION = '1.40.2';
       const projectMigrationMetaKey = 'project-migration-v1';
       const floatingToolbarStorageKey = 'fisa-atelier-fullscreen-palette-position';
       const fullscreenDockStorageKey = 'fisa-atelier-fullscreen-draw-position-v2';
@@ -5648,7 +5649,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         const changed = Object.values(folders).filter(meta => String(localVersions[meta.id] || '') !== String(meta.updatedAt || ''));
         return { folders: changed, metas: folders, tombstones: { ...(remote.inventoryFolderTombstones || {}) } };
       }
-      window.atelierEstimateAccount=()=>firebaseUser&&firebaseDb?{
+      window.atelierEstimateAccount=()=>firebaseUser&&firebaseDb?.collection?{
         uid:firebaseUser.uid,db:firebaseDb,root:firebaseDb.collection(firebaseSyncCollection).doc(firebaseUser.uid)
       }:null;
       window.atelierInventoryCloud = {
@@ -6109,9 +6110,13 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       function hasOpenWorkspaceEditor() {
         return Boolean(document.getElementById('atelierModels')?.open || document.getElementById('atelierNoteEditor') || !editorView.hidden);
       }
+      function updateWouldInterruptWork(){
+        return hasOpenWorkspaceEditor() || window.atelierEstimates?.editing ||
+          Boolean(document.querySelector('dialog[open], .save-dialog-backdrop:not([hidden])'));
+      }
       async function reloadAppWhenIdle() {
         deferredAppReload = true;
-        if (appReloading || hasOpenWorkspaceEditor() || document.hidden) return false;
+        if (appReloading || updateWouldInterruptWork() || document.hidden) return false;
         if (isContinuousInteractionActive()) { clearTimeout(deferredReloadTimer); deferredReloadTimer=setTimeout(resumeDeferredReload,1000); return false; }
         appReloading = true;
         try {
@@ -6120,12 +6125,14 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
             return false;
           }
           await window.atelierNotes?.flush();
-          if (hasOpenWorkspaceEditor() || isContinuousInteractionActive() || document.hidden) { appReloading=false; return false; }
+          if (updateWouldInterruptWork() || isContinuousInteractionActive() || document.hidden) { appReloading=false; return false; }
           deferredAppReload=false; window.location.reload(); return true;
         } catch { appReloading=false; return false; }
       }
       const resumeDeferredReload=()=>{if(deferredAppReload)reloadAppWhenIdle();};
       window.addEventListener('atelier-editor-idle',resumeDeferredReload);
+      window.addEventListener('atelier-workspace-settled',resumeDeferredReload);
+      document.addEventListener('close',()=>requestAnimationFrame(resumeDeferredReload),true);
       document.addEventListener('visibilitychange',resumeDeferredReload);
       for(const id of ['backToProjects','workspaceProjectsNav','workspaceNotesNav','workspaceInventoryNav'])document.getElementById(id)?.addEventListener('click',()=>requestAnimationFrame(resumeDeferredReload));
       function isNotesWorkspaceActive() {
@@ -8215,12 +8222,14 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       }
 
       async function openProjectById(projectId) {
+        const request=++projectOpenRequest;
         if (editorView.hidden || activeProjectId !== projectId) {
           await recoverProjectDrafts(projectId).catch(error => console.warn('Schița de lucru rămâne disponibilă pentru recuperare.', error));
         }
         const record = await readProjectRecord(projectId);
-        if (!record || !record.payload) return false;
+        if (request!==projectOpenRequest || !record || !record.payload) return false;
         await setActiveProjectId(record.id);
+        if (request!==projectOpenRequest) return false;
         currentProjectUpdatedAt = record.updatedAt || record?.payload?.updatedAt || null;
         setProjectName(record.name || record.payload.projectName || 'Proiect nou');
         showEditor();
@@ -8230,12 +8239,15 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       window.atelierOpenProjectById = openProjectById;
 
       async function createProjectAndOpen(name) {
+        const request=++projectOpenRequest;
         const projectName = normalizeProjectName(name || 'Proiect nou');
         const payload = normalizeIncomingProject({ projectName, images: [] });
         const record = buildProjectRecordFromPayload(payload, { name: projectName });
         await saveProjectRecord(record);
         projectManagerNeedsRefresh = true;
+        if(request!==projectOpenRequest)return;
         await setActiveProjectId(record.id);
+        if(request!==projectOpenRequest)return;
         showEditor();
         await applyProjectState(record.payload);
         markProjectClean();
@@ -8243,9 +8255,11 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
 
       async function closeActiveProjectSafely() {
         if (projectCloseTask) return projectCloseTask;
+        const wasInert=editorView.inert;
         projectCloseTask = (async () => {
           commitActiveDrawing();
           readProjectEditorInputs();
+          editorView.inert=true;
           if (projectDirty || autosaveInProgress) {
             if (await flushAutosave({ force: true }) === false) return false;
           }
@@ -8255,7 +8269,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           return true;
         })();
         try { return await projectCloseTask; }
-        finally { projectCloseTask = null; }
+        finally { editorView.inert=wasInert; projectCloseTask = null; }
       }
 
       async function navigateToProjectManagerFromEditor() {
@@ -8829,10 +8843,12 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           if (!googleDriveConnected) await initializeCloudSync();
         }
         const storedActiveProjectId = await getStoredActiveProjectId();
-        if (storedActiveProjectId) {
+        if (!projectOpenRequest && editorView.hidden && storedActiveProjectId) {
           activeProjectId = storedActiveProjectId;
         }
+        if(!editorView.hidden)return;
         await renderProjectCards();
+        if(!editorView.hidden || projectManagerView.hidden || document.querySelector('#projectManagerView > .project-manager-content')?.hidden)return;
         projectManagerNeedsRefresh = false;
         showProjectManager();
       }
@@ -13010,6 +13026,16 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       // After moving a captured touch target, some browsers omit the next
       // synthetic click. Recognize a genuine touch tap on navigation commands
       // directly, without also executing a follow-up click.
+      let completedFullscreenTap=null;
+      window.addEventListener('pointerdown',()=>{completedFullscreenTap=null;},true);
+      window.addEventListener('click',event=>{
+        const tap=completedFullscreenTap;
+        if(!tap||!event.detail||performance.now()-tap.at>650)return;
+        if(Math.hypot(event.clientX-tap.x,event.clientY-tap.y)>14)return;
+        completedFullscreenTap=null;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      },true);
       function bindFullscreenCommand(button,action){
         if(!button)return;
         let tap=null,suppressClick=false;
@@ -13022,6 +13048,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           if(!tap||tap.id!==event.pointerId)return;
           const start=tap;tap=null;const r=button.getBoundingClientRect();
           if(Math.hypot(event.clientX-start.x,event.clientY-start.y)>10||event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)return;
+          completedFullscreenTap={at:performance.now(),x:event.clientX,y:event.clientY};
           suppressClick=true;action();
         });
         button.addEventListener('click',event=>{
@@ -13778,7 +13805,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
             const activateUpdateSafely = async (worker) => {
               if (!worker || worker.state !== 'installed' || !navigator.serviceWorker.controller) return;
               pendingUpdateWorker = worker;
-              if (activatingUpdate || hasOpenWorkspaceEditor() || document.hidden) return;
+              if (activatingUpdate || updateWouldInterruptWork() || document.hidden) return;
               if (isContinuousInteractionActive()) { clearTimeout(updateIdleTimer); updateIdleTimer=setTimeout(resumeUpdate,1000); return; }
               activatingUpdate=true;
               // Actualizarea este automată, însă întâi salvăm proiectul și notița în lucru.
@@ -13795,7 +13822,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
               }
               try { await window.atelierNotes?.flush(); } catch { activatingUpdate=false; return; }
               activatingUpdate=false;
-              if (hasOpenWorkspaceEditor() || document.hidden) return;
+              if (updateWouldInterruptWork() || document.hidden) return;
               if (isContinuousInteractionActive()) { clearTimeout(updateIdleTimer); updateIdleTimer=setTimeout(resumeUpdate,1000); return; }
               pendingUpdateWorker = null;
               worker.postMessage({ type: 'SKIP_WAITING' });
@@ -13803,7 +13830,8 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
 
             const resumeUpdate=()=>{if(pendingUpdateWorker)activateUpdateSafely(pendingUpdateWorker);};
             document.addEventListener('visibilitychange',resumeUpdate);
-            for(const type of ['atelier-notes-inactive','atelier-editor-idle'])window.addEventListener(type,resumeUpdate);
+            for(const type of ['atelier-notes-inactive','atelier-editor-idle','atelier-workspace-settled'])window.addEventListener(type,resumeUpdate);
+            document.addEventListener('close',()=>requestAnimationFrame(resumeUpdate),true);
             for(const id of ['backToProjects','workspaceProjectsNav','workspaceNotesNav','workspaceInventoryNav'])document.getElementById(id)?.addEventListener('click',()=>requestAnimationFrame(resumeUpdate));
 
             if (registration.waiting) {
@@ -13853,9 +13881,9 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
   </script>
 
 <script src="notes/pdf-lib.min.js"></script>
-<script src="notes/notes-editor.js?v=1.29.22"></script>
+<script src="notes/notes-editor.js?v=1.40.2"></script>
 <link rel="stylesheet" href="inventory/inventory.css?v=1.24.10">
-<script src="inventory/inventory.js?v=1.29.13"></script>
+<script src="inventory/inventory.js?v=1.40.2"></script>
 
 <style id="workspace-account-notes-layout-v1238">
   #workspaceNotes .workspace-notes-heading {
@@ -15013,9 +15041,9 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
 <link rel="stylesheet" href="./notes/text-selection.css?v=1.29.7">
   <link rel="stylesheet" href="./fullscreen-editor.css?v=1.29.20">
   <link rel="stylesheet" href="./atelier-ui.css?v=1.29.22">
-  <link rel="stylesheet" href="./devize/devize.css?v=1.40.1">
-  <script src="./devize/sync.js?v=1.40.1"></script>
-  <script src="./devize/devize.js?v=1.40.1"></script>
+  <link rel="stylesheet" href="./devize/devize.css?v=1.40.2">
+  <script src="./devize/sync.js?v=1.40.2"></script>
+  <script src="./devize/devize.js?v=1.40.2"></script>
 </body>
 </html>
 

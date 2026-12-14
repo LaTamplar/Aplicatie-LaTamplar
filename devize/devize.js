@@ -1767,7 +1767,7 @@
       enterEstimate();
     };
     show();
-    if(!quiet){sync?.refresh();panel.scrollIntoView({block:'start'});}
+    if(!quiet){sync?.refresh();panel.scrollIntoView({block:'start'});workspaceSettled();}
   }
 
   function newEstimate(){
@@ -2349,8 +2349,23 @@
     finally{canvas.width=canvas.height=1;if(doc&&!inGallery)totals();}
   }
   let syncRefreshTimer;
+  const localWorkPending=()=>Boolean(savingPhoto||storage.writing||initialized&&get('status').classList.contains('warn'));
+  function workspaceSettled(){
+    if(!localWorkPending())requestAnimationFrame(()=>window.dispatchEvent(new Event('atelier-workspace-settled')));
+  }
+  window.addEventListener('atelier-estimate-storage',workspaceSettled);
+  window.addEventListener('beforeunload',event=>{
+    if(localWorkPending()){
+      storage.flush?.().catch(()=>{});
+      event.preventDefault();event.returnValue='';
+    }
+  });
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden&&storage.writing)storage.flush().catch(()=>{});
+  });
   const sync=window.atelierEstimates=window.createEstimateSync?.({
     readList:loadList,files:mediaStore,storage,light,restoreLight,frameKeys,framesFrom,framePatch,key,
+    editing:()=>localWorkPending()||!panel.hidden&&!inGallery,
     view:id=>!!(doc?.id===id&&!inGallery&&!panel.hidden),
     changed(){
       clearTimeout(syncRefreshTimer);
@@ -2378,6 +2393,7 @@
     for(const el of [document.querySelector('#projectManagerView>.project-manager-content'),...['workspaceNotes','workspaceInventory','workspaceHandles','workspaceAbout'].map(byId)])el.hidden=true;
     otherNavs.forEach(n=>n.removeAttribute('aria-current'));
     nav.setAttribute('aria-current','page');panel.hidden=false;
+    document.title='Devizele mele | La-Tâmplar';
     window.atelierNotes?.manager?.suspendPreviews?.(true);
     window.dispatchEvent(new CustomEvent('atelier-notes-inactive'));
     if(!initialized){mount();initialized=true;}
@@ -2401,8 +2417,11 @@
     library();
   });
   for(const n of [...otherNavs,...['backToProjects','pmNewProject','pmImportProject'].map(byId)])n?.addEventListener('click',()=>{
-    if(initialized){releaseReference();get('saved').replaceChildren();inGallery=true;}
-    panel.hidden=true;nav.removeAttribute('aria-current');
+    if(initialized&&!panel.hidden){
+      releaseReference();get('saved').replaceChildren();inGallery=true;
+      sync?.refresh();
+    }
+    const wasVisible=!panel.hidden;panel.hidden=true;nav.removeAttribute('aria-current');if(wasVisible)workspaceSettled();
   },{capture:true});
 
 })();

@@ -93,7 +93,7 @@ window.createEstimateStorage=function(){
 
 // Devize · Firebase per account. Keep the existing local document and media stores
 // usable offline. Only the small index is live. Files are immutable until publication.
-window.createEstimateSync=function({readList,files,storage,light,restoreLight,frameKeys,framesFrom,framePatch,key,view,changed,status,validate}){
+window.createEstimateSync=function({readList,files,storage,light,restoreLight,frameKeys,framesFrom,framePatch,key,editing,view,changed,status,validate}){
   const ownerKey='atelier:estimate-owner:',account=()=>window.atelierEstimateAccount?.()||null;
   const installs=new Set(),waiting=new Set();
   let edits=0;
@@ -464,6 +464,7 @@ window.createEstimateSync=function({readList,files,storage,light,restoreLight,fr
     const deleted=storage.keys().filter(k=>k.startsWith(ownerKey)).map(k=>k.slice(ownerKey.length))
       .filter(id=>{const state=own(id);return state.uid===s.uid&&state.remove;});
     const ids=new Set([...deleted,...local,...Object.keys(entries)]);
+    for(const id of waiting)if(!view(id))waiting.delete(id);
     const targets=[...ids].filter(id=>!entries[id]?.deleted||rawOf(id)||own(id).remove);
     let error=null,n=0;
     for(const id of targets){
@@ -566,7 +567,7 @@ window.createEstimateSync=function({readList,files,storage,light,restoreLight,fr
   const api={allowed,claim,stream,hydrateModels,remove:localDelete,mark,blocked:id=>installs.has(id),sync:manual,
     get pending(){return busy||pending||storage.writing;},get error(){return storage.error?friendly(storage.error):message;},
     refresh(){draw();if(waiting.size||!checked)schedule(400);},
-    get count(){return readList().length;}};
+    get editing(){return editing();},get count(){return readList().length;}};
   queueMicrotask(connect);
   return api;
 };
