@@ -173,3 +173,10 @@ dialog.lt-order-dialog.lt-wide{width:min(770px,calc(100vw - 24px))}
  .lt-split>*{padding-inline:10px}
  .lt-ledger-scroll tr>:first-child{min-width:70px}
 }
+
+.lt-drive-option{padding:12px;background:#eff6fc;border:1px solid #d5e5f3;border-radius:12px;margin:12px 0}
+.lt-drive-option label{color:#1b5082}
+.lt-order-form .lt-folder-field input{min-width:0;font-size:16px}
+.lt-order-form .lt-folder-actions button{min-height:42px}
+.lt-folder-field [data-local]{line-height:1.55}
+.lt-order-dialog .lt-folder-field details{margin-top:12px}
