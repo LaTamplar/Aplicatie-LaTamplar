@@ -12,21 +12,41 @@ window.createEstimateStorage=function(){
       req.onupgradeneeded=()=>req.result.createObjectStore('overflow');
       req.onerror=()=>reject(req.error);
       req.onsuccess=()=>{
-        db=req.result;
-        db.onversionchange=()=>{db.close();db=null;};
-        db.onclose=()=>{db=null;};
-        resolve(db);
+        const connection=req.result;
+        const forget=()=>{if(db===connection)db=null;};
+        connection.onversionchange=()=>{connection.close();forget();};
+        connection.onclose=forget;
+        db=connection;
+        resolve(connection);
       };
     });
   }
+  async function overflowTransaction(mode,run){
+    for(let attempt=0;attempt<2;attempt++){
+      let database;
+      try{
+        database=await open();
+        return await new Promise((resolve,reject)=>{
+          const tx=database.transaction('overflow',mode);
+          let result,failure;
+          tx.oncomplete=()=>resolve(result);
+          tx.onerror=e=>{failure=e.target?.error||tx.error;};
+          tx.onabort=()=>reject(failure||tx.error||new DOMException('Salvare întreruptă.','AbortError'));
+          try{result=run(tx.objectStore('overflow'));}
+          catch(error){try{tx.abort();}catch{}reject(error);}
+        });
+      }catch(error){
+        if(!['InvalidStateError','UnknownError','AbortError'].includes(error?.name))throw error;
+        if(db===database){db=null;try{database?.close();}catch{}}
+        if(attempt)throw error;
+      }
+    }
+  }
   async function load(){
-    const database=await open();
-    const loaded=new Map();
-    await new Promise((resolve,reject)=>{
-      const tx=database.transaction('overflow'),cursor=tx.objectStore('overflow').openCursor();
-      cursor.onsuccess=()=>{const row=cursor.result;if(row){loaded.set(row.key,row.value);row.continue();}};
-      tx.oncomplete=resolve;
-      tx.onabort=()=>reject(tx.error);
+    const loaded=await overflowTransaction('readonly',os=>{
+      const rows=new Map(),cursor=os.openCursor();
+      cursor.onsuccess=()=>{const row=cursor.result;if(row){rows.set(row.key,row.value);row.continue();}};
+      return rows;
     });
     for(const [k,v] of loaded)if(!dirty.has(k))overflow.set(k,v);
     ready=true;
@@ -46,14 +66,10 @@ window.createEstimateStorage=function(){
     await startup;
     if(!ready)await load();
     while(dirty.size){
-      const database=await open(),batch=[...dirty];
-      await new Promise((resolve,reject)=>{
-        const tx=database.transaction('overflow','readwrite'),os=tx.objectStore('overflow');
-        tx.oncomplete=resolve;
-        tx.onabort=()=>reject(tx.error);
-        try{
-          for(const [k,v] of batch){if(v==null)os.delete(k);else os.put(v,k);}
-        }catch(e){tx.abort();reject(e);}
+      const batch=await overflowTransaction('readwrite',os=>{
+        const entries=[...dirty];
+        for(const [k,v] of entries){if(v==null)os.delete(k);else os.put(v,k);}
+        return entries;
       });
       for(const [k,v] of batch){
         if(dirty.get(k)!==v)continue;
@@ -388,7 +404,12 @@ window.createEstimateSync=function({readList,files,storage,light,restoreLight,fr
   // Timestamps differ when two devices enter the same values offline.
   // Compare all actual fields, including labor, links and the client offer.
   function content({updated,rows,...quote}){
-    return JSON.stringify({...quote,rows:rows.map(({priceUpdated,...row})=>row)});
+    // Object field order is irrelevant, but the order of rows, links and
+    // descriptions is part of the estimate and must survive a real conflict.
+    return JSON.stringify({...quote,rows:rows.map(({priceUpdated,...row})=>row)},(_,value)=>{
+      if(!value||typeof value!=='object'||Array.isArray(value))return value;
+      return Object.fromEntries(Object.keys(value).sort().map(key=>[key,value[key]]));
+    });
   }
   async function reconcile(s,id,remote){
     checkWork(s);

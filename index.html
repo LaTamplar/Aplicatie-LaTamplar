@@ -4812,7 +4812,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       const firebaseProjectBaseKey = id => 'firebase-project-base-v1:' + id;
       const deferredProjectConflicts = new Set();
       const projectVersion = 2;
-      const APP_VERSION = '1.41.1';
+      const APP_VERSION = '1.41.2';
       const projectMigrationMetaKey = 'project-migration-v1';
       const floatingToolbarStorageKey = 'fisa-atelier-fullscreen-palette-position';
       const fullscreenDockStorageKey = 'fisa-atelier-fullscreen-draw-position-v2';
@@ -5153,9 +5153,17 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         }
       }
 
+      // Bind asynchronous work to the login that started it. A database read
+      // or navigator.locks can finish after the user has changed accounts.
+      function firebaseSyncSession() {
+        const uid=firebaseUser?.uid,db=firebaseDb,generation=firebaseAuthGeneration;
+        return ()=>uid===firebaseUser?.uid&&db===firebaseDb&&generation===firebaseAuthGeneration;
+      }
       async function firebaseArchiveRemoteRecord(meta) {
         if (!firebaseUser || !firebaseDb || !meta?.id || !meta?.chunks) return null;
+        const current=firebaseSyncSession();
         const remoteRecord = await firebaseLoadRecord(meta);
+        if(!current())throw Error('SYNC_ACCOUNT_CHANGED');
         if (!remoteRecord) return null;
         const text = JSON.stringify(cloneProjectData(remoteRecord));
         const parent = firebaseDb.collection(firebaseSyncCollection).doc(firebaseUser.uid);
@@ -5299,6 +5307,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           const duplicate=await (project?firebaseLoadRecord(initialMeta):firebaseLoadA4Note(initialMeta));
           if(await syncContentHash(kind,duplicate)===hash)return {accepted:true,meta:initialMeta,hash,localUpdatedAt:record.updatedAt};
         }
+        if(firebaseUser?.uid!==uid||firebaseDb!==db)throw Error('SYNC_ACCOUNT_CHANGED');
         if(project&&initialMeta?.chunks)await firebaseArchiveRemoteRecord(initialMeta);
         if(firebaseUser?.uid!==uid||firebaseDb!==db)throw Error('SYNC_ACCOUNT_CHANGED');
         const chunkVersion=createNoteId();
@@ -5339,11 +5348,12 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       }
       async function firebaseUploadRecord(record) {
         if (!firebaseUser || !firebaseDb || !record?.id) return false;
-        const uid=firebaseUser.uid;
+        const uid=firebaseUser.uid,current=firebaseSyncSession();
         return withSyncUploadLock(uid+':project:'+record.id,async()=>{
           const base=await getMetaValue(firebaseProjectBaseKey(record.id));
+          if(!current())throw Error('SYNC_ACCOUNT_CHANGED');
           const receipt=await firebasePublishSnapshot('project',record,base);
-          if(firebaseUser?.uid!==uid)throw Error('SYNC_ACCOUNT_CHANGED');
+          if(!current())throw Error('SYNC_ACCOUNT_CHANGED');
           firebaseProjectReceipts.set(record,receipt);
           if(receipt.accepted){
             // Save the exact acknowledged revision, never a later live manifest.
@@ -5371,7 +5381,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
 
       async function firebaseUploadA4Note(note,queuedBaseAt=undefined) {
         if (!firebaseUser || !firebaseDb || !note?.id) throw new Error('AUTH_REQUIRED');
-        const uid=firebaseUser.uid;
+        const uid=firebaseUser.uid,current=firebaseSyncSession();
         return withSyncUploadLock(uid+':note:'+note.id,async()=>{
           let base=await getMetaValue(firebaseNoteBaseKey(note.id,uid));
           // A queued edit remembers the actual local document it started from,
@@ -5379,8 +5389,9 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           if(queuedBaseAt!==undefined&&(!base||syncTimestamp(base.localUpdatedAt)<syncTimestamp(queuedBaseAt))){
             base={updatedAt:queuedBaseAt,localUpdatedAt:queuedBaseAt,account:uid};
           }
+          if(!current())throw Error('SYNC_ACCOUNT_CHANGED');
           const receipt=await firebasePublishSnapshot('note',note,base);
-          if(firebaseUser?.uid!==uid)throw Error('SYNC_ACCOUNT_CHANGED');
+          if(!current())throw Error('SYNC_ACCOUNT_CHANGED');
           if(receipt.accepted){
             await setMetaValue(firebaseNoteBaseKey(note.id,uid),syncBaseReceipt(receipt.meta,note.updatedAt,receipt.hash));
             if(receipt.published)await firebaseBroadcastRealtimeSignal().catch(()=>{});
@@ -5605,6 +5616,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         const uid=firebaseUser.uid,db=firebaseDb;
         const parent=db.collection(firebaseSyncCollection).doc(uid),manifestRef=parent.collection('state').doc('manifest');
         const beforeDelete=await manifestRef.get({source:'server'}),initial=beforeDelete.data()||{},currentMeta=initial.records?.[projectId];
+        if(firebaseUser?.uid!==uid||firebaseDb!==db)throw Error('SYNC_ACCOUNT_CHANGED');
         if(syncTimestamp(currentMeta?.updatedAt)>syncTimestamp(deletedAt))return false;
         if(currentMeta?.chunks)await firebaseArchiveRemoteRecord(currentMeta);
         if(firebaseUser?.uid!==uid)throw Error('SYNC_ACCOUNT_CHANGED');
@@ -5693,12 +5705,16 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       async function flushPendingFirebaseDeletions() {
         if (!firebaseUser || !firebaseDb || navigator.onLine === false) return false;
         try {
+          const current=firebaseSyncSession();
           const pending = (await getMetaValue(firebasePendingDeletesMetaKey)) || {};
+          if(!current())return false;
           firebasePendingDeletionCount = Object.keys(pending).length;
           let completed = true;
           for (const [projectId, deletedAt] of Object.entries(pending)) {
             try {
+              if(!current())return false;
               const accepted=await firebaseRecordDeletion(projectId,deletedAt);
+              if(!current())return false;
               if(accepted===false){
                 if(!await resolveRejectedProjectDeletion(projectId,deletedAt))completed=false;
               }else if(!(await removePersistentFirebaseDeletionQueueItem(projectId,deletedAt)))completed=false;
@@ -5748,11 +5764,11 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       async function resumeProjectCloudWork(){if(hasOpenWorkspaceEditor()||isNotesWorkspaceActive()||document.hidden)return;await resumePendingFirebaseSync({reloadQueue:true});const pending=firebasePendingRemote;firebasePendingRemote=null;clearTimeout(firebaseReconcileIdleTimer);if(pending)firebaseReconcile(pending).catch(noteFirebaseDownloadFailure);else firebaseRefreshFromCloud();}
       for(const event of ['atelier-editor-idle','atelier-notes-inactive'])window.addEventListener(event,()=>resumeProjectCloudWork().catch(noteFirebaseSyncFailure));
       function firebaseProjectProtected(id){return id===activeProjectId&&(projectDirty||hasOpenWorkspaceEditor()||isContinuousInteractionActive());}
-      async function applyFirebaseRemote({record,id=record?.id,deletedAt,remoteMeta,expectedLocalAt,forceRevision=false}){
+      async function applyFirebaseRemote({record,id=record?.id,deletedAt,remoteMeta,expectedLocalAt,forceRevision=false,sessionCurrent=firebaseSyncSession()}){
         const database=await openDatabase();try{
           const tx=database.transaction([projectStore,metaStore],'readwrite'),done=transactionAsPromise(tx),records=tx.objectStore(projectStore),meta=tx.objectStore(metaStore);
           const [local,queued,deleted]=await Promise.all([requestAsPromise(records.get(id)),requestAsPromise(meta.get(firebasePendingRecordsMetaKey)),requestAsPromise(meta.get(firebasePendingDeletesMetaKey))]);
-          let applied=false;if(!queued?.value?.[id]&&!deleted?.value?.[id]&&!firebaseProjectProtected(id)){
+          let applied=false;if(sessionCurrent()&&!queued?.value?.[id]&&!deleted?.value?.[id]&&!firebaseProjectProtected(id)){
             if(record&&(!local||getRecordUpdatedAt(record)>getRecordUpdatedAt(local)||forceRevision&&local.updatedAt===expectedLocalAt)){records.put(record);if(remoteMeta)meta.put({key:firebaseProjectBaseKey(id),value:syncBaseReceipt(remoteMeta,record.updatedAt)});applied=true;}
             else if(deletedAt&&local&&(Date.parse(deletedAt)>=getRecordUpdatedAt(local)||forceRevision&&local.updatedAt===expectedLocalAt)){records.delete(id);meta.delete(firebaseProjectBaseKey(id));applied=true;}
           }await done;return applied;
@@ -5765,6 +5781,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           firebasePendingRemote = remote;
           return false;
         }
+        const current=firebaseSyncSession();
         const failedDownloads=new Set();let uploadFailed=false;
         firebaseRunning = true;
         updateCloudAccountUi();
@@ -5778,6 +5795,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           const protectedOfflineIds = await getPendingFirebaseRecordIds();
           const protectedDeletionIds = await getPendingFirebaseDeletionIds();
           for (const [id, deletedAt] of Object.entries(remote.tombstones || {})) {
+            if(!current())return false;
             if(isContinuousInteractionActive()||document.hidden||hasOpenWorkspaceEditor()||(!manual&&isNotesWorkspaceActive())){deferFirebaseReconcile(remote);return false;}
             if (protectedOfflineIds.has(id)||firebaseProjectProtected(id)) continue;
             const localRecord=localMap.get(id);
@@ -5787,7 +5805,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
               try {
                 const full = await readProjectRecord(id);
                 if (full) await createProjectBackup(full, 'firebase-delete-recovery');
-                await applyFirebaseRemote({id,deletedAt,forceRevision:forceDelete,expectedLocalAt:localRecord.updatedAt});
+                await applyFirebaseRemote({sessionCurrent:current,id,deletedAt,forceRevision:forceDelete,expectedLocalAt:localRecord.updatedAt});
               } catch (error) {
                 failedDownloads.add(id);
                 noteFirebaseDownloadFailure(error);
@@ -5795,6 +5813,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
             }
           }
           for (const meta of Object.values(remote.records || {})) {
+            if(!current())return false;
             if(isContinuousInteractionActive()||document.hidden||hasOpenWorkspaceEditor()||(!manual&&isNotesWorkspaceActive())){deferFirebaseReconcile(remote);return false;}
             if (protectedOfflineIds.has(meta.id) || protectedDeletionIds.has(meta.id) || firebaseProjectProtected(meta.id)) continue;
             const localRecord=localMap.get(meta.id);
@@ -5810,19 +5829,21 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
               }
               try{
                 const remoteRecord = await firebaseLoadRecord(meta);
+                if(!current())return false;
                 if(isContinuousInteractionActive()||document.hidden||hasOpenWorkspaceEditor()||(!manual&&isNotesWorkspaceActive())){deferFirebaseReconcile(remote);return false;}
                 if(!remoteRecord)throw new Error('SYNC_MISSING_CHUNK');
                 if (localRecord) {
                   const full=await readProjectRecord(meta.id);if(full&&JSON.stringify(full)!==JSON.stringify(remoteRecord))await createProjectBackup(full, 'firebase-merge-recovery');
                 }
                 const resolvedMeta={...meta,contentHash:meta.contentHash||await syncContentHash('project',remoteRecord)};
-                const applied=await applyFirebaseRemote({record:remoteRecord,remoteMeta:resolvedMeta,expectedLocalAt:localRecord?.updatedAt,forceRevision:changedRevision});
+                const applied=await applyFirebaseRemote({sessionCurrent:current,record:remoteRecord,remoteMeta:resolvedMeta,expectedLocalAt:localRecord?.updatedAt,forceRevision:changedRevision});
                 if(applied&&!firstDownloadShown&&!isContinuousInteractionActive()&&!hasOpenWorkspaceEditor()&&!projectManagerView.hidden){firstDownloadShown=true;await renderProjectCards();}
               }catch(error){failedDownloads.add(meta.id);noteFirebaseDownloadFailure(error);console.warn('Un proiect va fi descărcat din nou; celelalte continuă.',meta.id,error);}
             }
           }
           const refreshed = await readProjectSummaries();
           for (const localRecord of refreshed) {
+            if(!current())return false;
             if(isContinuousInteractionActive()||document.hidden||hasOpenWorkspaceEditor()||(!manual&&isNotesWorkspaceActive())){deferFirebaseReconcile(remote);return false;}
             if(failedDownloads.has(localRecord.id)||firebaseProjectProtected(localRecord.id))continue;
             if (protectedOfflineIds.has(localRecord.id) || protectedDeletionIds.has(localRecord.id)) continue;
@@ -5833,8 +5854,9 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
             if(base?.localUpdatedAt===localRecord.updatedAt&&syncRevisionMatches(base,remoteMeta))continue;
             // Reconciliation never creates a second publisher for a newly queued edit.
             if((await getPendingFirebaseRecordIds()).has(localRecord.id))continue;
-            if (!remoteMeta || getRecordUpdatedAt(localRecord) > Date.parse(remoteMeta.updatedAt || '')){try{const full=await readProjectRecord(localRecord.id);if(full){const ok=await firebaseUploadRecord(full);if(!ok)uploadFailed=true;}}catch(error){uploadFailed=true;noteFirebaseSyncFailure(error);console.warn('Proiectul local rămâne păstrat; trimiterea va fi reîncercată.',localRecord.id,error);}}
+            if (!remoteMeta || getRecordUpdatedAt(localRecord) > Date.parse(remoteMeta.updatedAt || '')){try{const full=await readProjectRecord(localRecord.id);if(!current())return false;if(full){const ok=await firebaseUploadRecord(full);if(!ok)uploadFailed=true;}}catch(error){uploadFailed=true;noteFirebaseSyncFailure(error);console.warn('Proiectul local rămâne păstrat; trimiterea va fi reîncercată.',localRecord.id,error);}}
           }
+          if(!current())return false;
           firebaseProjectsChecked=true;
           firebaseCloudProjectCount=Object.keys(firebaseManifest?.records||remote.records||{}).length;
           if(!failedDownloads.size)firebaseLastDownloadError='';
@@ -5962,7 +5984,15 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       }
 
       async function flushPendingFirebaseRecords({allowWorkspace=false}={}) {
-        if (!firebaseUser || !firebaseDb || navigator.onLine === false || firebaseSyncInProgress) return false;
+        if (!firebaseUser || !firebaseDb || navigator.onLine === false) return false;
+        const current=firebaseSyncSession();
+        // An explicit sync must include any edits made during an older upload.
+        // Automatic requests still coalesce into the normal background retry.
+        while(firebaseSyncInProgress){
+          if(!allowWorkspace)return false;
+          await new Promise(resolve=>window.addEventListener('atelier-project-sync-idle',resolve,{once:true}));
+          if(!current()||navigator.onLine===false)return false;
+        }
         if (!allowWorkspace && !canUploadProjectSnapshots()) return false;
         if(isContinuousInteractionActive()){clearTimeout(firebaseSyncTimer);firebaseSyncTimer=setTimeout(()=>flushPendingFirebaseRecords(),10000);return false;}
         firebaseSyncInProgress = true;
@@ -5971,14 +6001,19 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         let completed = true;
         try {
           await loadPersistentFirebaseQueue();
+          if(!current())return false;
           if (!(await flushPendingFirebaseDeletions())) completed = false;
+          if(!current())return false;
           for (const [projectId, marker] of Array.from(pendingFirebaseRecords.entries())) {
             if(isContinuousInteractionActive()||!allowWorkspace&&!canUploadProjectSnapshots()){completed=false;break;}
+            if(!current())return false;
             if (deferredProjectConflicts.has(projectId) && firebaseProjectProtected(projectId)) continue;
             try {
               const record=await readProjectRecord(projectId);
               if(!record){pendingFirebaseRecords.delete(projectId);continue;}
+              if(!current())return false;
               const uploaded = await firebaseUploadRecord(record);
+              if(!current())return false;
               const cleared = uploaded
                 ? await removePersistentFirebaseQueueItem(projectId, record)
                 : await preserveProjectUploadConflict(record);
@@ -5998,7 +6033,9 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
             }
           }
           // Refresh the list after preserving the local and remote versions.
+          if(!current())return false;
           if (shouldRefreshFromCloud) await firebaseRefreshFromCloud();
+          if(!current())return false;
           completed = completed && pendingFirebaseRecords.size === 0 && firebasePendingDeletionCount === 0;
           if (completed) clearFirebaseSyncFailure();
         } catch (error) {
@@ -6142,7 +6179,9 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         try {
           const remoteRef = firebaseManifestRef || firebaseDb.collection(firebaseSyncCollection).doc(firebaseUser.uid).collection('state').doc('manifest');
           firebaseManifestRef = remoteRef;
+          const current=firebaseSyncSession();
           const snapshot = await remoteRef.get({source:'server'});
+          if(!current())return;
           notifyInventoryCloudChange();
           await firebaseReconcile(snapshot.data() || { version: 1, records: {}, tombstones: {} });
         } catch (error) {
@@ -13849,7 +13888,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
 <script src="notes/pdf-lib.min.js"></script>
 <script src="notes/notes-editor.js?v=1.41.1"></script>
 <link rel="stylesheet" href="inventory/inventory.css?v=1.24.10">
-<script src="inventory/inventory.js?v=1.41.1"></script>
+<script src="inventory/inventory.js?v=1.41.2"></script>
 
 <style id="workspace-account-notes-layout-v1238">
   #workspaceNotes .workspace-notes-heading {
@@ -14933,7 +14972,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
   <link rel="stylesheet" href="./atelier-ui.css?v=1.29.22">
   <link rel="stylesheet" href="./devize/devize.css?v=1.40.3">
   <link rel="stylesheet" href="./atelier-theme.css?v=1.41.1">
-  <script src="./devize/sync.js?v=1.40.5"></script>
+  <script src="./devize/sync.js?v=1.41.2"></script>
   <script src="./devize/devize.js?v=1.41.1"></script>
 </body>
 </html>
