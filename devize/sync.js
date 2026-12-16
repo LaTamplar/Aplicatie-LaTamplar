@@ -385,6 +385,8 @@ window.createEstimateSync=function({readList,files,storage,light,restoreLight,fr
     const copy=JSON.parse(raw);
     const forkId='copy-'+(await hash(JSON.stringify([id,base?.rev||'',raw,version]))).slice(0,32);
     if(rawOf(forkId))return;
+    // A second version is for review, not a second order.
+    if(copy.clientDecision==='accepted')copy.clientDecision='pending';
     copy.id=forkId;copy.title=(copy.title||'Deviz')+' (copie din conflict)';
     claim(forkId,s.uid);
     await files(id,[...frameKeys,'models'],data=>{

@@ -34,7 +34,7 @@
   const freshId = () => crypto.randomUUID?.() || Array.from(crypto.getRandomValues(new Uint32Array(4))).join("-");
   function create(type,title){
     const rows = [];
-    return {id:freshId(),type,title:title.trim(),rows};
+    return {id:freshId(),type,title:title.trim(),createdAt:Date.now(),rows};
   }
   const storage=window.createEstimateStorage?.()||{
     getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v),
@@ -74,17 +74,19 @@
       if(current!==saved && saved!=null){
         previous=doc.id;doc.id=freshId();
         doc.title+=' (copie)';
+        doc.clientDecision='pending';
         get('title').value=doc.title;
         saved=null;
       }
       // Stamp legacy prices before changing a title or a different line in an older quote.
       for(const row of doc.rows)if(!row.front&&row.price&&row.priceUpdated==null)row.priceUpdated=doc.updated||0;
       sync?.claim(doc.id);
+      doc.createdAt=doc.createdAt||doc.updated||Date.now();
       doc.updated=Math.max(Date.now(),Number(doc.updated||0)+1);
       const raw=JSON.stringify(doc);
       storage.setItem(key+doc.id,raw);
       saved=raw;
-      if(previous)copyReferences(previous,doc.id);
+      if(previous){copyReferences(previous,doc.id);renderOrder();}
       try{localStorage.setItem(lastKey,doc.id);}catch{}
       get('status').textContent=storageError?'Salvat local · verifică lista de devize':'Salvat pe acest dispozitiv';
       get('status').classList.remove('warn');
@@ -914,6 +916,7 @@
       (type==='Sertare'?'':'<button data-action="another" title="Adaugă încă o poziție" aria-label="Adaugă încă o poziție · '+escape(type)+'">'+icon('add')+'</button>')+'</div>';
   }
   function render(){
+    renderOrder();
     get('title').value=doc.title;
     get('percent').value=doc.laborPercent??'';
     get('type').innerHTML=furnitureIcon(doc.type)+escape(doc.type);
@@ -941,13 +944,14 @@
         <header class="dv-top">
           <h1>Devize mobilier</h1>
           <label class="dv-lookup">${icon('search')}<input data-dv="find" type="search" aria-label="Caută în devize" placeholder="Caută nume sau tip"></label>
+          <button data-dv="report" type="button" class="lt-report-open">${orders.icon('report')}Bilanț</button>
           <button data-dv="new" class="dv-primary">${icon('add')}Deviz nou</button>
         </header>
         <div class="dv-cloud"><span data-dv="cloudLabel" role="status"></span></div>
         <div data-dv="saved"></div>
       </section>
       <section data-dv="work" hidden>
-        <button data-dv="list">${glyph('M20 12H4m7-7-7 7 7 7')}Devizele mele</button>
+        <div class="lt-work-head"><button data-dv="list">${glyph('M20 12H4m7-7-7 7 7 7')}Devizele mele</button><div data-dv="order"></div></div>
 
       <div class="dv-sheet">
         <div class="dv-meta">
@@ -1026,6 +1030,7 @@
       totals();save();
     };
     get('new').onclick=newEstimate;
+    get('report').onclick=()=>report();
     get('close').onclick=()=>get('dialog').close();
     get('list').onclick=()=>library();
     get('delete').onclick=()=>{
@@ -1337,7 +1342,7 @@
   }
   async function showReference(id){
     if(inGallery||doc?.id!==id){
-      if(inGallery)for(const tile of get('saved').children){
+      if(inGallery)for(const tile of get('saved').querySelectorAll('[data-estimate-id]')){
         if(tile.dataset.estimateId===id)tile.dispatchEvent(new Event('dv-cover-change'));
       }
       return;
@@ -1724,53 +1729,172 @@
     panel.scrollIntoView({block:'start'});
     getRate();
   }
+  // A monthly ledger is derived from the current documents, never a second
+  // copy of the user's money or a running balance in another database.
+  const orders=window.atelierOrders;
+  const quoteMonth=item=>orders.validMonth(item.orderMonth)?item.orderMonth:orders.monthOf(item.createdAt)||orders.monthOf(item.updated);
+  const emptyPeriod=()=>({count:0,base:0,labor:0,total:0,incomplete:0,rows:[]});
+  function addToPeriod(period,item,values){
+    if(orders.decision(item.clientDecision)!=='accepted')return;
+    if(values.bad||values.invalid||!values.used.length||!Number.isSafeInteger(values.total)){
+      period.incomplete++;return;
+    }
+    const labor=values.labor+values.hourly;
+    period.count++;
+    period.base+=values.base;period.labor+=labor;period.total+=values.total;
+    period.rows.push({name:displayName(item),base:values.base,labor,total:values.total});
+  }
+  function ledger(entries){
+    const periods=new Map();
+    for(const entry of entries){
+      const m=quoteMonth(entry.item);
+      if(!periods.has(m))periods.set(m,{...emptyPeriod(),entries:[]});
+      const period=periods.get(m),values=summary(entry.item);
+      period.entries.push({...entry,values});
+      addToPeriod(period,entry.item,values);
+    }
+    return new Map([...periods].sort(([a],[b])=>b.localeCompare(a)));
+  }
+  const lei=value=>money(value)+' lei';
+  const productionCount=count=>count===1?'1 lucrare':count+' lucrări';
+  function report(initialMonth){
+    const popup=orders.popup('Bilanț mobilier','<div class="lt-report"></div>',true);
+    const root=popup.querySelector('.lt-report');
+    let active=initialMonth||'',year=(active||orders.today()).slice(0,4);
+    function draw(){
+      if(!popup.open)return;
+      const periods=ledger(loadList());
+      const years=[...new Set([year,orders.today().slice(0,4),...[...periods.keys()].filter(Boolean).map(m=>m.slice(0,4))])].sort().reverse();
+      const names=orders.months,annual=emptyPeriod();
+      for(const [m,p] of periods){
+        if(!m.startsWith(year+'-'))continue;
+        for(const k of ['count','base','labor','total','incomplete'])annual[k]+=p[k];
+      }
+      const selected=active?(periods.get(active)||emptyPeriod()):annual;
+      const amount=(text,k)=>'<div><span>'+text+'</span><strong data-sum="'+k+'">'+lei(selected[k])+'</strong></div>';
+      const row=(name,o,m='')=>'<tr><th scope="row">'+(m&&o.count+o.incomplete?'<button type="button" data-period="'+m+'">'+name+orders.icon('arrow')+'</button>':escape(name))+'</th>'+
+        (m?'<td>'+o.count+'</td>':'')+['base','labor','total'].map(k=>'<td>'+money(o[k])+'</td>').join('')+'</tr>';
+      const table=active?selected.rows.map(r=>row(r.name,r)).join(''):names.map((n,i)=>{
+        const m=year+'-'+String(i+1).padStart(2,'0');return row(n,periods.get(m)||emptyPeriod(),m);
+      }).join('');
+      root.innerHTML='<div class="lt-period-nav"><select aria-label="An bilanț" data-year>'+years.map(y=>option(y,y,y===year)).join('')+'</select>'+
+        '<select aria-label="Perioada bilanțului" data-range>'+option('','Tot anul',!active)+names.map((n,i)=>{
+          const m=year+'-'+String(i+1).padStart(2,'0');return option(m,n,m===active);
+        }).join('')+'</select><span>'+productionCount(selected.count)+'</span></div>'+
+        '<div class="lt-sums">'+amount('Total devize','total')+amount('Din care manoperă','labor')+amount('Materiale și servicii','base')+'</div>'+
+        '<div class="lt-ledger-scroll"><table><thead><tr><th>'+(active?'Lucrare':'Luna')+'</th>'+(active?'':'<th>Nr.</th>')+'<th>Fără manoperă</th><th>Manoperă</th><th>Total (lei)</th></tr></thead><tbody>'+
+        (table||'<tr><td colspan="4">Nicio lucrare confirmată cu deviz complet.</td></tr>')+
+        '</tbody><tfoot><tr><th>Total</th>'+(active?'':'<td>'+selected.count+'</td>')+['base','labor','total'].map(k=>'<td>'+money(selected[k])+'</td>').join('')+'</tr></tfoot></table></div>'+
+        '<small>Doar devizele „Se face”. Manopera include procentul aplicat și orele facturate. Sumele sunt din devize, fără urmărirea încasărilor.</small>'+
+        (selected.incomplete?'<p class="lt-caution">Devize incomplete excluse din total · '+selected.incomplete+'</p>':'')+
+        (storageError?'<p class="lt-caution">Unele devize nu s-au putut citi. Totalul poate fi incomplet.</p>':'');
+      root.querySelector('[data-year]').onchange=e=>{year=e.target.value;if(active)active=year+active.slice(4);draw();};
+      root.querySelector('[data-range]').onchange=e=>{active=e.target.value;draw();};
+      for(const b of root.querySelectorAll('[data-period]'))b.onclick=()=>{active=b.dataset.period;draw();};
+    }
+    popup.refreshReport=draw;
+    draw();
+  }
+  function estimateTools(item,card=false){
+    const id=item.id,folderKey='estimate:'+id;
+    const edit=()=>{
+      const entry=card?loadList().find(record=>record.item.id===id):{item:doc,raw:saved};
+      if(!entry||entry.item?.id!==id||sync?.blocked(id))return;
+      const current=entry.item;
+      orders.manage({key:folderKey,state:current.clientDecision,title:displayName(current),month:quoteMonth(current),legacy:!current.createdAt&&!current.orderMonth,autoMonth:!current.orderMonth,
+        async save(next,month){
+          if(sync?.blocked(id)||!sync?.allowed(id)||storage.getItem(key+id)!==entry.raw||(!card&&(doc?.id!==id||inGallery))){
+            throw Error('Devizul s-a schimbat între timp. Redeschide-l înainte de a salva.');
+          }
+          if(card){
+            // Preserve even legacy rows and any unrecognized fields byte-for-field in meaning.
+            const local=JSON.parse(entry.raw);
+            for(const row of local.rows)if(!row.front&&row.price&&row.priceUpdated==null)row.priceUpdated=local.updated||0;
+            local.createdAt=local.createdAt||local.updated||Date.now();
+            local.updated=Math.max(Date.now(),Number(local.updated||0)+1);
+            local.clientDecision=next;local.orderMonth=month;
+            sync.claim(id);
+            storage.setItem(key+id,JSON.stringify(local));sync.mark(id);
+          }else{
+            doc.clientDecision=next;doc.orderMonth=month;
+            if(!save())throw Error('Nu am putut salva devizul. Verifică spațiul local.');
+            renderOrder();
+          }
+          await storage.flush?.();
+          if(card&&inGallery)library(true);
+        }
+      });
+    };
+    return orders.tools({key:folderKey,state:item.clientDecision,edit,card});
+  }
+  function renderOrder(){
+    const area=get('order');
+    area.replaceChildren(estimateTools(doc));
+    const month=document.createElement('span');
+    month.className='lt-work-month';month.textContent=orders.monthName(quoteMonth(doc));area.append(month);
+  }
   function library(quiet=false){
     if(doc&&get('status').classList.contains('warn')&&!save())return;
     releaseReference();inGallery=true;
     get('work').hidden=true;get('gallery').hidden=false;
-    const search=get('find'),results=get('saved'),entries=loadList();
-    const tiles=entries.map(({item},i)=>{
-      const {bad,total,used,invalid}=summary(item);
-      const stamp=item.updated?new Date(item.updated).toLocaleDateString('ro-RO'):'';
-      const tile=document.createElement('button');
-      tile.type='button';tile.dataset.open=i;
-      tile.innerHTML='<span class="dv-cover">'+furnitureIcon(item.type)+'</span>'+
-        '<span class="dv-card-copy"><b>'+escape(item.title.trim()||'Deviz fără nume')+'</b>'+
-        '<span>'+escape(item.type)+' · '+stamp+'</span>'+
-        '<strong>'+(bad||invalid?'De completat':used.length?money(total)+' lei':'Fără poziții')+icon('arrow')+'</strong></span>';
-      const cover=tile.querySelector('.dv-cover');
-      function loadCover(){
-        mediaStore(item.id,['card']).then(({card})=>{
-        if(!tile.isConnected||!card)return;
-        cover.innerHTML=furnitureIcon(item.type);
-        if(card.thumb){
-          const image=new Image();image.loading='lazy';image.alt='';image.src=card.thumb;
-          cover.replaceChildren(image);
+    const search=get('find'),results=get('saved'),entries=loadList(),groups=ledger(entries);
+    const blocks=[],openIds=[];
+    results.replaceChildren();
+    for(const [month,period] of groups){
+      const block=document.createElement('section');
+      block.className='lt-period';block.dataset.month=month;
+      block.innerHTML='<div class="lt-period-head"><div class="lt-period-title">'+orders.icon('date')+'<h2>'+orders.monthName(month)+'</h2><span>'+period.entries.length+'</span></div>'+
+        (month?'<button type="button" class="lt-period-summary" aria-label="Bilanț '+orders.monthName(month)+'"><span>'+productionCount(period.count)+'</span><span>Total lună <b>'+lei(period.total)+'</b></span><span>Manoperă <b>'+lei(period.labor)+'</b></span>'+orders.icon('arrow')+'</button>':'')+
+        '</div><div class="lt-tiles"></div>';
+      if(month)block.querySelector('.lt-period-summary').onclick=()=>report(month);
+      const grid=block.querySelector('.lt-tiles');
+      const tiles=period.entries.map(({item,values})=>{
+        const {bad,total,used,invalid}=values;
+        const wrap=document.createElement('article');
+        wrap.className='lt-tile';wrap.dataset.decision=orders.decision(item.clientDecision);
+        const tile=document.createElement('button');
+        tile.type='button';tile.dataset.open=openIds.push(item.id)-1;
+        tile.innerHTML='<span class="dv-cover">'+furnitureIcon(item.type)+'</span>'+
+          '<span class="dv-card-copy"><b>'+escape(item.title.trim()||'Deviz fără nume')+'</b>'+
+          '<span>'+escape(item.type)+(item.updated?' · Modificat '+new Date(item.updated).toLocaleDateString('ro-RO'):'')+'</span>'+
+          '<strong>'+(bad||invalid?'De completat':used.length?lei(total):'Fără poziții')+icon('arrow')+'</strong></span>';
+        const cover=tile.querySelector('.dv-cover');
+        function loadCover(){
+          mediaStore(item.id,['card']).then(({card})=>{
+            if(!tile.isConnected||!card)return;
+            cover.innerHTML=furnitureIcon(item.type);
+            if(card.thumb){
+              const image=new Image();image.loading='lazy';image.alt='';image.src=card.thumb;
+              cover.replaceChildren(image);
+            }
+            if(card.count){
+              const tag=document.createElement('span');
+              tag.innerHTML=glyph(cubePath)+'3D';cover.append(tag);
+            }
+          }).catch(()=>{});
         }
-        if(card.count){
-          const tag=document.createElement('span');
-          tag.innerHTML=glyph(cubePath)+'3D';cover.append(tag);
-        }
-        }).catch(()=>{});
-      }
-      tile.dataset.estimateId=item.id;
-      tile.addEventListener('dv-cover-change',loadCover);
-      loadCover();
-      return {tile,keywords:normalize(displayName(item))};
-    });
+        tile.dataset.estimateId=item.id;
+        tile.addEventListener('dv-cover-change',loadCover);
+        wrap.append(tile,estimateTools(item,true));grid.append(wrap);loadCover();
+        return {wrap,keywords:normalize(displayName(item)+' '+orders.monthName(month)+' '+orders.labels[wrap.dataset.decision])};
+      });
+      blocks.push({block,tiles});results.append(block);
+    }
     const empty=document.createElement('p');
-    empty.className='dv-no-results';
-    results.replaceChildren(...tiles.map(r=>r.tile),empty);
+    empty.className='dv-no-results';results.append(empty);
     function show(){
       const words=normalize(search.value.trim()).split(/\s+/);
-      for(const {tile,keywords} of tiles)tile.hidden=!words.every(v=>keywords.includes(v));
-      empty.hidden=tiles.some(r=>!r.tile.hidden);
+      for(const {tiles,block} of blocks){
+        for(const {wrap,keywords} of tiles)wrap.hidden=!words.every(v=>keywords.includes(v));
+        block.hidden=tiles.every(r=>r.wrap.hidden);
+      }
+      empty.hidden=blocks.some(r=>!r.block.hidden);
       empty.textContent=storageError?'Unele devize locale nu au putut fi citite.':entries.length?'Niciun deviz găsit.':'Creează primul deviz pentru mobilierul tău.';
     }
     search.oninput=show;
     results.onclick=e=>{
       const b=e.target.closest('[data-open]');if(!b)return;
-      const id=entries[b.dataset.open].item.id;
+      const id=openIds[b.dataset.open];
       if(sync?.blocked(id))return;
       const entry=loadList().find(record=>record.item.id===id);
       if(!entry)return library();
@@ -1779,8 +1903,10 @@
       enterEstimate();
     };
     show();
+    document.querySelector('.lt-order-dialog.lt-wide[open]')?.refreshReport?.();
     if(!quiet){sync?.refresh();panel.scrollIntoView({block:'start'});workspaceSettled();}
   }
+
 
   function newEstimate(){
     if(get('status').classList.contains('warn')&&!save())return;

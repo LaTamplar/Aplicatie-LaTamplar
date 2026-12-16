@@ -4137,6 +4137,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       <div class="editor-project-block" aria-live="polite">
         <p class="editor-project-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5h6l2 2h10v13H3V7Z"/></svg>Proiect</p>
         <h1 id="editorProjectName" class="editor-project-name">Proiect nou</h1>
+        <div id="lt-project-order"></div>
         <p id="editorProjectMeta" class="editor-project-meta" hidden>Ultima modificare: -</p>
       </div>
       <div class="header-actions">
@@ -4452,6 +4453,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
     </div>
   </div>
 
+  <script src="./work-orders.js?v=1.42.0"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -4665,6 +4667,38 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       let imageTitleCounter = 0;
       let currentProjectName = 'Proiect nou';
       let currentProjectStatus = 'in-progress';
+      const orderUI=window.atelierOrders;
+      let clientDecision='pending';
+      function orderFields(choice){
+        return choice==='declined'||choice==='accepted'?{clientDecision:choice}:{};
+      }
+      function projectOrderEditor(){
+        const area=document.getElementById('lt-project-order'),id=activeProjectId;
+        if(!id||!orderUI){area.replaceChildren();return;}
+        area.replaceChildren(orderUI.tools({key:'project:'+id,state:clientDecision,edit:()=>{
+          if(projectRestoreInProgress||activeProjectId!==id)return;
+          orderUI.manage({key:'project:'+id,title:currentProjectName,state:clientDecision,save:async choice=>{
+            if(id!==activeProjectId||editorView.hidden)throw Error('Proiectul nu mai este deschis.');
+            clientDecision=choice;
+            projectOrderEditor();
+            scheduleSave();
+            if(!await flushAutosave({force:true}))throw Error('Nu am putut salva. Păstrează proiectul deschis și reîncearcă.');
+          }});
+        }}));
+      }
+      function editProjectOrder(record){
+        const id=record.id,initial=orderUI.decision(record.payload?.clientDecision);
+        orderUI.manage({key:'project:'+id,title:record.name,state:initial,save:async choice=>{
+          const latest=await readProjectRecord(id);
+          if(!latest?.payload||!editorView.hidden||orderUI.decision(latest.payload.clientDecision)!==initial)
+            throw Error('Proiectul s-a schimbat. Redeschide-l înainte de a salva.');
+          const updatedAt=new Date(Math.max(Date.now(),getRecordUpdatedAt(latest)+1)).toISOString();
+          const payload={...latest.payload,updatedAt};
+          if(choice==='pending')delete payload.clientDecision;else payload.clientDecision=choice;
+          await saveProjectRecord({...latest,payload,updatedAt},null,latest.updatedAt);
+          await renderProjectCards();
+        }});
+      }
       let projectNotebook = normalizeProjectNotebook();
       let projectNotesView = 'drawing';
       let selectedProjectStatusFilter = 'all';
@@ -4812,7 +4846,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
       const firebaseProjectBaseKey = id => 'firebase-project-base-v1:' + id;
       const deferredProjectConflicts = new Set();
       const projectVersion = 2;
-      const APP_VERSION = '1.41.2';
+      const APP_VERSION = '1.42.0';
       const projectMigrationMetaKey = 'project-migration-v1';
       const floatingToolbarStorageKey = 'fisa-atelier-fullscreen-palette-position';
       const fullscreenDockStorageKey = 'fisa-atelier-fullscreen-draw-position-v2';
@@ -6770,7 +6804,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           request.onsuccess=()=>{const cursor=request.result;if(!cursor)return;const r=cursor.value,p=r.payload||{},images=Array.isArray(p.images)?p.images:[];
             rows.push({_summary:true,id:r.id,name:r.name,description:r.description,status:r.status,createdAt:r.createdAt,updatedAt:r.updatedAt||p.updatedAt,favorite:r.favorite,hasThumbnail:Boolean(r.thumbnail),
               stats:{images:images.length,notes:countProjectNotes(images),models:Array.isArray(p.models)?p.models.length:0,...r.stats},
-              payload:{projectName:p.projectName,projectStatus:p.projectStatus,updatedAt:p.updatedAt,images:images.map((image,i)=>({name:image.name,note:image.note,notes:(Array.isArray(image.notes)?image.notes:[]).map(n=>typeof n==='string'?n:{text:n?.text}),strokes:i===0?image.strokes:[]}))}});
+              payload:{projectName:p.projectName,projectStatus:p.projectStatus,...orderFields(p.clientDecision),updatedAt:p.updatedAt,images:images.map((image,i)=>({name:image.name,note:image.note,notes:(Array.isArray(image.notes)?image.notes:[]).map(n=>typeof n==='string'?n:{text:n?.text}),strokes:i===0?image.strokes:[]}))}});
             cursor.continue();};tx.oncomplete=()=>resolve(rows);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error('Lista proiectelor nu poate fi citită.'));
         });}finally{database.close();}
       }
@@ -6800,7 +6834,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         }
       }
 
-      async function persistProjectRecordWithOfflineQueue(record, editorRevision = null) {
+      async function persistProjectRecordWithOfflineQueue(record, editorRevision = null, expectedVersion = undefined) {
         if (!record || !record.id) return;
         const database = await openDatabase();
         try {
@@ -6818,6 +6852,10 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
             requestAsPromise(meta.get(firebaseProjectBaseKey(record.id)))
           ]);
           const pending = { ...(pendingRow?.value || {}) };
+          if(expectedVersion!==undefined&&(!previous||previous.updatedAt!==expectedVersion)){
+            await done;
+            throw Error('Proiectul a fost modificat între timp. Redeschide-l pentru a salva decizia.');
+          }
           if (!pending[record.id]) {
             const confirmed = firebaseManifest?.records?.[record.id];
             const baseAt = previous?.updatedAt || null;
@@ -6882,10 +6920,10 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         updateCloudAccountUi();
       }
 
-      async function saveProjectRecord(record, editorRevision = null) {
+      async function saveProjectRecord(record, editorRevision = null, expectedVersion = undefined) {
         if (!record || !record.id) return;
         // Commit the work and its sync marker before writing the secondary copy.
-        const existingRecord = await persistProjectRecordWithOfflineQueue(record, editorRevision);
+        const existingRecord = await persistProjectRecordWithOfflineQueue(record, editorRevision, expectedVersion);
         scheduleCloudProjectSync(record);
         if (existingRecord && existingRecord.updatedAt !== record.updatedAt) {
           await createProjectBackup(existingRecord, 'save');
@@ -7636,6 +7674,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           updatedAt: typeof project.updatedAt === 'string' ? project.updatedAt : new Date().toISOString(),
           projectName: normalizeProjectName(project.projectName || project.name || 'Proiect nou'),
           projectStatus: normalizeProjectStatus(project.projectStatus),
+          ...orderFields(project.clientDecision),
           notebook: normalizeProjectNotebook(project.notebook),
           activeImageIndex: clamp(nextActiveImageIndex, 0, Math.max(images.length - 1, 0)),
           images,
@@ -7971,6 +8010,11 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           drawingPreview.className = 'project-card-drawing';
           drawingPreview.setAttribute('aria-hidden', 'true');
           thumbWrap.appendChild(drawingPreview);
+          if(orderUI){
+            const state=orderUI.decision(record.payload?.clientDecision);
+            card.dataset.decision=state;
+            thumbWrap.append(orderUI.tools({key:'project:'+record.id,state,card:true,edit:()=>editProjectOrder(record)}));
+          }
           drawProjectCardStrokes(drawingPreview, Array.isArray(record?.payload?.images) ? record.payload.images[0] : null);
 
           const body = document.createElement('div');
@@ -8062,6 +8106,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           };
           const menuActions = [
             { action: 'rename', label: 'Redenumește', icon: 'm4 20 4-1L20 7l-4-4L4 15Z M13 6l5 5' },
+            { action: 'decision', label: 'Decizie și dosar', icon: 'M3 5h6l2 2h10v13H3zM3 10h18' },
             { action: 'choose-status', label: 'Schimbă statusul', icon: 'M5 5h14M5 12h14M5 19h14M9 3v4M15 10v4M10 17v4' },
             { action: 'add-note', label: 'Adaugă notiță', icon: 'M12 3H5v18h14v-9M18 2v8m-4-4h8M8 12h4m-4 4h8' },
             ...linkedNotes.map((note) => ({ action: 'open-linked-note', label: `Deschide notița: ${note.title}`, icon: 'M14 4h6v6M20 4 9 15M10 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5', noteId: note.id })),
@@ -8272,6 +8317,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
 
       async function handleProjectCardAction(record, action) {
         if (!record || !record.id) return;
+        if(action==='decision'&&orderUI)return editProjectOrder(record);
         if(record._summary){record=await readProjectRecord(record.id);if(!record)return;}
         if (action === 'open') {
           await openProjectById(record.id);
@@ -8441,6 +8487,7 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
           updatedAt: new Date().toISOString(),
           projectName: currentProjectName,
           projectStatus: currentProjectStatus,
+          ...orderFields(clientDecision),
           notebook: normalizeProjectNotebook(projectNotebook),
           activeImageIndex: clamp(activeImageIndex, 0, Math.max(projectImages.length - 1, 0)),
           imageTitleCounter,
@@ -8752,6 +8799,8 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
         pendingAutosaveAfterRestore = false;
         try {
           const normalizedProject = normalizeIncomingProject(project);
+          clientDecision=normalizedProject.clientDecision||'pending';
+          projectOrderEditor();
           currentProjectUpdatedAt = normalizedProject.updatedAt || project?.updatedAt || null;
           currentProjectStatus = normalizeProjectStatus(normalizedProject.projectStatus);
           setProjectName(normalizedProject.projectName || project?.projectName || project?.name || 'Proiect nou');
@@ -14972,8 +15021,9 @@ body:not(.fullscreen-mode) #editorView #notesModeBtn.active:hover{background:var
   <link rel="stylesheet" href="./atelier-ui.css?v=1.29.22">
   <link rel="stylesheet" href="./devize/devize.css?v=1.40.3">
   <link rel="stylesheet" href="./atelier-theme.css?v=1.41.1">
-  <script src="./devize/sync.js?v=1.41.2"></script>
-  <script src="./devize/devize.js?v=1.41.1"></script>
+  <link rel="stylesheet" href="./work-orders.css?v=1.42.0">
+  <script src="./devize/sync.js?v=1.42.0"></script>
+  <script src="./devize/devize.js?v=1.42.0"></script>
 </body>
 </html>
 
