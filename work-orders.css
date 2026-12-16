@@ -20,7 +20,7 @@
 #projectManagerView#projectManagerView .lt-order-tools.lt-on-cover .lt-folder{padding:7px!important;min-width:34px!important}
 #projectManagerView .lt-order-tools.lt-on-cover .lt-choice svg:last-child{display:none}
 #projectManagerView .lt-order-tools button:hover,#editorView .lt-order-tools button:hover{filter:brightness(.96)}
-#projectManagerView [data-decision=declined] :is(.dv-cover,.project-card-thumb,.project-card-drawing){filter:grayscale(1)}
+#workspaceEstimates .lt-tile[data-decision=declined] .dv-cover{filter:grayscale(1)}
 #projectManagerView .project-card-thumb-wrap {container:cover / inline-size}
 @container cover (max-width:180px){
   .project-card-thumb-wrap .lt-order-tools.lt-on-cover{inset:5px 5px auto;flex-wrap:wrap;gap:4px}
@@ -47,12 +47,9 @@
 #workspaceEstimates .lt-period-title span{font-size:12px;font-weight:700;color:#476378;padding:3px 7px;min-width:22px;border-radius:7px;background:#e6edf2;text-align:center}
 #workspaceEstimates#workspaceEstimates .lt-period-summary{
   display:flex!important;align-items:center!important;flex-flow:row wrap!important;justify-content:flex-start!important;
-  gap:6px 14px!important;padding:8px 11px!important;min-height:42px;border:1px solid #dae4e2!important;border-radius:12px!important;
+  gap:6px!important;padding:7px 10px!important;min-height:40px;border:1px solid #dae4e2!important;border-radius:12px!important;
   background:#fff!important;color:#566b74!important;box-shadow:0 2px 5px #14344705!important;font-size:12px;font-weight:550
 }
-#workspaceEstimates .lt-period-summary span{font-variant-numeric:tabular-nums;display:flex;align-items:center;flex-wrap:wrap;gap:5px}
-#workspaceEstimates .lt-period-summary b{font-size:14px;color:#143f37;letter-spacing:-.2px;font-weight:750}
-#workspaceEstimates .lt-period-summary span:nth-child(3) b{color:#91500b}
 #workspaceEstimates .lt-period-summary svg{color:#627c78;margin-left:auto}
 #workspaceEstimates#workspaceEstimates .lt-period-summary:hover{border-color:#9cbbb8!important}
 #workspaceEstimates .dv-top .lt-report-open svg{color:#7a47b0!important}
@@ -60,8 +57,6 @@
 @container deviz (max-width:680px){
  #workspaceEstimates .dv-top .dv-lookup{flex-basis:100%;width:100%;order:4}
  #workspaceEstimates .dv-top h1{width:auto;flex:1 1 190px}
- #workspaceEstimates .lt-period-head{align-items:flex-start;flex-direction:column;gap:10px}
- #workspaceEstimates .lt-period-summary{width:100%}
  #workspaceEstimates .lt-tiles{grid-template-columns:repeat(auto-fill,minmax(min(180px,100%),1fr));gap:12px}
  #workspaceEstimates .lt-period-title h2{font-size:18px}
 }
@@ -75,10 +70,6 @@
  #workspaceEstimates .lt-tile .dv-card-copy span{font-size:11px}
  #workspaceEstimates .lt-tile .lt-order-tools.lt-on-cover{inset:5px 5px auto;gap:3px}
  #workspaceEstimates .lt-on-cover .lt-choice svg:first-child{display:none}
- #workspaceEstimates#workspaceEstimates .lt-period-summary{display:grid!important;grid-template-columns:1fr 1fr auto;gap:6px!important}
- #workspaceEstimates .lt-period-summary span:first-child{display:none}
- #workspaceEstimates .lt-period-summary b{font-size:13px}
- #workspaceEstimates .lt-period-summary span{flex-direction:column;align-items:flex-start;gap:2px}
 }
 dialog.lt-order-dialog{box-sizing:border-box;width:min(480px,calc(100vw - 24px));max-width:100%;max-height:calc(100dvh - 48px);border:1px solid #dae5e2;padding:0;color:#183748;background:#fff;margin:auto;border-radius:21px;overflow:auto;box-shadow:0 20px 70px #11273438;font:14px/1.45 var(--at-ui,system-ui);overscroll-behavior:contain}
 dialog.lt-order-dialog.lt-wide{width:min(770px,calc(100vw - 24px))}
@@ -145,7 +136,9 @@ dialog.lt-order-dialog.lt-wide{width:min(770px,calc(100vw - 24px))}
  .lt-sums>div:first-child{grid-column:1/-1}
  .lt-sums>div{padding:10px}
  .lt-ledger-scroll :is(th,td){padding:8px 5px;font-size:12px}
- .lt-ledger-scroll :is(th,td):nth-last-child(3){display:none}
+ .lt-ledger-scroll tr>:nth-last-child(4),.lt-ledger-scroll tr>:nth-last-child(5):not(:first-child){display:none}
+ .lt-ledger-scroll button{padding-inline:3px;font-size:12px}
+ .lt-ledger-scroll button svg{display:none}
  .lt-period-nav span{margin-left:0}
 }
 
@@ -163,4 +156,20 @@ dialog.lt-order-dialog.lt-wide{width:min(770px,calc(100vw - 24px))}
 #workspaceEstimates .lt-tile .dv-card-copy span{font-size:12px}
 @container deviz (max-width:465px){
   #workspaceEstimates .lt-tile .dv-cover>svg{width:53px;height:53px;transform:translateY(12px)}
+}
+
+#projectManagerView .lt-order-tools.lt-on-cover:not([data-decision]){justify-content:flex-end}
+.lt-split{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;gap:8px;background:#edf7f4;color:#16483a;border:1px solid #d5eae3;padding:11px 0;border-radius:13px;font-variant-numeric:tabular-nums}
+.lt-split>*{padding-inline:14px}
+.lt-split b{font-size:14px}
+.lt-split div{display:grid;gap:3px;border-left:1px solid #ccdfda}
+.lt-split span{font-size:12px;font-weight:550}
+.lt-split strong{font-size:clamp(15px,2.1vw,19px);overflow-wrap:anywhere;letter-spacing:-.4px}
+.lt-ledger-scroll tr>:nth-last-child(2){color:#116449;font-weight:700}
+@media(max-width:580px){
+ .lt-split{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .lt-split b{grid-column:1/-1}
+ .lt-split div:first-of-type{border:0}
+ .lt-split>*{padding-inline:10px}
+ .lt-ledger-scroll tr>:first-child{min-width:70px}
 }

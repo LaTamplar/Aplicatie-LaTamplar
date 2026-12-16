@@ -1733,7 +1733,7 @@
   // copy of the user's money or a running balance in another database.
   const orders=window.atelierOrders;
   const quoteMonth=item=>orders.validMonth(item.orderMonth)?item.orderMonth:orders.monthOf(item.createdAt)||orders.monthOf(item.updated);
-  const emptyPeriod=()=>({count:0,base:0,labor:0,total:0,incomplete:0,rows:[]});
+  const emptyPeriod=()=>({count:0,base:0,labor:0,share:0,total:0,incomplete:0,rows:[]});
   function addToPeriod(period,item,values){
     if(orders.decision(item.clientDecision)!=='accepted')return;
     if(values.bad||values.invalid||!values.used.length||!Number.isSafeInteger(values.total)){
@@ -1742,7 +1742,7 @@
     const labor=values.labor+values.hourly;
     period.count++;
     period.base+=values.base;period.labor+=labor;period.total+=values.total;
-    period.rows.push({name:displayName(item),base:values.base,labor,total:values.total});
+    period.rows.push({id:item.id,name:displayName(item),base:values.base,labor,total:values.total});
   }
   function ledger(entries){
     const periods=new Map();
@@ -1766,14 +1766,22 @@
       const periods=ledger(loadList());
       const years=[...new Set([year,orders.today().slice(0,4),...[...periods.keys()].filter(Boolean).map(m=>m.slice(0,4))])].sort().reverse();
       const names=orders.months,annual=emptyPeriod();
-      for(const [m,p] of periods){
+      // Split integer bani chronologically, alternating the extra ban.
+      // Stable IDs keep each split independent of edits to titles and sorting.
+      let extra=1;
+      for(const [m,p] of [...periods].reverse()){
         if(!m.startsWith(year+'-'))continue;
-        for(const k of ['count','base','labor','total','incomplete'])annual[k]+=p[k];
+        for(const r of [...p.rows].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0)){
+          r.share=Math.floor(r.labor/2);
+          if(r.labor%2){r.share+=extra;extra=1-extra;}
+          p.share+=r.share;
+        }
+        for(const k of ['count','base','labor','share','total','incomplete'])annual[k]+=p[k];
       }
       const selected=active?(periods.get(active)||emptyPeriod()):annual;
       const amount=(text,k)=>'<div><span>'+text+'</span><strong data-sum="'+k+'">'+lei(selected[k])+'</strong></div>';
       const row=(name,o,m='')=>'<tr><th scope="row">'+(m&&o.count+o.incomplete?'<button type="button" data-period="'+m+'">'+name+orders.icon('arrow')+'</button>':escape(name))+'</th>'+
-        (m?'<td>'+o.count+'</td>':'')+['base','labor','total'].map(k=>'<td>'+money(o[k])+'</td>').join('')+'</tr>';
+        (m?'<td>'+o.count+'</td>':'')+['base','labor','share','total'].map(k=>'<td>'+money(o[k])+'</td>').join('')+'</tr>';
       const table=active?selected.rows.map(r=>row(r.name,r)).join(''):names.map((n,i)=>{
         const m=year+'-'+String(i+1).padStart(2,'0');return row(n,periods.get(m)||emptyPeriod(),m);
       }).join('');
@@ -1781,11 +1789,13 @@
         '<select aria-label="Perioada bilanțului" data-range>'+option('','Tot anul',!active)+names.map((n,i)=>{
           const m=year+'-'+String(i+1).padStart(2,'0');return option(m,n,m===active);
         }).join('')+'</select><span>'+productionCount(selected.count)+'</span></div>'+
-        '<div class="lt-sums">'+amount('Total devize','total')+amount('Din care manoperă','labor')+amount('Materiale și servicii','base')+'</div>'+
-        '<div class="lt-ledger-scroll"><table><thead><tr><th>'+(active?'Lucrare':'Luna')+'</th>'+(active?'':'<th>Nr.</th>')+'<th>Fără manoperă</th><th>Manoperă</th><th>Total (lei)</th></tr></thead><tbody>'+
-        (table||'<tr><td colspan="4">Nicio lucrare confirmată cu deviz complet.</td></tr>')+
-        '</tbody><tfoot><tr><th>Total</th>'+(active?'':'<td>'+selected.count+'</td>')+['base','labor','total'].map(k=>'<td>'+money(selected[k])+'</td>').join('')+'</tr></tfoot></table></div>'+
-        '<small>Doar devizele „Se face”. Manopera include procentul aplicat și orele facturate. Sumele sunt din devize, fără urmărirea încasărilor.</small>'+
+        '<div class="lt-sums">'+amount('Total devize','total')+amount('Manoperă totală','labor')+amount('Materiale și servicii','base')+'</div>'+
+        '<div class="lt-split"><b>Manoperă / 2</b>'+amount('Partea ta','share')+
+        '<div><span>Asociat</span><strong data-sum="partner">'+lei(selected.labor-selected.share)+'</strong></div></div>'+
+        '<div class="lt-ledger-scroll"><table><thead><tr><th>'+(active?'Lucrare':'Luna')+'</th>'+(active?'':'<th>Nr.</th>')+'<th>Fără manoperă</th><th>Manoperă</th><th>Partea ta</th><th>Total (lei)</th></tr></thead><tbody>'+
+        (table||'<tr><td colspan="5">Nicio lucrare confirmată cu deviz complet.</td></tr>')+
+        '</tbody><tfoot><tr><th>Total</th>'+(active?'':'<td>'+selected.count+'</td>')+['base','labor','share','total'].map(k=>'<td>'+money(selected[k])+'</td>').join('')+'</tr></tfoot></table></div>'+
+        '<small>Doar devizele „Se face”. Manopera include procentul și orele facturate. Banul în plus se împarte alternativ în cursul anului.</small>'+
         (selected.incomplete?'<p class="lt-caution">Devize incomplete excluse din total · '+selected.incomplete+'</p>':'')+
         (storageError?'<p class="lt-caution">Unele devize nu s-au putut citi. Totalul poate fi incomplet.</p>':'');
       root.querySelector('[data-year]').onchange=e=>{year=e.target.value;if(active)active=year+active.slice(4);draw();};
@@ -1844,7 +1854,7 @@
       const block=document.createElement('section');
       block.className='lt-period';block.dataset.month=month;
       block.innerHTML='<div class="lt-period-head"><div class="lt-period-title">'+orders.icon('date')+'<h2>'+orders.monthName(month)+'</h2><span>'+period.entries.length+'</span></div>'+
-        (month?'<button type="button" class="lt-period-summary" aria-label="Bilanț '+orders.monthName(month)+'"><span>'+productionCount(period.count)+'</span><span>Total lună <b>'+lei(period.total)+'</b></span><span>Manoperă <b>'+lei(period.labor)+'</b></span>'+orders.icon('arrow')+'</button>':'')+
+        (month?'<button type="button" class="lt-period-summary" aria-label="Bilanț '+orders.monthName(month)+'">Bilanț lunar'+orders.icon('arrow')+'</button>':'')+
         '</div><div class="lt-tiles"></div>';
       if(month)block.querySelector('.lt-period-summary').onclick=()=>report(month);
       const grid=block.querySelector('.lt-tiles');

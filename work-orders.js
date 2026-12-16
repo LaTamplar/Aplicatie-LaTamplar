@@ -125,11 +125,12 @@
     if(path)locations.set(key,path);else locations.delete(key);
     updateButtons(key);channel?.postMessage(key);
   }
-  function tools({key,state,edit,card=false,month=''}){
+  function tools({key,state,edit,card=false}){
     const bar=document.createElement('div'),status=decision(state);
     bar.className='lt-order-tools'+(card?' lt-on-cover':'');
-    bar.dataset.decision=status;
-    bar.innerHTML='<button type="button" class="lt-choice" aria-label="Decizie și dosar · '+labels[status]+'" title="Decizie și dosar">'+icon(status)+'<span>'+labels[status]+'</span>'+icon('edit')+'</button>'+
+    const estimate=key.startsWith('estimate:');
+    if(estimate)bar.dataset.decision=status;
+    bar.innerHTML=(estimate?'<button type="button" class="lt-choice" aria-label="Decizie și dosar · '+labels[status]+'" title="Decizie și dosar">'+icon(status)+'<span>'+labels[status]+'</span>'+icon('edit')+'</button>':'')+
       '<button class="lt-folder" type="button" aria-label="Deschide dosarul" hidden>'+icon('folder')+(card?'':'<span>Dosar</span>')+'</button>';
     const folder=bar.querySelector('.lt-folder');
     folder.dataset.ltFolder=key;
@@ -137,7 +138,7 @@
     bar.onclick=e=>{
       e.stopPropagation();
       if(e.target.closest('.lt-folder')&&locations.get(key))launch(locations.get(key));
-      else if(e.target.closest('button'))edit();
+      else if(e.target.closest('button'))edit?.();
     };
     updateButtons(key,folder);
     read(key,folder).catch(()=>{});
@@ -145,9 +146,9 @@
   }
   function manage({key,state,title,month,save,legacy=false,autoMonth=false}){
     const initial=decision(state),estimate=month!==undefined;
-    const dialog=popup('Decizie și dosar','<form class="lt-order-form"><p class="lt-order-title">'+escape(title)+'</p>'+
-      '<fieldset><legend>Decizia clientului</legend><div class="lt-options">'+Object.entries(labels).map(([v,name])=>
-        '<label data-pick="'+v+'"><input type="radio" name="choice" value="'+v+'" '+(v===initial?'checked':'')+'>'+icon(v)+name+'</label>').join('')+'</div></fieldset>'+
+    const dialog=popup(estimate?'Decizie și dosar':'Dosarul proiectului','<form class="lt-order-form"><p class="lt-order-title">'+escape(title)+'</p>'+
+      (estimate?'<fieldset><legend>Decizia clientului</legend><div class="lt-options">'+Object.entries(labels).map(([v,name])=>
+        '<label data-pick="'+v+'"><input type="radio" name="choice" value="'+v+'" '+(v===initial?'checked':'')+'>'+icon(v)+name+'</label>').join('')+'</div></fieldset>':'')+
       (estimate?'<div class="lt-month-field"><label>Luna devizului<select name="month" aria-label="Luna devizului">'+months.map((s,i)=>'<option value="'+String(i+1).padStart(2,'0')+'">'+s+'</option>').join('')+'</select></label><label>Anul<input name="year" type="number" inputmode="numeric" min="1900" max="2199" required aria-label="Anul devizului"></label></div><small data-explain></small>':'')+
       '<div class="lt-folder-field"><label for="lt-folder-path">'+icon('folder')+'Dosar pe acest dispozitiv</label>'+
       '<input id="lt-folder-path" name="folder" disabled type="text" maxlength="2048" placeholder="Cale Windows sau link Google Drive" autocomplete="off" spellcheck="false">'+
@@ -192,13 +193,13 @@
       e.preventDefault();if(busy)return;
       const path=folder.disabled?previous:clean(folder.value);
       if(path===null){warn('Introdu o cale completă, de exemplu G:\\Mobila\\Bucătărie, sau un link către un dosar Google Drive.');folder.focus();return;}
-      const next=controls.choice.value;
+      const next=estimate?controls.choice.value:initial;
       const chosen=estimate?controls.year.value+'-'+controls.month.value:'';
       if(estimate&&!validMonth(chosen)){warn('Alege o lună și un an valid.');return;}
       busy=true;form.inert=true;q('.lt-close').disabled=true;warn('');
       try{
         if(previous!==path){await write(key,path,previous);previous=path;}
-        if(next!==initial||estimate&&(chosen!==month||dirtyMonth))await save(next,chosen);
+        if(estimate&&(next!==initial||chosen!==month||dirtyMonth))await save(next,chosen);
         dialog.close();
       }catch(error){warn(error?.message||'Nu am putut salva. Încearcă din nou.');}
       finally{form.inert=false;q('.lt-close').disabled=false;busy=false;}
