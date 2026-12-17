@@ -23,78 +23,177 @@
   caret-color: #5842c5;
 }
 
-#atelierNoteEditor .an-selection.is-text .an-handle:not(.an-rotate) {
-  width: calc(10 * var(--text-unit)) !important;
-  height: calc(10 * var(--text-unit)) !important;
-  border: calc(2 * var(--text-unit)) solid #fff !important;
-  border-radius: 50% !important;
-  background: var(--text-edge) !important;
-  box-shadow: 0 0 0 var(--text-unit) var(--text-edge) !important;
-}
-#atelierNoteEditor .an-selection.is-text .an-handle:not(.an-rotate)::after {
-  inset: calc(-9 * var(--text-unit));
-}
-#atelierNoteEditor .an-selection.is-text .an-nw { left: 0; top: 0; }
-#atelierNoteEditor .an-selection.is-text .an-ne { right: 0; top: 0; }
-#atelierNoteEditor .an-selection.is-text .an-sw { left: 0; bottom: 0; }
-#atelierNoteEditor .an-selection.is-text .an-se { right: 0; bottom: 0; }
-
-#atelierNoteEditor .an-selection.is-text :is(.an-text-move-handle, .an-rotate) {
-  width: calc(30 * var(--text-unit)) !important;
-  height: calc(30 * var(--text-unit)) !important;
-  min-width: 0 !important;
-  min-height: 0 !important;
-  padding: 0 !important;
-  margin: 0 !important;
-  border: var(--text-unit) solid #b6cedf !important;
-  border-radius: calc(9 * var(--text-unit)) !important;
-  background-color: #fcfeff !important;
-  color: var(--text-control) !important;
-  box-shadow: 0 calc(2 * var(--text-unit)) calc(5 * var(--text-unit)) #2849661a !important;
-  filter: none !important;
-  transform: none !important;
-}
-#atelierNoteEditor .an-selection.is-text :is(.an-text-move-handle, .an-rotate):is(:hover, :active) {
-  background-color: #e5f0f9 !important;
-  border-color: #76a3c8 !important;
-  filter: none !important;
-}
-#atelierNoteEditor .an-selection.is-text .an-text-move-handle {
-  left: calc(-40 * var(--text-unit)) !important;
-  right: auto !important;
-  transform: translateY(-50%) !important;
-}
-#atelierNoteEditor .an-selection.is-text.is-near-left .an-text-move-handle {
-  left: auto !important;
-  right: calc(-40 * var(--text-unit)) !important;
-}
-#atelierNoteEditor .an-selection.is-text .an-text-move-handle svg {
-  width: calc(17 * var(--text-unit));
-  height: calc(17 * var(--text-unit));
-  pointer-events: none;
-}
-#atelierNoteEditor .an-selection.is-text .an-rotate {
-  top: calc(-35 * var(--text-unit)) !important;
-}
-#atelierNoteEditor .an-selection.is-text .an-rotate::before {
-  top: 100% !important;
-  height: calc(5 * var(--text-unit)) !important;
-  background: #8baec9 !important;
-}
-#atelierNoteEditor .an-selection.is-text .an-rotate::after {
-  background-size: 59% 59% !important;
-}
-@media (any-pointer: coarse) {
-  #atelierNoteEditor .an-selection.is-text .an-text-move-handle::after,
-  #atelierNoteEditor .an-selection.is-text .an-rotate::after {
-    content: '';
-    position: absolute !important;
-    inset: calc(-6 * var(--text-unit)) !important;
-    width: auto !important;
-    height: auto !important;
+/* Text frame controls keep a constant size on screen at every zoom. */
+@layer atelier {
+  #atelierNoteEditor .an-selection.is-text {
+    --u:var(--text-unit);
+    --grip:#634bd1;
+    --grip-shadow:0 calc(2 * var(--u)) calc(6 * var(--u)) #25205021;
   }
-  #atelierNoteEditor .an-selection.is-text .an-rotate::after {
-    background-size: 41% 41% !important;
+  #atelierNoteEditor .an-selection.is-text :is(.an-handle,.an-text-move-handle) {
+    touch-action:none !important;
+    overflow:visible !important;
+    min-width:0 !important;
+    min-height:0 !important;
+    margin:0 !important;
+    padding:0 !important;
+    transform:none !important;
+    filter:none !important;
+    box-sizing:border-box !important;
+    -webkit-tap-highlight-color:transparent;
+  }
+  #atelierNoteEditor .an-selection.is-text :is(.an-nw,.an-sw,.an-ne,.an-se) {
+    width:calc(8 * var(--u)) !important;
+    height:calc(8 * var(--u)) !important;
+    border:calc(1.3 * var(--u)) solid var(--grip) !important;
+    background:white !important;
+    border-radius:50% !important;
+    box-shadow:0 0 0 var(--u) #ffffffd9 !important;
+  }
+  #atelierNoteEditor .an-selection.is-text .an-nw {left:0 !important;top:0 !important}
+  #atelierNoteEditor .an-selection.is-text .an-ne {right:0 !important;top:0 !important}
+  #atelierNoteEditor .an-selection.is-text .an-sw {left:0 !important;bottom:0 !important}
+  #atelierNoteEditor .an-selection.is-text .an-se {right:0 !important;bottom:0 !important}
+  #atelierNoteEditor .an-selection.is-text :is(.an-nw,.an-ne)::after {
+    inset:calc(-15 * var(--u)) calc(-8 * var(--u)) 0 !important;
+  }
+  #atelierNoteEditor .an-selection.is-text :is(.an-sw,.an-se)::after {
+    inset:0 calc(-8 * var(--u)) calc(-15 * var(--u)) !important;
+  }
+  /* The wide invisible part is outside the box, clear of the text cursor. */
+  #atelierNoteEditor .an-selection.is-text .an-handle.an-text-width {
+    position:absolute !important;
+    top:50% !important;
+    translate:0 -50% !important;
+    width:calc(24 * var(--u)) !important;
+    height:clamp(calc(6 * var(--u)),calc(100% - 7 * var(--u)),calc(42 * var(--u))) !important;
+    border:0 !important;
+    background:transparent !important;
+    border-radius:calc(9 * var(--u)) !important;
+    box-shadow:none !important;
+    cursor:ew-resize !important;
+    z-index:2;
+  }
+  #atelierNoteEditor .an-selection.is-text .an-w {left:calc(-21 * var(--u)) !important;right:auto !important}
+  #atelierNoteEditor .an-selection.is-text .an-e {right:calc(-21 * var(--u)) !important;left:auto !important}
+  /* In typing mode the side grips take priority over corner scaling. */
+  #atelierNoteEditor .an-selection.is-text.is-editing :is(.an-nw,.an-sw,.an-ne,.an-se) {display:none !important}
+  #atelierNoteEditor .an-selection.is-text.is-editing .an-handle.an-text-width {height:calc(40 * var(--u)) !important}
+  #atelierNoteEditor .an-selection.is-text .an-text-width::before {
+    content:"";
+    position:absolute;
+    top:50%;
+    translate:0 -50%;
+    width:calc(16 * var(--u));
+    height:calc(40 * var(--u));
+    pointer-events:auto;
+  }
+  #atelierNoteEditor .an-selection.is-text .an-w::before {left:0}
+  #atelierNoteEditor .an-selection.is-text .an-e::before {right:0}
+  #atelierNoteEditor .an-selection.is-text .an-text-width::after {
+    content:"" !important;
+    position:absolute !important;
+    top:50% !important;
+    bottom:auto !important;
+    translate:0 -50% !important;
+    width:calc(8 * var(--u)) !important;
+    height:clamp(calc(11 * var(--u)),calc(100% - 6 * var(--u)),calc(22 * var(--u))) !important;
+    background:var(--grip) !important;
+    border:var(--u) solid white !important;
+    border-radius:calc(8 * var(--u)) !important;
+    box-sizing:border-box !important;
+    box-shadow:0 0 0 var(--u) #6641d44d !important;
+    pointer-events:none;
+  }
+  #atelierNoteEditor .an-selection.is-text.is-editing .an-text-width::after {height:calc(18 * var(--u)) !important}
+  #atelierNoteEditor .an-selection.is-text .an-w::after {left:auto !important;right:calc(2 * var(--u)) !important}
+  #atelierNoteEditor .an-selection.is-text .an-e::after {right:auto !important;left:calc(2 * var(--u)) !important}
+  #atelierNoteEditor .an-selection.is-text .an-text-width:hover::after,
+  #atelierNoteEditor .an-selection.is-text[data-width-side=w] .an-w::after, #atelierNoteEditor .an-selection.is-text[data-width-side=e] .an-e::after {
+    background:#4526b8 !important;
+    box-shadow:0 0 0 calc(3 * var(--u)) #7864ff36 !important;
+  }
+  #atelierNoteEditor .an-selection.is-text :is(.an-text-move-handle,.an-rotate) {
+    display:grid !important;
+    place-items:center !important;
+    width:calc(30 * var(--u)) !important;
+    height:calc(30 * var(--u)) !important;
+    border:var(--u) solid #d5d3eb !important;
+    border-radius:50% !important;
+    color:#5040a7 !important;
+    background:#fff !important;
+    box-shadow:var(--grip-shadow) !important;
+    cursor:grab !important;
+  }
+  #atelierNoteEditor .an-selection.is-text .an-text-move-handle {
+    top:50% !important;
+    left:calc(-53 * var(--u)) !important;
+    right:auto !important;
+    transform:translateY(-50%) !important;
+  }
+  #atelierNoteEditor .an-selection.is-text.is-near-left .an-text-move-handle {
+    left:auto !important;
+    right:calc(-53 * var(--u)) !important;
+  }
+  #atelierNoteEditor .an-selection.is-text .an-rotate {
+    left:50% !important;
+    top:calc(-41 * var(--u)) !important;
+    translate:-50% 0 !important;
+    color:var(--grip) !important;
+    border-color:#cfc7f6 !important;
+  }
+  #atelierNoteEditor .an-selection.is-text .an-rotate::before {
+    content:"";
+    position:absolute !important;
+    left:50% !important;
+    top:100% !important;
+    width:calc(1.3 * var(--u)) !important;
+    height:calc(11 * var(--u)) !important;
+    background:#a499df !important;
+    pointer-events:none;
+  }
+  #atelierNoteEditor .an-selection.is-text :is(.an-text-move-handle,.an-rotate) svg {
+    display:block !important;
+    width:calc(18 * var(--u)) !important;
+    height:calc(18 * var(--u)) !important;
+    pointer-events:none !important;
+    color:inherit !important;
+  }
+  #atelierNoteEditor .an-selection.is-text :is(.an-text-move-handle,.an-rotate)::after {
+    content:"" !important;
+    position:absolute !important;
+    inset:calc(-6 * var(--u)) !important;
+    width:auto !important;
+    height:auto !important;
+    background:none !important;
+  }
+  #atelierNoteEditor .an-selection.is-text :is(.an-text-move-handle,.an-rotate):hover {
+    background:#f2efff !important;
+    border-color:#afa1fa !important;
+  }
+  #atelierNoteEditor .an-selection.is-text :is(.an-text-move-handle,.an-rotate):active,
+  #atelierNoteEditor .an-selection.is-text.is-rotating .an-rotate {
+    color:white !important;
+    border-color:var(--grip) !important;
+    background:var(--grip) !important;
+    cursor:grabbing !important;
+  }
+  #atelierNoteEditor .an-selection.is-text .an-width-readout {display:none}
+  #atelierNoteEditor .an-selection.is-text[data-width-side] .an-rotate {visibility:hidden !important}
+  #atelierNoteEditor .an-selection.is-text[data-width-side] .an-width-readout {
+    display:block;
+    position:absolute;
+    left:50%;
+    top:calc(-37 * var(--u));
+    translate:-50% 0;
+    border-radius:calc(8 * var(--u));
+    padding:calc(6 * var(--u)) calc(10 * var(--u));
+    background:#4936ac;
+    color:white;
+    font:600 calc(12 * var(--u))/1.2 system-ui,sans-serif;
+    font-variant-numeric:tabular-nums;
+    white-space:nowrap;
+    pointer-events:none;
   }
 }
 
@@ -260,9 +359,6 @@
   #atelierNoteEditor.an-editor .an-toolbar.an-text-toolbar .nt-panel input[type=range] {width:100% !important; height:34px !important; accent-color:var(--nt-violet) !important;}
   #atelierNoteEditor.an-editor .an-board.nt-keyboard {
     padding-bottom:var(--nt-clearance) !important;
-  }
-  #atelierNoteEditor.an-editor .an-selection.is-text .an-handle:not(.an-rotate) {
-    background:var(--nt-violet) !important;
   }
   #atelierNoteEditor.an-editor .an-selection.is-text:not(.is-locked) {
     border-color:var(--text-edge) !important;
