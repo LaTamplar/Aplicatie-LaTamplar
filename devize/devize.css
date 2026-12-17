@@ -622,3 +622,103 @@
 #workspaceEstimates .dv-cloud [data-state=ok]::before{background:#30816c}
 #workspaceEstimates .dv-cloud [data-state=error]::before{background:#bd4d35}
 
+
+/* Compact material choices in the estimate line editor. */
+@layer atelier {
+  #workspaceEstimates .dv-edit .dv-width-pick {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) minmax(88px,38%);
+    gap:5px;
+    margin-top:6px;
+  }
+  #workspaceEstimates .dv-edit select[data-width-choice] {
+    min-width:0;
+    padding-inline:9px !important;
+    background-color:#eef5ff !important;
+    color:#224e92 !important;
+    border-color:#cdddf6 !important;
+    font-weight:650;
+    cursor:pointer;
+  }
+  #workspaceEstimates .dv-edit .dv-light-note textarea {
+    min-height:78px !important;
+    width:100%;
+    padding:10px 12px !important;
+    line-height:1.45 !important;
+    font-size:16px !important;
+    resize:vertical;
+  }
+  #workspaceEstimates .dv-edit .dv-finish-picker {
+    grid-column:1/-1;
+    min-width:0;
+    margin-top:-4px;
+  }
+  #workspaceEstimates .dv-finish-picker .dv-finish-grid {
+    display:grid;
+    grid-template-columns:repeat(4,minmax(0,1fr));
+    gap:6px;
+  }
+  #workspaceEstimates .dv-edit .dv-finish-grid button {
+    display:flex;
+    align-items:center;
+    justify-content:flex-start;
+    gap:8px;
+    padding:7px 10px !important;
+    min-width:0 !important;
+    min-height:42px;
+    font-size:13px;
+    text-align:left;
+    white-space:normal;
+    border:1px solid #d9e3ed !important;
+    border-radius:10px;
+    box-shadow:none !important;
+    background:white !important;
+    color:#25334a !important;
+    line-height:1.2;
+  }
+  #workspaceEstimates .dv-edit .dv-finish-grid button i {
+    width:19px;
+    height:19px;
+    flex:0 0 19px;
+    border-radius:50%;
+    background:var(--finish);
+    box-shadow:inset 0 0 0 1px #1620362b,0 1px 2px #12294b0d;
+  }
+  #workspaceEstimates .dv-finish-grid :is([data-value*="Crom"],[data-value*="lucios"],[data-value*="Auriu"],[data-value*="periat"],[data-value="Argintiu"],[data-value="Titan"],[data-value="Inox"],[data-value="Aluminiu"]) i {
+    background-image:linear-gradient(125deg,#0002 8%,#fff8 38%,transparent 56%,#0002 80%,#fff4) !important;
+  }
+  #workspaceEstimates .dv-edit .dv-specs:has(.dv-width-pick) .dv-suggest button { min-height:40px !important; }
+  #workspaceEstimates .dv-edit .dv-finish-grid button:is(:hover,:focus-visible) {
+    border-color:#8faed9 !important;
+    background:#f6f9ff !important;
+  }
+  #workspaceEstimates .dv-edit .dv-finish-grid button[data-fill][aria-pressed=true] {
+    background:#e9f2ff !important;
+    box-shadow:inset 0 0 0 1px #3364a9 !important;
+    color:#153f81 !important;
+    border-color:#3364a9 !important;
+  }
+  #workspaceEstimates .dv-finish-picker summary {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    list-style:none;
+    color:#264f86;
+    min-height:42px;
+    font-weight:650;
+    font-size:13px;
+    cursor:pointer;
+    padding:0 4px;
+  }
+  #workspaceEstimates .dv-finish-picker summary::-webkit-details-marker {display:none}
+  #workspaceEstimates .dv-finish-picker summary svg {width:17px;height:17px}
+  #workspaceEstimates .dv-finish-picker details[open] summary svg {transform:rotate(180deg)}
+  #workspaceEstimates .dv-finish-picker details .dv-finish-grid {grid-template-columns:repeat(3,minmax(0,1fr))}
+  @media(max-width:550px){
+    #workspaceEstimates .dv-edit .dv-specs:has(.dv-width-pick),
+    #workspaceEstimates .dv-edit .dv-specs:has(.dv-finish-picker) {grid-template-columns:minmax(0,1fr) !important}
+    #workspaceEstimates .dv-finish-picker .dv-finish-grid,
+    #workspaceEstimates .dv-finish-picker details .dv-finish-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+    #workspaceEstimates .dv-edit .dv-finish-grid button {padding:6px 8px !important;font-size:12px}
+  }
+}

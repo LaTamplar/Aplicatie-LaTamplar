@@ -414,8 +414,8 @@
     'Cant ABS':['edges','m','Model / decor','edge','width','pal','use'],
     'Blat':['edges','buc','Model / decor','pal','thickness','size','cutout'],
     'Panou antistropi':['edges','buc','Model / decor','pal','thickness','size','cutout'],
-    'Plintă':['edges','m','Model / finisaj','height','pal','use'],
-    'Profil':['edges','m','Model / finisaj','length','pal','use'],
+    'Plintă':['edges','m','Model','height','pal','use'],
+    'Profil':['edges','m','Model','length','pal','use'],
     'Glisiere':['hardware','pereche','Marcă și model','length','extension','closing','load'],
     'Balamale':['hardware','buc','Marcă și model','angle','mount','closing','use'],
     'Mânere':['hardware','buc','Model / cod','spacing','length','color','use'],
@@ -426,7 +426,7 @@
     'Bară haine':['hardware','m','Model','length','color','use'],
     'Sistem de ridicare':['hardware','set','Model','power','mount','use'],
     'Uși glisante':['hardware','set','Sistem / model','size','closing','use'],
-    'Prinderi':['hardware','buc','Tip / model','size','use'],
+    'Prinderi':['hardware','buc','Tip / model','use'],
     'Accesorii':['hardware','buc','Denumire / model','size','color','use'],
     'Iluminat LED':['hardware','m','Bandă / profil','power','color','use'],
     'Debitare':['service','m','Operațiune','use'],
@@ -445,6 +445,43 @@
     angle:['Unghi (°)','110'],mount:['Montaj','Aplicat'],spacing:['Interax (mm)','128'],color:['Culoare / finisaj','Negru mat'],
     power:['Forță / putere','Ex. 100 N'],note:['Observații','Loc de montaj, cod produs sau alte detalii']
   };
+  // Common stocked sizes from EGGER and Ostermann, plus 42 mm ABS.
+  // Other widths are cut to size. The input also accepts non-standard values.
+  const stockedWidths=[16,19,22,23,25,28,30,33,35,40,42,43,54,55,100];
+  const cutWidths=Array.from({length:89},(_,i)=>i+12).filter(n=>!stockedWidths.includes(n));
+  const widthChoices=()=>'<select data-width-choice aria-label="Toate lățimile de cant ABS" title="Toate lățimile de cant ABS">'+
+    '<option value="" disabled selected>Toate</option>'+
+    [['Lățimi uzuale',stockedWidths],['Alte lățimi (mm)',cutWidths]].map(([label,widths])=>
+      '<optgroup label="'+label+'">'+widths.map(n=>option(n,n+' mm',false)).join('')+'</optgroup>').join('')+'</select>';
+
+  // PVC plinths, H100. Swatches are UI cues, not manufacturer colour codes.
+  const plinthFinishes=[
+    ['Auriu','#c79a46'],['Crom','#c0cad6'],['Negru','#212326'],['Alb','#ffffff'],
+    ['Alb mat','#f6f6f2'],['Alb lucios','#fff'],['Negru mat','#37393a'],['Negru lucios','#15171b'],
+    ['Gri','#929594'],['Gri antracit','#424950'],['Argintiu','#bbc2c8'],['Titan','#898580'],
+    ['Aluminiu','#b4b8ba'],['Aluminiu mat','#acb0b3'],['Aluminiu periat','#bfc4c6'],['Aluminiu lucios','#d6dbe0'],
+    ['Inox','#9c9e9c'],['Inox periat','#a4a4a0'],['Crom lucios','#d5dfe6'],['Crom periat','#abb5bb'],
+    ['Auriu deschis','#e1c48b'],['Auriu periat','#bb9346'],['Șampanie periat','#ccb595'],['Cupru periat','#b97753'],
+    ['Decor lemn','#a27854']
+  ];
+  function plinthPalette(){
+    const group=items=>'<div class="dv-finish-grid">'+items.map(([name,color])=>
+      '<button type="button" data-value="'+escape(name)+'" data-fill="pal"><i aria-hidden="true" style="--finish:'+color+'"></i>'+escape(name)+'</button>').join('')+'</div>';
+    return '<div class="dv-finish-picker" role="group" aria-label="Culori de plintă">'+group(plinthFinishes.slice(0,4))+
+      '<details><summary>Alte finisaje PVC · 100 mm'+icon('arrow')+'</summary>'+group(plinthFinishes.slice(4))+'</details></div>';
+  }
+  // These two items already store their free-text finish in "pal". Keep that
+  // key for existing quotes, price history and clients using older app versions.
+  const freeFinish=type=>type==='Plintă'||type==='Profil';
+  function fieldInfo(type,key){
+    if(key==='pal'&&freeFinish(type))return ['Culoare',type==='Profil'?'Scrie culoarea':'Ex. Crom periat'];
+    if(type==='Cant ABS'&&key==='width')return ['Lățime (mm)','23',['22','23','28','43']];
+    if(type==='Iluminat LED'){
+      if(key==='power')return ['Putere','Ex. 9,6 W/m'];
+      if(key==='color')return ['Culoare lumină','Ex. Alb cald, 3000 K'];
+    }
+    return fields[key];
+  }
   const categories=[
     ['boards','Plăci și fronturi','M3 8l9-5 9 5-9 5zM3 12l9 5 9-5M3 16l9 5 9-5'],
     ['edges','Canturi, blaturi și panouri','M3 6h18v12H3zM3 14h18M7 6v8'],
@@ -477,11 +514,14 @@
     const parts=[];
     if(!r.front){
       const keys=new Set([...specs[type].slice(3),'pal','use']);
+      // Retain dimensions entered in older quotes and their PDF exports.
+      if(type==='Prinderi'&&r.size)keys.add('size');
       for(const k of keys){
         const value=(k==='pal'?palCode(r):r[k])?.trim();
         if(!value)continue;
-        const label=fields[k][0].split(' (')[0];
-        const unit=fields[k][0].match(/\((.+)\)/)?.[1];
+        const [title]=fieldInfo(type,k);
+        const label=title.split(' (')[0];
+        const unit=title.match(/\((.+)\)/)?.[1];
         parts.push((['use','closing','extension'].includes(k)?'':label+' ')+value+(unit&&!value.toLowerCase().endsWith(unit)?' '+unit:''));
       }
     }
@@ -522,11 +562,11 @@
     'HDF':'Spatele corpului · 2,5 sau 3 mm',
     'Placaj':'Esență, format și grosime',
     'Sticlă / oglindă':'Finisaj și dimensiuni pe m²',
-    'Cant ABS':'Material pe metru, grosime și decor',
+    'Cant ABS':'Grosime, lățime și decor',
     'Blat':'Format EGGER sau personalizat, la bucată',
     'Panou antistropi':'Panou de spate EGGER sau personalizat, la bucată',
     'Plintă':'Înălțime, finisaj și lungime',
-    'Profil':'Model, decor și lungime',
+    'Profil':'Model, lungime și culoare',
     'Glisiere':'Șine pentru sertare, lungime și sarcină',
     'Balamale':'Unghi, montaj și amortizare',
     'Mânere':'Model, interax și finisaj',
@@ -554,7 +594,7 @@
     const choices=[...new Set([...suggestions,...Object.keys(guide)])].map(t=>{
       const key=t==='Nett Front'?'boards':t==='Altele'?'service':specs[t][0];
       const name=t==='Nett Front'?'Uși Nett Front':t==='Altele'?'Poziție personalizată':typeLabel(t);
-      return {key,t,name,terms:normalize([t,name,guide[t],t==='Cuiere'?'carlig carlige agatatoare haine hol':t==='Panou antistropi'?'panouri antistropire contrablat splashback':'',...(specs[t]?.slice(3)||[]).map(k=>fields[k][0])].join(' '))};
+      return {key,t,name,terms:normalize([t,name,guide[t],t==='Cuiere'?'carlig carlige agatatoare haine hol':t==='Panou antistropi'?'panouri antistropire contrablat splashback':'',...(specs[t]?.slice(3)||[]).map(k=>fieldInfo(t,k)[0])].join(' '))};
     });
     host.innerHTML='<label class="dv-lookup">'+icon('search')+'<input type="search" placeholder="Caută o poziție" aria-label="Caută o poziție"></label><div class="dv-groups"></div>';
     const list=host.lastElementChild;
@@ -615,13 +655,15 @@
   const itemKey=s=>normalize(String(s??'')).trim().replace(/\s+/g,' ');
   // Never reuse quantities, job-specific instructions, notes, or a historical exchange rate.
   function priceHistory(type,keys,allowed){
-    const identify=r=>JSON.stringify([r.unit,itemKey(r.name),...keys.map(k=>itemKey(r[k]))]);
+    // Never auto-match an old size-specific fitting with an unsized one.
+    const historyKeys=type==='Prinderi'?[...keys,'size']:keys;
+    const identify=r=>JSON.stringify([r.unit,itemKey(r.name),...historyKeys.map(k=>itemKey(r[k]))]);
     const known=new Map();
     for(const {item} of loadList()){
       for(const r of item.rows){
         if(r.front||r.source?.minimum||typeOf(r)!==type||!allowed.includes(r.unit)||!r.name.trim()||calculate(r).sum==null)continue;
         const product={name:r.name,unit:r.unit,price:r.price};
-        for(const k of keys)product[k]=String(k==='pal'?palCode(r):r[k]??'');
+        for(const k of historyKeys)product[k]=String(k==='pal'?palCode(r):r[k]??'');
         const id=identify(product), stamp=Number(r.priceUpdated??item.updated)||0;
         const prior=known.get(id);
         if(!prior||prior.stamp<=stamp)known.set(id,{product,id,stamp});
@@ -670,9 +712,10 @@
     const [,defaultUnit,label,...allFields]=specs[type];
     const keys=allFields.filter(k=>k!=='use'||row.use||['PAL','MDF'].includes(type));
     const panelBack=type==='Panou antistropi',top=type==='Blat'||panelBack;
-    const important=['PAL','MDF','Glisiere','Uși glisante','Sticlă / oglindă','Altele','Blat','Panou antistropi'].includes(type);
+    const important=['Iluminat LED','PAL','MDF','Glisiere','Uși glisante','Sticlă / oglindă','Altele','Blat','Panou antistropi'].includes(type);
     const board=['PAL','MDF','HDF'].includes(type);
     const fresh=untouched(row)&&!row.entered;
+    const plinth=type==='Plintă';
     const saleUnit=top&&fresh?'buc':board&&fresh?'placă':row.unit||defaultUnit;
     const choices=[...new Set([defaultUnit,...(alternatives[type]||[]),saleUnit])];
     const identity=keys.filter(k=>!['use','cutout'].includes(k));
@@ -693,18 +736,24 @@
       }
       if(panelBack&&key==='cutout')placeholder='Prize, întrerupătoare';
       if(top&&key==='size')return sizes();
-      const value=top&&fresh&&key==='thickness'?defaultThickness:back&&key==='thickness'?'3':key==='pal'?palCode(row):key==='name'&&row.name===type?'':row[key]||'';
+      if(type==='Iluminat LED'&&key==='note'){
+        return '<label class="dv-light-note">Observații<textarea data-field="note" rows="2" maxlength="240" placeholder="Ex. Senzor la ușă, alimentare 24 V, montaj sub corpuri">'+escape(row.note||'')+'</textarea></label>';
+      }
+      const widthPicker=type==='Cant ABS'&&key==='width';
+      const value=plinth&&fresh&&key==='height'?'100':top&&fresh&&key==='thickness'?defaultThickness:back&&key==='thickness'?'3':key==='pal'?palCode(row):key==='name'&&row.name===type?'':row[key]||'';
       const numbers=['edge','width','height','length','spacing','thickness','angle','load','qty','price'].includes(key);
       if(key==='length'&&['Glisiere','Sertare'].includes(type))presets=['350','400','450','500','550'];
-      return '<div class="dv-field"><label>'+title+
-        '<input data-field="'+key+'" value="'+escape(value)+'" placeholder="'+escape(placeholder)+'" autocomplete="off" '+
-        (numbers?'inputmode="decimal" ':'')+'maxlength="'+(key==='name'?115:key==='note'?240:numbers?12:65)+'"></label>'+
+      const control='<input '+(widthPicker?'id="dv-edge-width" ':'')+'data-field="'+key+'" value="'+escape(value)+'" placeholder="'+escape(placeholder)+'" autocomplete="off" '+
+        (numbers?'inputmode="decimal" ':'')+'maxlength="'+(key==='name'?115:key==='note'?240:numbers?12:65)+'">';
+      return '<div class="dv-field">'+(widthPicker?
+        '<label for="dv-edge-width">'+title+'</label><div class="dv-width-pick">'+control+widthChoices()+'</div>':
+        '<label>'+title+control+'</label>')+
         (presets.length?'<div class="dv-suggest">'+presets.map(v=>'<button type="button" data-value="'+v+'">'+v+'</button>').join('')+'</div>':'')+'</div>';
     };
     openDialog(typeLabel(type),'<form class="dv-edit">'+
       (canReuse&&history.items.length?'<div class="dv-history" data-kind="'+escape(type)+'"></div>':'')+
       '<div class="dv-main-field">'+input('name',label,type==='Glisiere'?'Ex. Blum Tandem':type==='Cant ABS'?'Ex. Stejar natural':type==='Altele'?'Ex. Consumabile':type)+'</div>'+
-      (keys.length?'<div class="dv-specs">'+keys.map(k=>input(k,...fields[k])).join('')+'</div>':'')+
+      (keys.length?'<div class="dv-specs">'+keys.map(k=>input(k,...fieldInfo(type,k))).join('')+(plinth?plinthPalette():'')+'</div>':'')+
       '<div class="dv-numeric">'+input('qty','Cantitate','0')+
         '<label>Unitate<select data-field="unit" '+(choices.length===1?'disabled':'')+'>'+choices.map(u=>option(u,perUnit(u),u===saleUnit)).join('')+'</select></label>'+
         input('price','Lei / unitate','0,00')+'</div>'+
@@ -734,8 +783,8 @@
       get('remove').hidden=index<0||untouched(row);
       get('duplicate').hidden=index<0||untouched(row);
       for(const b of form.querySelectorAll('[data-value]')){
-        const value=b.closest('.dv-field').querySelector('input').value.replace('.',',');
-        b.setAttribute('aria-pressed',String(value===b.dataset.value));
+        const value=b.dataset.fill?field(b.dataset.fill).value:b.closest('.dv-field').querySelector('input').value.replace('.',',');
+        b.setAttribute('aria-pressed',String(itemKey(value)===itemKey(b.dataset.value)));
       }
     }
     const field=k=>form.querySelector('[data-field="'+k+'"]');
@@ -747,6 +796,7 @@
       }
       if(!row.entered&&fresh){
         row.unit=saleUnit;
+        if(plinth)row.height=field('height').value;
         if(back||top)row.thickness=field('thickness').value;
         if(top)row.size=field('size').value;
       }
@@ -825,12 +875,24 @@
       thickness.addEventListener('change',syncFormat);
       size.addEventListener('change',syncFormat);
     }
+    const widths=form.querySelector('[data-width-choice]');
+    if(widths)widths.onchange=()=>{
+      if(!widths.value)return;
+      const target=field('width');
+      target.value=widths.value;
+      widths.selectedIndex=0;
+      change(target);
+    };
     form.oninput=e=>change(e.target);
     form.onclick=e=>{
       const button=e.target.closest('[data-value]');
       if(!button)return;
-      const field=button.closest('.dv-field').querySelector('input');
-      field.value=button.dataset.value;change(field);
+      const target=button.dataset.fill?field(button.dataset.fill):button.closest('.dv-field').querySelector('input');
+      target.value=button.dataset.value;change(target);
+      if(button.dataset.fill){
+        const more=form.querySelector('.dv-finish-picker details');
+        if(more?.open)more.open=false;
+      }
     };
     get('remove').onclick=()=>removeRow(index);
     get('duplicate').onclick=()=>duplicateRow(index);
