@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fisa-atelier-v412';
+const CACHE_NAME = 'fisa-atelier-v413';
 const AUTH_SCRIPTS=['firebase-app-compat.js','firebase-auth-compat.js','firebase-firestore-compat.js'].map(name=>'https://www.gstatic.com/firebasejs/10.14.1/'+name);
 const APP_FILES = [
   './',
@@ -13,7 +13,7 @@ const APP_FILES = [
   './handles/handles.js?v=1.30.0',
   './handles/catalog.json?v=1.28.0',
   './handles/legs.json?v=1.29.0',
-  './sw.js?v=1.43.3',
+  './sw.js?v=1.43.4',
   './atelier-theme.css?v=1.41.1',
   './devize/devize.css?v=1.43.2',
   './devize/sync.js?v=1.42.0',
@@ -39,10 +39,14 @@ const APP_FILES = [
   './pdfjs-6.3.289.min.mjs',
   './pdfjs-worker-6.3.289.min.mjs',
   './notes/pdf-lib.min.js',
-  './manifest.webmanifest?v=1.23.0',
-  './icon-180.png?v=1.23.0',
-  './icon-192.png?v=1.23.0',
-  './icon-512.png?v=1.23.0',...AUTH_SCRIPTS
+  './manifest.webmanifest?v=1.43.4',
+  './icon.svg?v=1.43.4',
+  './icon-192.png?v=1.43.4',
+  './icon-32.png?v=1.43.4',
+  './icon-16.png?v=1.43.4',
+  './icon-180.png?v=1.43.4',
+  './icon-512.png?v=1.43.4',
+  './icon-maskable-512.png?v=1.43.4',...AUTH_SCRIPTS
 ];
 
 async function previousKeys(){
