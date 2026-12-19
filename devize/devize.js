@@ -2218,53 +2218,175 @@
     return {layout,tones};
   }
 
-  function offerDraft(type,rows,image){
-    const names={'Bucătărie':'Mobilier de bucătărie','Dormitor':'Mobilier de dormitor','Sufragerie':'Mobilier de sufragerie','Altele':'Mobilier'};
-    const visual=image?visualStyle(image):{layout:4,tones:[]};
-    const lines=['cu linii verticale','cu linii orizontale','cu linii verticale și orizontale','cu o compoziție pe două niveluri',''];
-    const layout=visual.layout===3&&type!=='Bucătărie'?'':lines[visual.layout];
-    const tone=visual.tones.length?'în nuanțe '+visual.tones.join(' și '):'';
-    const intro=[(names[type]||type)+' la comandă',layout,tone].filter(Boolean).join(', ')+'.';
-    const unique=list=>[...new Set(list.filter(Boolean))];
-    const join=list=>list.length<2?list.join(''):list.slice(0,-1).join(', ')+' și '+list.at(-1);
-    const of=t=>rows.filter(r=>typeOf(r)===t);
-    const name=r=>r.name.trim()!==typeOf(r)?r.name.trim():'';
-    const mm=r=>r.thickness?String(r.thickness).replace(/\s*mm$/i,'')+' mm':'';
-    const finish=r=>unique([name(r),r.pal,mm(r)]).join(' ');
-    const result=[intro];
-    const plates=[];
-    for(const t of ['PAL','MDF','Placaj']){
-      const rows=of(t);if(!rows.length)continue;
-      const specs=unique(rows.map(finish));
-      plates.push((t==='Placaj'?'placaj':t)+(specs.length?' ('+join(specs)+')':''));
+  // Keep the text sent to the client independent of light, shadows and
+  // perspective in the reference image. Only the editor gets a visual hint.
+  function offerImageHint(image){
+    if(image){
+      try{
+        const {layout,tones}=visualStyle(image);
+        const tonesText={deschise:'tonuri deschise',închise:'tonuri închise',bej:'bej',brune:'tonuri de maro',
+          verzi:'tonuri de verde',albastre:'tonuri de albastru',roșiatice:'tonuri de roșu',
+          'de gri deschis':'gri deschis','de gri închis':'gri închis'};
+        if(tones.length===1&&tonesText[tones[0]])return 'Reper din imagine · '+tonesText[tones[0]]+'. Verifică decorul.';
+        if(layout===0||layout===1)return 'În imagine predomină liniile '+(layout?'orizontale.':'verticale.');
+      }catch{ /* The image may not allow pixel access. The quote remains usable. */ }
     }
-    if(plates.length)result.push('Execuție din '+join(plates)+'.');
-    const tops=of('Blat');
-    if(tops.length){
-      const models=unique(tops.map(r=>[unique([name(r),r.pal]).join(' '),mm(r)?'de '+mm(r):''].filter(Boolean).join(' ')));
-      const cuts=unique(tops.map(r=>r.cutout));
-      result.push((models.length>1?'Blaturi de lucru':'Blat de lucru')+(models.length?' '+join(models):'')+(cuts.length?', cu decupaje pentru '+join(cuts):'')+'.');
+    return 'Poți edita textul înainte de export.';
+  }
+
+  function offerDraft(type,rows){
+    const clean=value=>String(value??'').normalize('NFC').replace(/\s+/g,' ').replace(/^[\s·,:;–—]+|[\s·,:;.–—]+$/g,'');
+    const key=value=>itemKey(clean(value)).replace(/[^a-z0-9]+/g,' ').trim();
+    const has=(text,value)=>{
+      const part=key(value);
+      if(!part)return false;
+      const whole=' '+key(text)+' ';
+      return whole.includes(' '+part+' ')||(/\d/.test(part)&&whole.includes(' '+part.replace(/ /g,'')+' '));
+    };
+    const lower=s=>s.replace(/^[A-ZĂÂÎȘȚ](?=[a-zăâîșț])/,c=>c.toLowerCase());
+    const unique=list=>[...new Map(list.filter(v=>key(v)).map(v=>[key(v),v])).values()];
+    const join=items=>{
+      const list=unique(items);
+      return list.length<2?list.join(''):list.slice(0,-1).join(', ')+' și '+list.at(-1);
+    };
+    const grouped=new Map();
+    for(const row of rows){
+      const t=typeOf(row);
+      if(!grouped.has(t))grouped.set(t,[]);
+      grouped.get(t).push(row);
     }
-    const panels=of('Panou antistropi');
-    if(panels.length){
-      const models=unique(panels.map(finish));
-      result.push((panels.length>1?'Panouri antistropi':'Panou antistropi')+(models.length?' '+join(models):'')+'.');
+    const of=t=>grouped.get(t)||[];
+    const aliases={
+      'Mânere':['mâner'],'Glisiere':['glisieră'],'Balamale':['balama'],'Cuiere':['cuier'],
+      'Picioare':['picior'],'Sertare':['sertar'],'Uși glisante':['ușă glisantă'],
+      'Bară haine':['bară pentru haine'],'Iluminat LED':['LED'],'Blat':['blat de lucru']
+    };
+    function model(r,t){
+      let text=clean(r.name);
+      for(const label of [...(aliases[t]||[]),t]){
+        const a=itemKey(label),b=itemKey(text);
+        if(b===a)return '';
+        if(b.startsWith(a)&&/^[\s,.:;·–—-]/.test(b.slice(a.length))){
+          text=clean(text.slice(label.length).replace(/^[\s:·–—-]+/,''));
+        }
+      }
+      if([t,...(aliases[t]||[])].some(label=>key(label)===key(text)))return '';
+      return text.replace(/\bhafele\b/gi,'Häfele').replace(/\bblum\b/gi,'Blum').replace(/\bhettich\b/gi,'Hettich');
     }
-    const fronts=unique(of('Nett Front').map(r=>r.name.replace(/^MDF Nett Front /,'')));
-    if(fronts.length)result.push('Fronturi MDF Nett Front – '+join(fronts)+'.');
-    const included=[];
-    for(const t of ['Glisiere','Balamale','Mânere','Cuiere','Uși glisante','Sistem de ridicare','Bară haine','Iluminat LED','Sticlă / oglindă']){
+    const dimension=value=>{
+      const s=clean(value);
+      return /^\d+(?:[.,]\d+)?\s*mm$/i.test(s)||/^\d+(?:[.,]\d+)?$/.test(s)?
+        s.replace(/\s*mm$/i,'').replace('.',',')+' mm':s;
+    };
+    function decor(r,t){
+      const label=model(r,t).replace(/^decor[\s:]+/i,''),code=clean(palCode(r));
+      if(!code)return label;
+      if(key(label).replace(/ /g,'')===key(code).replace(/ /g,''))return code;
+      if(has(label,code))return label;
+      if(!label||has(code,label))return code;
+      return label+' ('+code+')';
+    }
+    const boardNames=[['PAL','PAL'],['MDF','MDF'],['Placaj','placaj']].filter(([t])=>of(t).length);
+    function material([t,label]){
+      const items=of(t);
+      const thicknesses=new Set(items.map(r=>dimension(r.thickness)));
+      const common=thicknesses.size===1?dimension(items[0].thickness):'';
+      const specs=unique(items.map(r=>{
+        const finish=decor(r,t),mm=dimension(r.thickness);
+        return !common&&mm&&!has(finish,mm)?[finish,mm].filter(Boolean).join(' '):finish;
+      }));
+      const thick=common&&!specs.some(s=>has(s,common))?' de '+common:'';
+      const base=label+thick;
+      if(!specs.length)return base;
+      const thicknessOnly=items.every(r=>!model(r,t)&&!palCode(r));
+      if(boardNames.length===1&&!thicknessOnly&&t==='PAL'&&thicknesses.size===1&&items.every(r=>palCode(r)||!/^melaminat\b/i.test(model(r,t)))){
+        return base+(specs.length>1?', în decorurile ':', decor ')+join(specs);
+      }
+      return base+' ('+join(specs.map(s=>s.replace(/[()]/g,'')))+')';
+    }
+    const names={'Bucătărie':'Mobilier de bucătărie','Dormitor':'Mobilier pentru dormitor',
+      'Sufragerie':'Mobilier pentru sufragerie','Altele':'Mobilier'};
+    const plates=join(boardNames.map(material));
+    const intro=(names[type]||clean(type)||'Mobilier')+' la comandă'+(plates?' din '+plates:'');
+    const lines=[intro];
+    function fronts(row){
+      const [code,process,finish,...shade]=clean(row.name).replace(/^MDF\s+Nett Front\s*/i,'').split(/\s*·\s*/);
+      const treatment={'vopsit':'vopsit','infoliat':'înfoliat','electrostatic':'vopsit electrostatic'}[key(process)]||process;
+      return ['Nett Front din MDF'+(treatment?' '+treatment:''),code?'model '+code:'',finish?'finisaj '+finish:'',...shade].filter(Boolean).join(', ');
+    }
+    for(const front of unique(of('Nett Front').map(fronts)))lines.push('Fronturi '+front);
+    for(const t of ['Blat','Panou antistropi']){
+      const descriptions=of(t).map(r=>{
+        const title=t==='Blat'?(type==='Masă'?'Blat':'Blat de lucru'):t;
+        const finish=decor(r,t),mm=dimension(r.thickness);
+        const openings=clean(r.cutout).replace(/^decupaj(?:e)?\s+(?:pentru\s+)?/i,'');
+        const cuts=/^(?:nu|fara|fara decupaje|0|-)$/.test(itemKey(openings))?'':join(openings.split(/[,;]+/).map(s=>lower(clean(s))));
+        return title+(mm&&!has(finish,mm)?' de '+mm:'')+(finish?', decor '+finish:'')+(cuts?', cu decupaje pentru '+cuts:'');
+      });
+      lines.push(...unique(descriptions));
+    }
+    function fitting(r,t){
+      let label=model(r,t);
+      const color=clean(r.color),ext=clean(r.extension);
+      let close=clean(r.closing);
+      // Older items sometimes include the mechanism in the model as well.
+      const suffix=label.match(/(?:^|\s)(?:cu\s+)?(amortizare|soft[- ]close|push(?:[- ]to[- ]open)?)$/i);
+      if(suffix&&['Glisiere','Balamale','Sertare','Uși glisante'].includes(t)){
+        close=close||suffix[1];
+        const same=(a,b)=>a===b||[['amortizare','soft close','inchidere amortizata'],['push','push to open']].some(group=>group.includes(a)&&group.includes(b));
+        if(same(key(close.replace(/^cu\s+/i,'')),key(suffix[1])))label=label.slice(0,suffix.index).trim();
+      }
+      const features=[];
+      if(ext&&!has(label,ext)){
+        const travel={totala:'extragere totală',partiala:'extragere parțială'}[key(ext)];
+        features.push(travel||ext.replace(/^cu\s+/i,''));
+      }
+      const closing=key(close.replace(/^cu\s+/i,''));
+      const action={amortizare:'amortizare','inchidere amortizata':'amortizare','soft close':'amortizare',
+        push:'deschidere prin apăsare','push to open':'deschidere prin apăsare',standard:'închidere standard'}[closing];
+      if(close&&!has(label,close)&&!has(label,action)){
+        features.push(action||close.replace(/^cu\s+/i,''));
+      }
+      if(t==='Picioare')label=({metal:'metalice',lemn:'din lemn',plastic:'din plastic',aluminiu:'din aluminiu'})[key(label)]||label;
+      if(color){
+        const shade=key(color).split(' ')[0];
+        const sameShade={negre:'negru',albe:'alb',aurii:'auriu',argintii:'argintiu',cromate:'crom'};
+        const last=key(label).split(' ').at(-1);
+        if(sameShade[last]===shade||last===shade&&/^(alb|negru|gri|auriu|argintiu|crom|bronz)$/.test(last)&&key(color)!==shade)label=label.replace(/(?:^|\s)\S+$/,'');
+      }
+      if(color&&!has(label,color)){
+        const shade=lower(color);
+        features.push(/^finisaj\b/i.test(shade)?shade:'finisaj '+shade);
+      }
+      if(t==='Sticlă / oglindă')label=lower(label);
+      if(features.length&&/^cu\s+/i.test(label))return label+' și '+join(features);
+      return [label,features.length?'cu '+join(features):''].filter(Boolean).join(' ');
+    }
+    const parts=[];
+    for(const t of ['Mânere','Balamale','Glisiere','Sertare','Uși glisante','Sistem de ridicare','Bară haine','Cuiere','Picioare','Sticlă / oglindă']){
       const group=of(t);if(!group.length)continue;
-      const models=unique(group.map(r=>[name(r),r.closing,r.color].filter(Boolean).join(' ')));
-      included.push(t[0].toLowerCase()+t.slice(1)+(models.length?' '+join(models):''));
+      const label=t==='Bară haine'?'bară pentru haine':t.toLowerCase();
+      const specs=unique(group.map(r=>fitting(r,t)));
+      if(t==='Picioare'&&!specs.length&&type!=='Masă')continue;
+      if(t==='Sticlă / oglindă'&&specs.length&&specs.every(s=>/^(sticla|oglinda)\b/.test(key(s))))parts.push(join(specs));
+      else if(specs.length>1)parts.push(label+' ('+join(specs)+')');
+      else parts.push([label,...specs].join(' '));
     }
-    if(included.length)result.push('Include '+join(included)+'.');
-    return result.join('\n');
+    if(parts.length){
+      const combined=join(parts);
+      if(combined.length<=105&&parts.every(p=>!p.includes(' și ')||parts.length===1))lines.push('Include '+combined);
+      else lines.push(...parts.map(s=>s[0].toLocaleUpperCase('ro')+s.slice(1)));
+    }
+    for(const led of unique(of('Iluminat LED').map(r=>{
+      const name=model(r,'Iluminat LED'),color=clean(r.color);
+      return 'Iluminat LED'+(name?' '+name:'')+(color&&!has(name,color)?' ('+color+')':'');
+    })))lines.push(led);
+    return lines.map(line=>clean(line)+'.').join('\n');
   }
 
   async function offerDialog(){
     const id=doc.id;
-    let image=null,proposal='';
+    let image=null;
     const data=summary();
     if(data.bad||data.invalid||!data.used.length||get('offer').disabled)return;
     const button=get('offer'),photo=get('photo');
@@ -2277,7 +2399,7 @@
     if(doc?.id!==id||inGallery||get('dialog').open)return;
     const {used,bad,total,invalid}=summary();
     if(invalid||bad||!used.length)return;
-    try{proposal=offerDraft(doc.type,used,image);}catch{proposal=offerDraft(doc.type,used,null);image=null;}
+    const proposal=offerDraft(doc.type,used);
     const entries=doc.offerRows?.length?doc.offerRows.map(r=>({...r})):[{description:'',amount:''}];
     const auto=!!image&&entries.length===1&&!entries[0].description.trim()&&!doc.offerRows?.length;
     if(auto)entries[0].description=proposal;
@@ -2303,8 +2425,8 @@
     const feedback=get('feedback'),send=get('sendPdf');
     let page=0,model,busy=false,frame=0;
     const suggestion=get('suggestion'),suggest=get('suggest');
-    suggestion.textContent=image?'Descriere AI · pe dispozitiv':'Descriere din deviz';
-    get('aiHelp').textContent=image?'Verifică nuanțele și detaliile înainte de trimitere.':'Folosește materialele selectate.';
+    suggestion.textContent='Descriere din deviz';
+    get('aiHelp').textContent=offerImageHint(image);
     if(image){
       const look=document.createElement('button');look.className='dv-mini';look.type='button';
       look.setAttribute('aria-label','Mărește imaginea');look.onclick=showLarge;
